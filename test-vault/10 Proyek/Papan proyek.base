@@ -1,0 +1,36 @@
+filters:
+  and:
+    - file.inFolder("10 Proyek/Tasks")
+views:
+  - type: table
+    name: Data sumber
+    order:
+      - file.name
+      - status
+      - team
+      - start
+      - end
+      - progress
+  - type: unimian-swimlane
+    name: Kanban - Swimlane
+    plannerGroupBy: note.status
+    swimlaneBy: note.team
+    titleBy: note.title
+    dateStartField: note.start
+    dateEndField: note.end
+  - type: unimian-gantt
+    name: Gantt
+    ganttStart: note.start
+    ganttEnd: note.end
+    ganttLabel: note.title
+    ganttProgress: note.progress
+    ganttScale: week
+    ganttReadOnly: true
+    ganttScrollToToday: false
+  - type: unimian-timeline
+    name: Timeline
+    start: note.start
+    end: note.end
+    titleBy: note.title
+    colorBy: note.team
+    zoom: day

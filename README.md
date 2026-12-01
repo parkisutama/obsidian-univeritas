@@ -24,6 +24,14 @@ This repository holds what the plugins share.
 | [docs/unimian/](docs/unimian/README.md), [docs/unisastra/](docs/unisastra/README.md), [docs/unistoria/](docs/unistoria/README.md) | User and developer guides of each plugin. |
 | `templates/` | The shared workflows, hooks, configuration, and conformance test, with the tools that install them in a plugin repository. |
 
+## Trying the three plugins together
+
+Open [`test-vault/`](test-vault/00%20Mulai%20di%20sini.md) as a separate Obsidian vault.
+It contains a sample editorial project with Swimlane (Kanban), Gantt, and Timeline
+views, a writing exercise for Unisastra, an issue conversation for Unistoria,
+and a repeatable manual testing checklist in Indonesian. Plugin binaries are local
+only; the start note explains installation when cloning the fixtures from Git.
+
 ## Starting a new plugin
 
 Follow the "New plugin checklist" in the [engineering standard](docs/obsidian-plugin-engineering-standard.md), then install the shared files from the new repository's root:

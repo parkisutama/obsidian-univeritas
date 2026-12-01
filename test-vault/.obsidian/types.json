@@ -1,0 +1,10 @@
+{
+  "types": {
+    "start": "date",
+    "end": "date",
+    "progress": "number",
+    "status": "text",
+    "team": "text",
+    "title": "text"
+  }
+}

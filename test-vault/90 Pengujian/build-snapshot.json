@@ -1,0 +1,39 @@
+{
+  "copiedAt": "2026-11-25T04:02:44.242Z",
+  "minimumObsidian": "1.14.4",
+  "plugins": [
+    {
+      "id": "unimian",
+      "source": "obsidian-unimian/dist",
+      "head": "ebf90a5aa21bcac4c4ccc367b1fb4b88aebf3fce",
+      "note": "Existing dist copied; not rebuilt or proven to match source HEAD",
+      "sha256": {
+        "main.js": "9fa727af0c47c1ef316a3e14e9a6f39704541e0f5f27c0884d3a0d743ad16d39",
+        "manifest.json": "a92e78b6d4fa018308ec6819c2f6f09d6fc4db14f2c79c9734f302d358ebcfcf",
+        "styles.css": "2a8fbb4fc27d3d702aa90141c44f5336cc9ee46a055d512eaafa69d5120a1c3d"
+      }
+    },
+    {
+      "id": "unisastra",
+      "source": "obsidian-unisastra/dist",
+      "head": "ad973978b00cfe2aa98d5702bc77549ef106ed5c",
+      "note": "Existing dist copied; not rebuilt or proven to match source HEAD",
+      "sha256": {
+        "main.js": "e3898c5dcff894a9cc63415d001d8ded5253def025d26c8dc2eabaf85b63a875",
+        "manifest.json": "13dbc2bffc547248949d3184c37c5cce62b0da93862f7718a7f8938103e41a2b",
+        "styles.css": "e04dbbf9019373cd8f07c30e484a0d9814d81a02d475e8a13c28449d7e27142e"
+      }
+    },
+    {
+      "id": "unistoria",
+      "source": "obsidian-unistoria/dist",
+      "head": "d2bfd5086fd62f7b8cc5ca17b02d2a76455765e1",
+      "note": "Existing dist copied; not rebuilt or proven to match source HEAD",
+      "sha256": {
+        "main.js": "1a192a408de2842a80bf9f0e79fbef53d171073c21d4966c7e5562b65f59ad6d",
+        "manifest.json": "bef1b870a8683abe92b0e6c84c5f950cfa9630527ddd9ba9390a298d83fa8820",
+        "styles.css": "9387c3757365bc4c4fc25faf3694312c4d932a8dd41fb3f2f475db2636e167b1"
+      }
+    }
+  ]
+}
