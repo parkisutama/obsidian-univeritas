@@ -4,7 +4,8 @@
 disable = ["MD013"]
 
 # CHANGELOG.md is written by the release tooling in its own format.
-exclude = [".git", ".github", "node_modules", "dist", "coverage", ".claude", "CHANGELOG.md"]
+# The folders under skills/ are third-party snapshots; only the project guide is ours.
+exclude = [".git", ".github", "node_modules", "dist", "coverage", ".claude", "CHANGELOG.md", "skills/agent-skills", "skills/caveman", "skills/json-canvas", "skills/markdown-writing-portability", "skills/obsidian-bases", "skills/obsidian-cli", "skills/obsidian-markdown", "skills/ponytail", "skills/superpowers"]
 
 respect-gitignore = true
 

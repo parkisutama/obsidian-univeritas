@@ -1,6 +1,6 @@
 # Unitie — Spesifikasi produk
 
-**Univeritas · Desain produk · Draf 0.2 · 1 Januari 2027**
+Univeritas · Desain produk · Draf 0.2 · 1 Januari 2027
 
 Unitie adalah pengelola skema properti untuk Obsidian. Pengguna mendefinisikan sebuah properti sekali, lalu merangkainya menjadi skema untuk berbagai jenis catatan. Setiap orang yang memakai vault dapat menemukan arti suatu nilai, alasan penggunaannya, dan objek yang menggunakannya.
 

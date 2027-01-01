@@ -21,3 +21,4 @@ coverage
 
 # Legacy root bundle (the root stylesheet is still source)
 /main.js
+/styles.css

@@ -47,7 +47,7 @@ Temuan dan perbaikan: fokus jatuh ke `body` saat membuka halaman properti atau m
 
 Uji U12 menemukan pembuatan catatan gagal bila folder tujuan belum ada. Unitie sekarang membuat folder induk yang belum ada.
 
-Pemilik memutuskan Univault boleh dipakai untuk U08 dan U12 karena isinya data contoh. 
+Pemilik memutuskan Univault boleh dipakai untuk U08 dan U12 karena isinya data contoh.
 
 Nama berkas panduan sekarang memakai label atau nama (`Status.md`), dengan pembeda dalam kurung bila bentrok. Mengganti label menghasilkan berkas baru. Berkas lama tidak dihapus.
 
@@ -66,6 +66,7 @@ Diperiksa di Univault: semua halaman pada tema terang; Overview, detail objek, d
 Belum diuji: pembaca layar, perangkat seluler asli, dan penekanan tombol sungguhan untuk halaman baru.
 
 Keterbatasan yang diketahui:
+
 - Nilai yang salah ketik hanya bisa diarsipkan, belum bisa dihapus.
 - Enter tidak menyimpan di halaman properti dan nilai.
 - Formulir New property, Add property, dan Edit usage tidak punya tombol Cancel.

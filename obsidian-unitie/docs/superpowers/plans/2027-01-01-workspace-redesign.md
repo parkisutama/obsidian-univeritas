@@ -143,7 +143,6 @@ export function renderIconPicker(container: HTMLElement, app: App, current: stri
 - Icon: a button showing the icon (via `setIcon`) and its id, or `Choose icon`; it opens a `FuzzySuggestModal` over `getIconIds()` whose suggestions draw the icon beside its name (`lucide-` prefix hidden, stored id as Obsidian accepts it); a `Remove icon` button when one is set. An unknown stored id is kept and shown as text.
 - Use them on the value page (colour and icon) and under Settings on the property page (icon). The value preview and the value rows on the property page show the colour dot and icon; property rows on the Properties list show the property icon. Saving stays as today (header `Save`); the pickers only change the pending field.
 - Carried: after `Export package`, the status reads `Package written to the box under Import.`; `ObjectForm` Cancel does nothing while a save is in flight.
-
 - [ ] **Step 1:** Write failing tests for the above, including: pick swatch then header Save stores `"blue"`; `No color` stores no colour; untouched unknown colour and icon survive Save; the property Settings guard for `Add option` also sees an icon change.
 - [ ] **Step 2:** `pnpm test` — FAIL. **Step 3:** implement. **Step 4:** typecheck, test, build pass. **Step 5:** tick T34 in `tasks/todo.md`, commit `feat(unitie): add icon and colour pickers`.
 
@@ -186,7 +185,6 @@ The vault is the source of properties; the Unitie dictionary is a layer on top. 
 - One guarded adapter in `src/platform/Templater.ts` (Templater 2.27.0): `create_new_note_from_template(file, folder, name, false)` and `settings.templates_folder`.
 - With a file and Templater available, the preview does not run Templater; it names the file and the properties Unitie will ensure. Create refuses an existing target, lets Templater create, then `processFrontMatter` adds missing schema keys and fills empty ones, never overwriting a template value except the object marker; then opens the note and reports differences. Failures name any file left behind; nothing is deleted.
 - Missing file or unavailable Templater: say so and use the built-in template. Renaming the template file does not update the stored path.
-
 - Create note asks for `Folder` (optional, `AbstractInputSuggest` over vault folders without dot folders; empty means `fileManager.getNewFileParent`) and `Note name`. A template may move the note (`tp.file.move`): use the returned file's current path and do not move it back. The same suggester serves the Documentation folder.
 
 ### Task 12: Coloured value picker in note properties (T41)

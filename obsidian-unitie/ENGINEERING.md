@@ -1,6 +1,6 @@
 # Standar dan Alur Kerja Rekayasa Perangkat Lunak
 
-**Edisi 1.0.0 · 21 Desember 2026 · Usulan untuk diadopsi**
+Edisi 1.0.0 · 21 Desember 2026 · Usulan untuk diadopsi
 
 Panduan lintas bahasa untuk manusia dan agen. Gunakan GitHub Flow untuk mengintegrasikan perubahan. Putuskan kelayakan rilis dan penerapan secara terpisah.
 

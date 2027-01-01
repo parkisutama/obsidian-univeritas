@@ -82,7 +82,6 @@ Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Imp
 - [x] T40 Create note dengan Templater
 - [x] T41 Pemilih nilai berwarna di properti catatan
 - [x] T42 Nilai di catatan ditampilkan sesuai tipe properti
-
 - [x] T43 · Pindahkan konfigurasi ke Settings, padatkan editor properti, dan bandingkan fitur dengan tiga plugin rujukan.
   - Implementasi terintegrasi. Typecheck, build, dan 398 tes lulus. QA visual selesai bersama T60. [Serah terima T43](handoff-T43.md).
 

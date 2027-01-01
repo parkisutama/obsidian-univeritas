@@ -40,7 +40,7 @@ const publishPlugin = {
 
 const options = {
 	banner: { js: banner, css: banner },
-	entryPoints: { main: "src/main.ts", styles: "styles.css" },
+	entryPoints: { main: "src/main.ts", styles: "src/styles/index.css" },
 	outdir: DIST_DIR,
 	bundle: true,
 	external: [
