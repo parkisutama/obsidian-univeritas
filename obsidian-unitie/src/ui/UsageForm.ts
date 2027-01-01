@@ -1,0 +1,59 @@
+import { validateDefault } from "../domain/Schema";
+import type { PropertyDefinition, PropertyUsage, PropertyValue } from "../domain/Model";
+
+export function renderUsageForm(
+  parent: HTMLElement,
+  property: PropertyDefinition,
+  usage: PropertyUsage,
+  save: (usage: PropertyUsage) => Promise<void>,
+): void {
+  const form = parent.createEl("form");
+  const recommended = form.createEl("label", { text: "Recommended" }).createEl("input", { attr: { type: "checkbox" } });
+  recommended.checked = usage.recommended ?? false;
+  const label = form.createEl("label", { text: "Default value" });
+  const pick = property.editor === "select" ? label.createEl("select") : undefined;
+  const input = pick ? undefined : label.createEl("input");
+  if (pick) {
+    pick.createEl("option", { value: "", text: "No default" });
+    for (const option of property.options.filter((entry) => !entry.archived)) {
+      pick.createEl("option", { value: option.id, text: option.label || option.value });
+    }
+    pick.value = usage.defaultOption ?? property.options.find((option) => option.value === usage.defaultValue)?.id ?? "";
+  }
+  if (input) {
+    const value = usage.defaultValue;
+    input.value = Array.isArray(value) ? value.join(", ") : String(value ?? "");
+    if (property.storage === "list" || property.storage === "tags") input.placeholder = "Comma-separated values";
+  }
+  const button = form.createEl("button", { text: "Save usage", attr: { type: "submit" } });
+  const status = form.createDiv({ attr: { role: "status" } });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const next: PropertyUsage = {
+        ref: usage.ref,
+        recommended: recommended.checked,
+        ...(pick?.value ? { defaultOption: pick.value } : {}),
+        ...(input?.value.trim() ? { defaultValue: parseDefault(property.storage, input.value.trim()) } : {}),
+      };
+      validateDefault(property, next);
+      await save(next);
+    } catch (error) {
+      status.setText(error instanceof Error ? error.message : String(error));
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function parseDefault(storage: PropertyDefinition["storage"], value: string): PropertyValue {
+  if (storage === "list" || storage === "tags") return value.split(",").map((entry) => entry.trim()).filter(Boolean);
+  if (storage === "number") return Number(value);
+  if (storage === "checkbox") {
+    if (value !== "true" && value !== "false") throw new Error("Use true or false.");
+    return value === "true";
+  }
+  return value;
+}

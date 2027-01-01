@@ -1,0 +1,9 @@
+{
+  "id": "unitie",
+  "name": "Unitie",
+  "version": "0.1.0",
+  "minAppVersion": "1.7.2",
+  "description": "Define and document shared property schemas for your vault.",
+  "author": "Parkis Utama",
+  "isDesktopOnly": false
+}

@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const obsidian = vi.hoisted(() => ({
+  normalizePath: (path: string) => path,
+  Notice: class {},
+  ItemView: class {},
+  Plugin: class {
+    app: unknown;
+    manifest: unknown;
+
+    constructor(app: unknown, manifest: unknown) {
+      this.app = app;
+      this.manifest = manifest;
+    }
+
+    data: unknown = null;
+    loadData = vi.fn(async () => this.data);
+    saveData = vi.fn(async (data: unknown) => { this.data = data; });
+    registerObsidianProtocolHandler = vi.fn();
+    registerView = vi.fn();
+    addCommand = vi.fn();
+  },
+}));
+
+vi.mock("obsidian", () => obsidian);
+
+import UnitiePlugin from "../src/main";
+
+type Leaf = {
+  setViewState: ReturnType<typeof vi.fn>;
+};
+
+describe("Unitie workspace command", () => {
+  let plugin: UnitiePlugin;
+  let leaves: Leaf[];
+  let getLeaf: ReturnType<typeof vi.fn>;
+  let revealLeaf: ReturnType<typeof vi.fn>;
+  let command: { id: string; callback: () => Promise<void> | void };
+
+  beforeEach(async () => {
+    leaves = [];
+    const newLeaf = (): Leaf => ({ setViewState: vi.fn() });
+    getLeaf = vi.fn(() => {
+      const leaf = newLeaf();
+      leaves.push(leaf);
+      return leaf;
+    });
+    revealLeaf = vi.fn();
+    const app = {
+      vault: { adapter: { exists: vi.fn(async () => false) } },
+      workspace: {
+        getLeavesOfType: vi.fn(() => leaves),
+        getLeaf,
+        revealLeaf,
+      },
+    };
+
+    plugin = new UnitiePlugin(app as never, { id: "unitie", dir: ".obsidian/plugins/unitie" } as never);
+    await plugin.onload();
+    command = (plugin.addCommand as unknown as ReturnType<typeof vi.fn>).mock
+      .calls[0][0];
+  });
+
+  it("registers the workspace view and open command once per load", () => {
+    expect(plugin.registerView).toHaveBeenCalledTimes(1);
+    expect(plugin.registerView).toHaveBeenCalledWith(
+      "unitie-workspace",
+      expect.any(Function),
+    );
+    expect(plugin.addCommand).toHaveBeenCalledTimes(1);
+    expect(command.id).toBe("open-unitie");
+  });
+
+  it("opens a new tab when there is no Unitie leaf", async () => {
+    await command.callback();
+
+    expect(getLeaf).toHaveBeenCalledOnce();
+    expect(getLeaf).toHaveBeenCalledWith("tab");
+    expect(leaves[0].setViewState).toHaveBeenCalledWith({
+      type: "unitie-workspace",
+      active: true,
+    });
+    expect(revealLeaf).toHaveBeenCalledWith(leaves[0]);
+  });
+
+  it("reuses an existing leaf and reveals it", async () => {
+    const existingLeaf: Leaf = { setViewState: vi.fn() };
+    leaves.push(existingLeaf);
+
+    await command.callback();
+
+    expect(getLeaf).not.toHaveBeenCalled();
+    expect(existingLeaf.setViewState).not.toHaveBeenCalled();
+    expect(revealLeaf).toHaveBeenCalledWith(existingLeaf);
+  });
+
+  it("reuses the same tab on subsequent command runs", async () => {
+    await command.callback();
+    const firstLeaf = leaves[0];
+    await command.callback();
+
+    expect(getLeaf).toHaveBeenCalledOnce();
+    expect(leaves).toHaveLength(1);
+    expect(firstLeaf.setViewState).toHaveBeenCalledOnce();
+    expect(revealLeaf).toHaveBeenCalledTimes(2);
+  });
+});

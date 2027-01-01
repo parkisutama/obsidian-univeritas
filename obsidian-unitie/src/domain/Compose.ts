@@ -1,0 +1,46 @@
+import type { Dictionary, ObjectDefinition, PropertyValue } from "./Model";
+import { effectiveSchema } from "./Schema";
+
+export interface ComposeConflict {
+  readonly key: string;
+  readonly schemaValue: PropertyValue;
+  readonly templateValue: unknown;
+}
+
+export function composeNote(
+  dictionary: Dictionary,
+  object: ObjectDefinition,
+  template: string,
+  yaml: { parse(text: string): unknown; stringify(value: unknown): string },
+  resolve: (conflict: ComposeConflict) => "schema" | "template" | undefined,
+): { markdown: string; conflicts: ComposeConflict[] } {
+  const split = /^---\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(template);
+  if (template.startsWith("---\n") || template.startsWith("---\r\n")) {
+    if (split?.index !== 0) throw new Error("Template frontmatter is not closed.");
+  }
+  const hasFrontmatter = split?.index === 0;
+  const raw = hasFrontmatter ? yaml.parse(split[1]) : null;
+  if (raw != null && (typeof raw !== "object" || Array.isArray(raw))) {
+    throw new Error("Template frontmatter must be a mapping.");
+  }
+  const entries = new Map(Object.entries((raw ?? {}) as Record<string, unknown>));
+  const conflicts: ComposeConflict[] = [];
+  function merge(key: string, schemaValue: PropertyValue): void {
+    if (entries.has(key) && JSON.stringify(entries.get(key)) !== JSON.stringify(schemaValue)) {
+      const conflict = { key, schemaValue, templateValue: entries.get(key) };
+      conflicts.push(conflict);
+      if (resolve(conflict) !== "schema") return;
+    }
+    entries.set(key, schemaValue);
+  }
+  for (const usage of effectiveSchema(dictionary, object)) {
+    const property = dictionary.properties.find((entry) => entry.id === usage.ref);
+    if (!property || property.key === object.marker.key) continue;
+    const option = property.options.find((entry) => entry.id === usage.defaultOption);
+    const initial = option?.value ?? usage.defaultValue;
+    if (initial !== undefined) merge(property.key, initial);
+  }
+  merge(object.marker.key, object.marker.value);
+  const body = hasFrontmatter ? template.slice(split[0].length) : template;
+  return { markdown: `---\n${yaml.stringify(Object.fromEntries(entries)).trimEnd()}\n---\n${body}`, conflicts };
+}

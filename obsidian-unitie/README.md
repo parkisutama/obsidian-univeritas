@@ -1,0 +1,21 @@
+# Unitie
+
+Unitie adalah plugin Obsidian untuk menyusun kamus data bersama, skema objek, dan dokumentasi vault. Catatan dibuat sebagai Markdown dengan frontmatter biasa dan tetap dapat dibaca melalui Obsidian Bases.
+
+## Pemasangan lokal
+
+Jalankan `pnpm install --frozen-lockfile` lalu `pnpm build`. Salin `main.js`, `manifest.json`, dan `styles.css` ke folder `.obsidian/plugins/unitie` di vault. Muat ulang vault, aktifkan Unitie di Community plugins, lalu jalankan **Unitie: Open Unitie**.
+
+Gunakan **Properties** untuk mendefinisikan properti. Di **Objects**, pilih skema dasar atau objek, tambahkan properti dari kamus, lalu simpan templat Markdown. **Create note** menampilkan pratinjau konflik. Gunakan **Data quality** untuk membaca metadata, **Packages** untuk menyalin paket JSON Unitie, dan **Documentation** untuk menghasilkan panduan Markdown.
+
+Pretty Properties dan Objects tidak didukung saat digunakan bersamaan dengan Unitie dalam MVP. Jika dua plugin menangani permukaan yang sama, nonaktifkan salah satunya. Paket Unitie hanya mendukung format Unitie.
+
+## Penyimpanan dan pemulihan
+
+Unitie mengasumsikan satu penulis aktif. Tutup penyuntingan pada perangkat pertama dan tunggu sinkronisasi sebelum berpindah perangkat. Saat terjadi konflik, salin draf yang masih dibutuhkan dan muat ulang halaman Unitie sebelum mencoba kembali. Snapshot dan cadangan berada di folder plugin. Jika snapshot rusak, simpan salinan berkas yang rusak dan pulihkan snapshot terdahulu yang diketahui valid saat Unitie dinonaktifkan.
+
+Regenerasi hanya mengganti keluaran Markdown yang masih cocok dengan hash saat dibuat. Untuk mempertahankan suntingan sekaligus mendapatkan versi terbaru, aktifkan pilihan pembuatan salinan.
+
+Verifikasi perubahan dengan `pnpm typecheck`, `pnpm test`, dan `pnpm build`. Hasil verifikasi langsung tercatat di [laporan QA](docs/qa.md).
+
+[Lisensi GPL-3.0-only](LICENSE).

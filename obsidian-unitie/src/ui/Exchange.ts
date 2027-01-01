@@ -1,0 +1,70 @@
+import type { Dictionary } from "../domain/Model";
+import { exportPackage } from "../domain/Export";
+import { mergePackage, parsePackage, type ImportDecision } from "../domain/Import";
+import type { Snapshot } from "../platform/Store";
+
+export function renderExchange(
+  container: HTMLElement,
+  initial: Snapshot<Dictionary>,
+  commit: (base: Snapshot<Dictionary>, candidate: Dictionary) => Promise<Snapshot<Dictionary>>,
+): void {
+  let snapshot = initial;
+  const output = container.createEl("label", { text: "Unitie package JSON" }).createEl("textarea");
+  const selection = container.createEl("select", { attr: { "aria-label": "Export scope" } });
+  selection.createEl("option", { text: "Entire dictionary", value: "" });
+  for (const item of snapshot.payload.objects) selection.createEl("option", { text: item.name, value: item.id });
+  const review = container.createDiv();
+  const status = container.createDiv({ attr: { role: "status" } });
+  output.addEventListener("input", () => review.empty());
+  container.createEl("button", { text: "Export package" }).addEventListener("click", () => {
+    output.value = exportPackage(snapshot.payload, selection.value ? [selection.value] : undefined);
+    review.empty();
+  });
+  container.createEl("button", { text: "Review import" }).addEventListener("click", () => {
+    review.empty();
+    try {
+      const incoming = parsePackage(output.value);
+      const choices = new Map<string, ImportDecision>();
+      const plan = mergePackage(snapshot.payload, incoming, (key) => choices.get(key), true);
+      for (const conflict of plan.conflicts) {
+        const choice = review.createEl("label", { text: conflict }).createEl("select");
+        choice.createEl("option", { text: "Keep local", value: "local" });
+        choice.createEl("option", { text: "Use package definition", value: "incoming" });
+        const newKey = review.createEl("input", { attr: { "aria-label": "New property key" } });
+        newKey.hidden = true;
+        if (conflict.startsWith("Property ")) choice.createEl("option", { text: "Create separate property", value: "separate" });
+        function selectResolution(): void {
+          newKey.hidden = choice.value !== "separate";
+          choices.set(conflict, choice.value === "separate" ? { separateKey: newKey.value }
+            : choice.value === "incoming" ? "incoming" : "local");
+        }
+        choice.addEventListener("change", selectResolution);
+        newKey.addEventListener("input", selectResolution);
+      }
+      const current = review.createEl("details");
+      current.createEl("summary", { text: "Current dictionary" });
+      current.createEl("pre", { text: exportPackage(snapshot.payload) });
+      const proposed = review.createEl("details", { attr: { open: "" } });
+      proposed.createEl("summary", { text: "Incoming dictionary" });
+      proposed.createEl("pre", { text: exportPackage(incoming) });
+      const apply = review.createEl("button", { text: "Apply package" });
+      review.createEl("button", { text: "Cancel import" }).addEventListener("click", () => review.empty());
+      apply.addEventListener("click", async () => {
+        if (apply.disabled) return;
+        apply.disabled = true;
+        try {
+          const { candidate } = mergePackage(snapshot.payload, incoming, (key) => choices.get(key));
+          snapshot = await commit(snapshot, candidate);
+          review.empty();
+          status.setText("Import complete.");
+        } catch (error) {
+          status.setText(error instanceof Error ? error.message : String(error));
+        } finally {
+          apply.disabled = false;
+        }
+      });
+    } catch (error) {
+      status.setText(error instanceof Error ? error.message : String(error));
+    }
+  });
+}

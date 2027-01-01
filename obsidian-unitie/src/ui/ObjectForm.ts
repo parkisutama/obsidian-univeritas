@@ -1,0 +1,87 @@
+import type { ObjectDefinition } from "../domain/Model";
+
+/** Render a create/edit form for an object definition. */
+export function renderObjectForm(
+  container: HTMLElement,
+  existing: ObjectDefinition | undefined,
+  objects: readonly ObjectDefinition[],
+  save: (object: ObjectDefinition) => Promise<void>,
+): void {
+  const form = container.createEl("form");
+  const initial = existing;
+
+  function field(labelText: string, name: string, value: string, hint?: string): HTMLInputElement {
+    const label = form.createEl("label", { text: labelText });
+    const input = label.createEl("input", {
+      attr: { name, required: "", autocomplete: "off" },
+    });
+    input.value = value;
+    if (hint) label.createEl("small", { text: hint });
+    return input;
+  }
+
+  const name = field("Object name", "name", initial?.name ?? "");
+  const guidanceLabel = form.createEl("label", { text: "Guidance" });
+  const guidance = guidanceLabel.createEl("textarea", { attr: { name: "guidance", rows: "3" } });
+  guidance.value = initial?.guidance ?? "";
+  guidanceLabel.createEl("small", { text: "Optional instructions shown when this object is used." });
+  const markerKey = field("Type marker key", "marker-key", initial?.marker.key ?? "type",
+    "The frontmatter property that identifies this object.");
+  const markerValue = field("Type marker value", "marker-value", initial?.marker.value ?? "");
+
+  const actions = form.createDiv();
+  const submit = actions.createEl("button", {
+    text: initial ? "Save object" : "Create object",
+    attr: { type: "submit" },
+  });
+  const cancel = actions.createEl("button", { text: "Cancel", attr: { type: "button" } });
+  const status = form.createDiv({ attr: { role: "status", "aria-live": "polite" } });
+
+  cancel.addEventListener("click", () => {
+    form.reset();
+    // Inputs are populated through value so reset to the captured starting state explicitly.
+    name.value = initial?.name ?? "";
+    guidance.value = initial?.guidance ?? "";
+    markerKey.value = initial?.marker.key ?? "type";
+    markerValue.value = initial?.marker.value ?? "";
+    status.setText("");
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+
+    const cleanName = name.value.trim();
+    const cleanGuidance = guidance.value.trim();
+    const cleanKey = markerKey.value.trim();
+    const cleanValue = markerValue.value.trim();
+    if (!cleanName || !cleanKey || !cleanValue) {
+      status.setText("Name and type marker key and value are required.");
+      return;
+    }
+    const duplicate = objects.some((object) => object.id !== initial?.id
+      && object.marker.key.normalize("NFC").toLocaleLowerCase() === cleanKey.normalize("NFC").toLocaleLowerCase()
+      && object.marker.value.normalize("NFC").toLocaleLowerCase() === cleanValue.normalize("NFC").toLocaleLowerCase());
+    if (duplicate) {
+      status.setText("An object already uses this type marker.");
+      return;
+    }
+
+    const candidate: ObjectDefinition = {
+      id: initial?.id ?? crypto.randomUUID(),
+      name: cleanName,
+      ...(cleanGuidance ? { guidance: cleanGuidance } : {}),
+      marker: { key: cleanKey, value: cleanValue },
+      properties: initial?.properties ?? [],
+    };
+    submit.disabled = true;
+    try {
+      await save(candidate);
+      status.setText(initial ? "Object saved." : "Object created.");
+    } catch (error) {
+      status.setText(error instanceof Error ? error.message : String(error));
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
