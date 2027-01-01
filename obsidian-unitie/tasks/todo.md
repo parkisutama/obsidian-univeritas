@@ -61,5 +61,5 @@ Ikuti [rencana](plan.md) dan [U01–U13](../Unitie.md). Gunakan [urutan model da
 - [x] T25 · L · T24 · domain/Markdown.ts. Buat indeks, objek, tabel pilihan dan tautan balik. Uji U12 dengan nama khusus dan dua objek berbagi Status.
 - [x] T26 · L · T24 · domain/OutputPolicy.ts. Cocokkan jalur, ID dan hash. Uji U13, nama bentrok, jalur keluar folder dan catatan kepemilikan hilang.
 - [x] T27 · K · T25,T26 · platform/WriteDocs.ts, ui/Generate.ts, main.ts. Pilih folder, periksa ulang isi saat menulis dan tawarkan salinan. Uji edit bersamaan, kegagalan parsial serta regenerasi U13.
-- [ ] T28 · K · T27 · ./README.md, ./docs/qa.md. Dokumentasikan pemasangan, batas dukungan plugin lain dan pemulihan. Jalankan U01–U13 di vault uji kosong dan berisi data, simpan bukti serta catat skenario yang belum bisa dijalankan.
-  - Panduan pemasangan dan hasil QA tersedia. Status per skenario ada di [laporan QA](../docs/qa.md).
+- [x] T28 · K · T27 · ./README.md, ./docs/qa.md. Dokumentasikan pemasangan, batas dukungan plugin lain dan pemulihan. Jalankan U01–U13 di vault uji kosong dan berisi data, simpan bukti serta catat skenario yang belum bisa dijalankan.
+  - Panduan pemasangan dan hasil QA tersedia. U01–U13 dijalankan di Univault atas keputusan pemilik. Bukti dan batasnya ada di [laporan QA](../docs/qa.md).
