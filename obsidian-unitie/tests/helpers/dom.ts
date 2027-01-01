@@ -33,6 +33,11 @@ export class ElementStub {
     this.children.push(element);
     return element;
   }
+  appendChild(child: ElementStub): void {
+    if (child.parentElement) child.parentElement.children = child.parentElement.children.filter((entry) => entry !== child);
+    child.parentElement = this;
+    this.children.push(child);
+  }
   createDiv(options?: ElementOptions): ElementStub { return this.createEl("div", options); }
   createSpan(options?: ElementOptions): ElementStub { return this.createEl("span", options); }
   empty(): void { this.children = []; }

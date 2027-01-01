@@ -1,192 +1,234 @@
-import type { Dictionary, ObjectDefinition, PropertyUsage } from "../domain/Model";
+import type { Dictionary, ObjectDefinition, PropertyDefinition, PropertyUsage } from "../domain/Model";
 import { effectiveSchema } from "../domain/Schema";
-import type { PageContext, PageMemory } from "./routes";
-import { renderUsageForm } from "./UsageForm";
+import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
+import type { PageContext, Route } from "./routes";
+import { renderUsageForm } from "./UsageForm";
 
+const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
+
+/**
+ * One object's schema, or the base schema (id ""). Each part re-renders on its own, so text typed
+ * into another part (the template above all) stays in its field.
+ */
 export function renderObjectPage(
   container: HTMLElement,
   context: PageContext,
-  /** id: the schema named by the route; memory: what each schema's page remembers. */
-  page: { id?: string; memory: (id: string) => PageMemory },
+  route: Extract<Route, { page: "object" }>,
 ): void {
-  let snapshot = context.snapshot();
-  let selected = page.id ?? "";
-  let editing = false;
-  let busy = false;
+  const find = (): ObjectDefinition | undefined =>
+    context.snapshot().payload.objects.find((entry) => entry.id === route.id);
+  const isBase = route.id === "";
+  if (!isBase && !find()) {
+    container.createEl("p", { text: "This object was not found." });
+    return;
+  }
 
-  async function save(candidate: Dictionary): Promise<void> {
+  let busy = false;
+  /** One write at a time, always on top of the stored dictionary. */
+  async function save(change: (dictionary: Dictionary) => Dictionary): Promise<void> {
     if (busy) throw new Error("A change is already being saved.");
     busy = true;
     try {
-      await context.save(candidate);
-      snapshot = context.snapshot();
+      await context.save(change(context.snapshot().payload));
     } finally {
       busy = false;
     }
   }
 
-  function render(): void {
-    container.empty();
-    const dictionary = snapshot.payload;
-    const object = dictionary.objects.find((entry) => entry.id === selected);
-    const scope = container.createEl("label", { text: "Schema" }).createEl("select");
-    scope.createEl("option", { text: "Base schema", value: "" });
-    for (const entry of dictionary.objects) scope.createEl("option", { text: entry.name, value: entry.id });
-    scope.value = selected;
-    if (page.memory(selected).focus === "scope") {
-      page.memory(selected).focus = undefined;
-      scope.focus();
-    }
-    scope.addEventListener("change", () => {
-      page.memory(scope.value).focus = "scope";
-      context.go({ page: "object", id: scope.value });
+  const localUsages = (dictionary: Dictionary): readonly PropertyUsage[] =>
+    isBase ? dictionary.base : find()!.properties;
+  const effective = (): PropertyUsage[] => {
+    const dictionary = context.snapshot().payload;
+    return isBase ? [...dictionary.base] : effectiveSchema(dictionary, find()!);
+  };
+  const saveUsages = (change: (local: readonly PropertyUsage[]) => readonly PropertyUsage[]): Promise<void> =>
+    save((dictionary) => {
+      const next = change(localUsages(dictionary));
+      return isBase
+        ? { ...dictionary, base: next }
+        : { ...dictionary, objects: dictionary.objects.map((entry) =>
+          entry.id === route.id ? { ...entry, properties: next } : entry) };
     });
 
-    container.createEl("button", { text: "New object" }).addEventListener("click", () => {
-      selected = "";
-      editing = true;
-      render();
+  const summary = container.createDiv();
+  const editHolder = container.createDiv();
+  container.createEl("h2", { text: "Properties" });
+  if (isBase) {
+    const names = context.snapshot().payload.objects.map((entry) => entry.name);
+    container.createEl("p", {
+      text: names.length ? `Affects ${names.join(", ")}.` : "Applies to future objects.", cls: "unitie-hint",
     });
-    if (object) {
-      container.createEl("h2", { text: object.name });
-      container.createEl("p", { text: `${object.marker.key}: ${object.marker.value}` });
-      if (object.guidance) container.createEl("p", { text: object.guidance });
-      container.createEl("button", { text: "Edit object" }).addEventListener("click", () => {
-        editing = true;
-        render();
-      });
-    }
-    if (editing) {
-      renderObjectForm(container.createDiv(), object, dictionary.objects, async (updated: ObjectDefinition) => {
-        const objects = object
-          ? dictionary.objects.map((entry) => entry.id === updated.id ? updated : entry)
-          : [...dictionary.objects, updated];
-        await save({ ...dictionary, objects });
-        selected = updated.id;
-        editing = false;
-        render();
-      });
-    }
+  }
+  const status = container.createDiv({ attr: { role: "status" } });
+  const addForm = container.createEl("form");
+  addForm.hidden = true;
+  const hint = container.createEl("p", { text: "No properties yet.", cls: "unitie-hint" });
+  const list = container.createEl("ul", { cls: "unitie-rows unitie-properties" });
 
-    if (object && !editing) {
-      const template = dictionary.templates.find((entry) => entry.objectId === object.id);
-      const templateForm = container.createEl("form");
-      const body = templateForm.createEl("label", { text: "Markdown template" }).createEl("textarea");
-      body.value = template?.markdown ?? "";
-      const button = templateForm.createEl("button", { text: "Save template", attr: { type: "submit" } });
-      const status = templateForm.createDiv({ attr: { role: "status" } });
-      templateForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (button.disabled) return;
-        button.disabled = true;
-        const updated = { id: template?.id ?? crypto.randomUUID(), objectId: object.id,
-          name: template?.name ?? object.name, markdown: body.value };
-        try {
-          await save({ ...dictionary, templates: template
-            ? dictionary.templates.map((entry) => entry.id === template.id ? updated : entry)
-            : [...dictionary.templates, updated] });
-          render();
-        } catch (error) {
-          status.setText(error instanceof Error ? error.message : String(error));
-          button.disabled = false;
-        }
-      });
-    }
+  /** Open usage forms; they move with their row, so a re-render keeps what was typed. */
+  const drafts = new Map<string, HTMLElement>();
 
-    const usages = object ? effectiveSchema(dictionary, object) : dictionary.base;
-    const list = container.createEl("ul", { attr: { "aria-label": "Effective properties" } });
+  function openUsage(parent: HTMLElement, definition: PropertyDefinition, usage: PropertyUsage): void {
+    const holder = parent.createDiv({ cls: "unitie-usage-draft" });
+    drafts.set(usage.ref, holder);
+    renderUsageForm(holder, definition, usage, async (updated) => {
+      await saveUsages((local) => local.some((entry) => entry.ref === updated.ref)
+        ? local.map((entry) => entry.ref === updated.ref
+          ? { ...updated, ...(entry.position === undefined ? {} : { position: entry.position }) }
+          : entry)
+        : [...local, updated]);
+      drafts.delete(updated.ref);
+      status.setText("");
+      renderProperties({ ref: updated.ref });
+    });
+  }
+
+  function renderProperties(focus?: { ref: string; step?: -1 | 1 }): void {
+    list.empty();
+    const dictionary = context.snapshot().payload;
+    const usages = effective();
+    hint.hidden = usages.length > 0;
     for (const [index, usage] of usages.entries()) {
       const definition = dictionary.properties.find((entry) => entry.id === usage.ref);
       if (!definition) continue;
-      const row = list.createEl("li", { text: `${definition.label} (${definition.key})` });
-      for (const offset of [-1, 1] as const) {
-        const move = row.createEl("button", { text: offset === -1 ? "Move property up" : "Move property down" });
-        move.disabled = index + offset < 0 || index + offset >= usages.length;
-        move.addEventListener("click", async () => {
-          if (busy) return;
-          const ordered = [...usages];
-          [ordered[index], ordered[index + offset]] = [ordered[index + offset], ordered[index]];
-          const entries = object?.properties ?? dictionary.base;
-          const next = ordered.map((entry, position) => ({
-            ...(entries.find((local) => local.ref === entry.ref) ?? { ref: entry.ref }),
-            position,
-          }));
-          try {
-            await save(object
-              ? { ...dictionary, objects: dictionary.objects.map((entry) => entry.id === object.id ? { ...object, properties: next } : entry) }
-              : { ...dictionary, base: next });
-            render();
-          } catch (error) {
-            row.createEl("span", { text: error instanceof Error ? error.message : String(error), attr: { role: "alert" } });
-          }
-        });
-      }
-      const open = row.createEl("button", { text: "Open definition" });
-      open.addEventListener("click", () => {
-        page.memory(selected).focus = definition.id;
-        context.go({ page: "property", id: definition.id, from: { page: "object", id: selected } });
+      const row = renderRow(list, {
+        title: `${definition.label} (${definition.key})`,
+        description: definition.description || definition.guidance,
+        id: definition.id,
+        onOpen: () => {
+          context.memory().focus = definition.id;
+          context.go({ page: "property", id: definition.id, from: route });
+        },
       });
-      if (page.memory(selected).focus === definition.id) {
-        page.memory(selected).focus = undefined;
-        open.focus({ preventScroll: true });
-      }
-      row.createEl("button", { text: "Edit usage" }).addEventListener("click", (event) => {
-        (event.currentTarget as HTMLButtonElement).disabled = true;
-        renderUsageForm(row, definition, usage, async (updated) => {
-          const entries = object?.properties ?? dictionary.base;
-          const next = entries.some((entry) => entry.ref === updated.ref)
-            ? entries.map((entry) => entry.ref === updated.ref ? { ...updated, ...(entry.position === undefined ? {} : { position: entry.position }) } : entry)
-            : [...entries, updated];
-          await save(object
-            ? { ...dictionary, objects: dictionary.objects.map((entry) =>
-              entry.id === object.id ? { ...object, properties: next } : entry) }
-            : { ...dictionary, base: next });
-          render();
-        });
+      const item = row.parentElement!;
+      const control = (text: string): HTMLButtonElement => item.createEl("button", {
+        text, attr: { type: "button", "aria-label": `${text}: ${definition.label}` },
       });
+      const moves = ([-1, 1] as const).map((step) => {
+        const button = control(step === -1 ? "Move up" : "Move down");
+        button.disabled = index + step < 0 || index + step >= usages.length;
+        button.addEventListener("click", () => void move(usage.ref, step));
+        return button;
+      });
+      const edit = control("Edit usage");
+      const draft = drafts.get(usage.ref);
+      edit.disabled = !!draft;
+      edit.addEventListener("click", () => {
+        edit.disabled = true;
+        openUsage(item, definition, usage);
+      });
+      if (draft) item.appendChild(draft);
+      if (focus?.ref !== usage.ref) continue;
+      if (!focus.step) row.focus({ preventScroll: true });
+      else {
+        const [pressed, other] = focus.step === -1 ? moves : [moves[1], moves[0]];
+        (pressed.disabled ? other : pressed).focus();
+      }
     }
+  }
 
-    const form = container.createEl("form");
-    const picker = form.createEl("label", { text: "Property to add" }).createEl("select");
-    picker.createEl("option", { text: "Choose a property", value: "" });
-    for (const definition of dictionary.properties) {
-      picker.createEl("option", { text: `${definition.label} (${definition.key})`, value: definition.id });
+  async function move(ref: string, step: -1 | 1): Promise<void> {
+    const ordered = effective();
+    const index = ordered.findIndex((entry) => entry.ref === ref);
+    [ordered[index], ordered[index + step]] = [ordered[index + step], ordered[index]];
+    try {
+      await saveUsages((local) => ordered.map((entry, position) => ({
+        ...(local.find((own) => own.ref === entry.ref) ?? { ref: entry.ref }),
+        position,
+      })));
+      status.setText("");
+      renderProperties({ ref, step });
+    } catch (error) {
+      status.setText(message(error));
     }
-    const impact = form.createEl("p");
-    if (!object) {
-      impact.setText(dictionary.objects.length
-        ? `Affects ${dictionary.objects.map((entry) => entry.name).join(", ")}.`
-        : "Applies to future objects.");
+  }
+
+  const picker = addForm.createEl("label", { text: "Property to add" }).createEl("select");
+  picker.createEl("option", { text: "Choose a property", value: "" });
+  for (const definition of context.snapshot().payload.properties) {
+    picker.createEl("option", { text: `${definition.label} (${definition.key})`, value: definition.id });
+  }
+  const submit = addForm.createEl("button", { text: "Add to schema", attr: { type: "submit" } });
+  addForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const ref = picker.value;
+    if (!ref) return;
+    if (effective().some((entry) => entry.ref === ref)) {
+      status.setText("This property is already in the effective schema.");
+      return;
     }
-    const submit = form.createEl("button", { text: "Add to schema", attr: { type: "submit" } });
-    const status = form.createDiv({ attr: { role: "status" } });
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!picker.value || busy) return;
-      if (usages.some((entry) => entry.ref === picker.value)) {
-        status.setText("This property is already in the effective schema.");
-        return;
-      }
-      const usage: PropertyUsage = { ref: picker.value };
-      submit.disabled = true;
-      try {
-        await save(object
-          ? { ...dictionary, objects: dictionary.objects.map((entry) =>
-            entry.id === object.id ? { ...entry, properties: [...entry.properties, usage] } : entry) }
-          : { ...dictionary, base: [...dictionary.base, usage] });
-        render();
-      } catch (error) {
-        status.setText(error instanceof Error ? error.message : String(error));
-      } finally {
-        submit.disabled = false;
-      }
+    submit.disabled = true;
+    try {
+      await saveUsages((local) => [...local, { ref }]);
+      status.setText("");
+      picker.value = "";
+      addForm.hidden = true;
+      renderProperties({ ref });
+    } catch (error) {
+      status.setText(message(error));
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  context.action("Add property", () => {
+    addForm.hidden = false;
+    picker.focus();
+  });
+
+  const remembered = context.memory().focus;
+  context.memory().focus = undefined;
+  renderProperties(remembered ? { ref: remembered } : undefined);
+  if (isBase) return;
+
+  container.createEl("h2", { text: "Guidance" });
+  const guidance = container.createEl("p");
+  function renderSummary(): HTMLElement {
+    const object = find()!;
+    summary.empty();
+    summary.createEl("p", { text: `${object.marker.key}: ${object.marker.value}`, cls: "unitie-hint" });
+    guidance.setText(object.guidance || "No guidance yet.");
+    const edit = summary.createEl("button", { text: "Edit object", attr: { type: "button" } });
+    edit.addEventListener("click", () => {
+      edit.disabled = true;
+      const name = renderObjectForm(editHolder, find(), context.snapshot().payload.objects, async (updated) => {
+        // The form's copy of the properties may be older than a reorder made while it was open.
+        await save((dictionary) => ({ ...dictionary, objects: dictionary.objects.map((entry) =>
+          entry.id === updated.id ? { ...updated, properties: entry.properties } : entry) }));
+        editHolder.empty();
+        renderSummary().focus();
+      });
+      name.focus();
     });
+    return edit;
   }
+  renderSummary();
 
-  if (selected && !snapshot.payload.objects.some((entry) => entry.id === selected)) {
-    container.createEl("p", { text: "This object was not found." });
-    return;
-  }
-  render();
+  container.createEl("h2", { text: "Template" });
+  const currentTemplate = () => context.snapshot().payload.templates.find((entry) => entry.objectId === route.id);
+  const templateForm = container.createEl("form");
+  const body = templateForm.createEl("label", { text: "Markdown template" }).createEl("textarea");
+  body.value = currentTemplate()?.markdown ?? "";
+  const saveTemplate = templateForm.createEl("button", { text: "Save template", attr: { type: "submit" } });
+  const templateStatus = templateForm.createDiv({ attr: { role: "status" } });
+  templateForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (saveTemplate.disabled) return;
+    saveTemplate.disabled = true;
+    templateStatus.setText("");
+    try {
+      const template = currentTemplate();
+      const updated = { id: template?.id ?? crypto.randomUUID(), objectId: route.id,
+        name: template?.name ?? find()!.name, markdown: body.value };
+      await save((dictionary) => ({ ...dictionary, templates: template
+        ? dictionary.templates.map((entry) => entry.id === template.id ? updated : entry)
+        : [...dictionary.templates, updated] }));
+      templateStatus.setText("Saved.");
+    } catch (error) {
+      templateStatus.setText(message(error));
+    } finally {
+      saveTemplate.disabled = false;
+    }
+  });
 }

@@ -1,45 +1,186 @@
-import { describe, expect, it } from "vitest";
-import { emptyDictionary } from "../src/domain/Model";
+import { describe, expect, it, vi } from "vitest";
+import { emptyDictionary, type Dictionary } from "../src/domain/Model";
 import type { PageMemory } from "../src/ui/routes";
 import { renderObjectPage } from "../src/ui/ObjectPage";
 import { fakeContext } from "./helpers/context";
 
-const dictionary = {
+const dictionary: Dictionary = {
   ...emptyDictionary(),
-  properties: [{ id: "s", key: "status", label: "Status", storage: "text" as const, editor: "text" as const, options: [] }],
-  objects: [{ id: "p", name: "Project", marker: { key: "type", value: "project" }, properties: [{ ref: "s" }] }],
+  properties: [
+    { id: "s", key: "status", label: "Status", storage: "text", editor: "text", options: [] },
+    { id: "d", key: "due", label: "Due", storage: "text", editor: "text", options: [] },
+    { id: "o", key: "owner", label: "Owner", storage: "text", editor: "text", options: [] },
+  ],
+  base: [{ ref: "s" }],
+  objects: [
+    { id: "p", name: "Project", guidance: "One per outcome.", marker: { key: "type", value: "project" }, properties: [{ ref: "d" }] },
+    { id: "t", name: "Task", marker: { key: "type", value: "task" }, properties: [] },
+  ],
 };
 
-function render(memories: Record<string, PageMemory>, id?: string) {
-  const page = fakeContext(dictionary);
-  renderObjectPage(page.element, page.context, { id, memory: (key) => memories[key] ??= {} });
-  const scope = () => page.root.all().find((item) => item.tag === "select")!;
-  return { ...page, scope };
+function render(id = "p", memory: PageMemory = {}) {
+  const page = fakeContext(dictionary, memory);
+  renderObjectPage(page.element, page.context, { page: "object", id });
+  const all = () => page.root.all();
+  const rows = () => all().filter((element) => element.classes.includes("unitie-row"));
+  const order = () => rows().map((row) => row.dataset.rowId);
+  const buttons = (text: string) => all().filter((element) => element.tag === "button" && element.text === text);
+  const formWith = (button: string) => all().find((element) => element.tag === "form"
+    && element.children.some((child) => child.tag === "button" && child.text === button))!;
+  const template = () => page.root.field("Markdown template");
+  const add = (ref: string) => {
+    page.root.field("Property to add").value = ref;
+    formWith("Add to schema").fire("submit");
+  };
+  return { ...page, rows, order, buttons, formWith, template, add };
 }
 
 describe("object page", () => {
-  it("opens the route of the chosen schema and keeps the schema picker focused", () => {
-    const memories = {};
-    const first = render(memories);
-    first.scope().value = "p";
-    first.scope().fire("change");
-    expect(first.go).toHaveBeenCalledWith({ page: "object", id: "p" });
-    expect(render(memories, "p").scope().focused).toBe(true);
+  it("shows properties, then guidance and template", () => {
+    const { root, order, buttons } = render();
+    expect(root.all().filter((element) => element.tag === "h2").map((element) => element.text))
+      .toEqual(["Properties", "Guidance", "Template"]);
+    expect(root.texts()).toEqual(expect.arrayContaining(["type: project", "One per outcome."]));
+    expect(order()).toEqual(["s", "d"]);
+    for (const text of ["Move up", "Move down", "Edit usage"]) expect(buttons(text)).toHaveLength(2);
+    expect(root.all().some((element) => element.tag === "select")).toBe(true);
   });
 
-  it("opens a property from a schema row and focuses that row on return", () => {
-    const memories = {};
-    const first = render(memories, "p");
-    first.root.button("Open definition").fire("click");
-    expect(first.go).toHaveBeenCalledWith({ page: "property", id: "s", from: { page: "object", id: "p" } });
-
-    const again = render(memories, "p");
-    expect(again.scope().value).toBe("p");
-    expect(again.root.button("Open definition").focused).toBe(true);
-    expect(render(memories, "p").root.button("Open definition").focused).toBe(false);
+  it("opens a property from its row and focuses that row on return", () => {
+    const memory: PageMemory = {};
+    const first = render("p", memory);
+    first.rows()[1].fire("click");
+    expect(first.go).toHaveBeenCalledWith({ page: "property", id: "d", from: { page: "object", id: "p" } });
+    expect(render("p", memory).rows().map((row) => row.focused)).toEqual([false, true]);
+    expect(render("p", memory).rows().map((row) => row.focused)).toEqual([false, false]);
   });
 
-  it("says when the object is gone", () => {
-    expect(render({}, "gone").root.texts()).toEqual(["This object was not found."]);
+  it("reorders properties, keeping typed template text and focus on the moved row", async () => {
+    const { buttons, order, payload, template } = render();
+    template().value = "# Draft";
+    buttons("Move down")[0].fire("click");
+    await vi.waitFor(() => expect(order()).toEqual(["d", "s"]));
+    expect(payload().objects[0].properties).toEqual([{ ref: "d", position: 0 }, { ref: "s", position: 1 }]);
+    expect(template().value).toBe("# Draft");
+    expect(payload().templates).toEqual([]);
+    expect(buttons("Move up")[1].focused).toBe(true);
+  });
+
+  it("shows a failed move on the page", async () => {
+    const { root, buttons, order, save } = render();
+    save.mockRejectedValueOnce(new Error("Storage changed."));
+    buttons("Move down")[0].fire("click");
+    await vi.waitFor(() => expect(root.texts()).toContain("Storage changed."));
+    expect(order()).toEqual(["s", "d"]);
+  });
+
+  it("says a second change is ignored while one is running", async () => {
+    const { root, buttons, save } = render();
+    save.mockImplementationOnce(() => new Promise<void>(() => {}));
+    buttons("Move down")[0].fire("click");
+    buttons("Move down")[0].fire("click");
+    await vi.waitFor(() => expect(root.texts()).toContain("A change is already being saved."));
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("reveals the picker from the header and adds a property", async () => {
+    const { root, run, formWith, add, order, rows, template, payload } = render();
+    const form = formWith("Add to schema");
+    expect(form.hidden).toBe(true);
+    template().value = "# Draft";
+    run("Add property");
+    expect(form.hidden).toBe(false);
+    expect(root.field("Property to add").focused).toBe(true);
+    add("o");
+    await vi.waitFor(() => expect(order()).toEqual(["s", "d", "o"]));
+    expect(payload().objects[0].properties).toEqual([{ ref: "d" }, { ref: "o" }]);
+    expect(template().value).toBe("# Draft");
+    expect(form.hidden).toBe(true);
+    expect(rows()[2].focused).toBe(true);
+  });
+
+  it("refuses a property the schema already has", () => {
+    const { root, add, save } = render();
+    add("s");
+    expect(root.texts()).toContain("This property is already in the effective schema.");
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("saves usage, keeping typed template text", async () => {
+    const { root, buttons, formWith, payload, template } = render();
+    template().value = "# Draft";
+    buttons("Edit usage")[1].fire("click");
+    expect(buttons("Edit usage")[1].disabled).toBe(true);
+    root.field("Default value").value = "soon";
+    formWith("Save usage").fire("submit");
+    await vi.waitFor(() => expect(buttons("Edit usage")[1].disabled).toBe(false));
+    expect(payload().objects[0].properties).toEqual([{ ref: "d", recommended: false, defaultValue: "soon" }]);
+    expect(formWith("Save usage")).toBeUndefined();
+    expect(template().value).toBe("# Draft");
+  });
+
+  it("keeps an open usage form and its typing through a reorder", async () => {
+    const { root, buttons, order } = render();
+    buttons("Edit usage")[1].fire("click");
+    root.field("Default value").value = "soon";
+    buttons("Move up")[1].fire("click");
+    await vi.waitFor(() => expect(order()).toEqual(["d", "s"]));
+    expect(root.field("Default value").value).toBe("soon");
+    expect(buttons("Edit usage")[0].disabled).toBe(true);
+  });
+
+  it("saves the template, updating the same one the second time", async () => {
+    const { root, formWith, template, payload, save } = render();
+    template().value = "# One";
+    formWith("Save template").fire("submit");
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
+    template().value = "# Two";
+    formWith("Save template").fire("submit");
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(payload().templates).toEqual([expect.objectContaining({ objectId: "p", name: "Project", markdown: "# Two" })]);
+  });
+
+  it("keeps the template text when saving it fails", async () => {
+    const { root, formWith, template, save } = render();
+    save.mockRejectedValueOnce(new Error("Storage changed."));
+    template().value = "# Draft";
+    formWith("Save template").fire("submit");
+    await vi.waitFor(() => expect(root.texts()).toContain("Storage changed."));
+    expect(template().value).toBe("# Draft");
+  });
+
+  it("edits the object in place without undoing a later reorder", async () => {
+    const { root, buttons, formWith, order, payload, template } = render();
+    template().value = "# Draft";
+    root.button("Edit object").fire("click");
+    expect(root.field("Object name").focused).toBe(true);
+    buttons("Move down")[0].fire("click");
+    await vi.waitFor(() => expect(order()).toEqual(["d", "s"]));
+    root.field("Object name").value = "Initiative";
+    root.field("Type marker key").value = "type";
+    root.field("Type marker value").value = "initiative";
+    root.all().find((element) => element.tag === "textarea" && element.attrs.name === "guidance")!.value = "New rule.";
+    root.all().find((element) => element.tag === "form" && element.texts().includes("Save object"))!.fire("submit");
+    await vi.waitFor(() => expect(root.texts()).toContain("type: initiative"));
+    expect(payload().objects[0]).toMatchObject({ name: "Initiative", guidance: "New rule." });
+    expect(payload().objects[0].properties.map((usage) => usage.ref)).toEqual(["d", "s"]);
+    expect(root.texts()).toContain("New rule.");
+    expect(root.all().some((element) => element.text === "Save object")).toBe(false);
+    expect(template().value).toBe("# Draft");
+    expect(root.button("Edit object").focused).toBe(true);
+  });
+
+  it("shows which objects the base schema affects", () => {
+    const { root, order } = render("");
+    expect(root.texts()).toContain("Affects Project, Task.");
+    expect(order()).toEqual(["s"]);
+    expect(root.all().filter((element) => element.tag === "h2").map((element) => element.text)).toEqual(["Properties"]);
+    expect(root.all().some((element) => element.text === "Edit object")).toBe(false);
+  });
+
+  it("says when the object is gone and offers no action", () => {
+    const { root, actions } = render("gone");
+    expect(root.texts()).toEqual(["This object was not found."]);
+    expect(actions.size).toBe(0);
   });
 });

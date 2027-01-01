@@ -1,12 +1,12 @@
 import type { ObjectDefinition } from "../domain/Model";
 
-/** Render a create/edit form for an object definition. */
+/** Render a create/edit form for an object definition. Returns the name field, so a caller can focus it. */
 export function renderObjectForm(
   container: HTMLElement,
   existing: ObjectDefinition | undefined,
   objects: readonly ObjectDefinition[],
   save: (object: ObjectDefinition) => Promise<void>,
-): void {
+): HTMLElement {
   const form = container.createEl("form");
   const initial = existing;
 
@@ -84,4 +84,5 @@ export function renderObjectForm(
       submit.disabled = false;
     }
   });
+  return name;
 }

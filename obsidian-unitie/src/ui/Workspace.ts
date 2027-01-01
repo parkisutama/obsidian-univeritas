@@ -4,6 +4,7 @@ import type { Snapshot, Store } from "../platform/Store";
 import { routeKey, sectionOf, type PageContext, type PageMemory, type Route } from "./routes";
 import { renderShell } from "./Shell";
 import { renderOverviewPage } from "./OverviewPage";
+import { renderObjectsPage } from "./ObjectsPage";
 import { renderObjectPage } from "./ObjectPage";
 import { renderDictionary } from "./Dictionary";
 import { renderPropertyPage } from "./PropertyPage";
@@ -130,11 +131,8 @@ export class UnitieWorkspace extends ItemView {
     const snapshot = context.snapshot();
     switch (route.page) {
       case "overview": renderOverviewPage(page, context); break;
-      case "objects":
-      case "object": renderObjectPage(page, context, {
-        id: route.page === "object" ? route.id : undefined,
-        memory: (id) => this.memoryOf({ page: "object", id }),
-      }); break;
+      case "objects": renderObjectsPage(page, context); break;
+      case "object": renderObjectPage(page, context, route); break;
       case "quality": renderAuditPage(page, this.host, snapshot, commit, signal); break;
       case "create": renderCreateDialog(page, this.host, snapshot.payload); break;
       case "docs": renderGenerator(page, this.host, this.directory, snapshot.payload); break;
