@@ -4,7 +4,7 @@
 disable = ["MD013"]
 
 # The plugin folders and worktrees are separate repositories with their own lint.
-exclude = [".git", ".worktrees", "obsidian-unimian", "obsidian-unisastra", "obsidian-unistoria", "templates/plugin/CHANGELOG.md", "obsidian-unitie/CHANGELOG.md"]
+exclude = [".git", ".worktrees", "obsidian-unimian", "obsidian-unisastra", "obsidian-unistoria", "templates/plugin/CHANGELOG.md", "obsidian-unitie/CHANGELOG.md", "obsidian-unitie/skills"]
 
 respect-gitignore = true
 
