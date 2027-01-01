@@ -1,0 +1,102 @@
+import type { Dictionary } from "../domain/Model";
+import type { Snapshot } from "../platform/Store";
+
+export type Route =
+  | { page: "overview" } | { page: "objects" } | { page: "object"; id: string } // id "" = base schema
+  | { page: "properties" } | { page: "property"; id: string; from?: Route }
+  | { page: "value"; propertyId: string; optionId: string; from?: Route }
+  | { page: "quality" } | { page: "create" } | { page: "packages" } | { page: "docs" };
+
+export interface Crumb { readonly label: string; readonly route: Route }
+
+export interface PageMemory { query?: string; focus?: string; scroll?: number }
+
+export interface PageContext {
+  snapshot(): Snapshot<Dictionary>;
+  /** Commits the candidate; snapshot() returns the result afterwards. */
+  save(candidate: Dictionary): Promise<void>;
+  go(route: Route): void;
+  /** Kept per route, so returning to a page can restore it. */
+  memory(): PageMemory;
+  /** The single primary button in the page header. */
+  action(text: string, run: () => void): void;
+}
+
+export const PAGE_TITLES = {
+  overview: "Overview",
+  objects: "Objects",
+  properties: "Properties",
+  quality: "Data quality",
+  create: "Create note",
+  packages: "Packages",
+  docs: "Documentation",
+} as const;
+
+const NOT_FOUND = "Not found";
+
+/** The sidebar item to mark for a route. */
+export function sectionOf(route: Route): Route["page"] {
+  if (route.page === "object") return "objects";
+  if (route.page === "property" || route.page === "value") {
+    return route.from?.page === "object" ? "objects" : "properties";
+  }
+  return route.page;
+}
+
+function objectName(id: string, dictionary: Dictionary): string | undefined {
+  return id === "" ? "Base schema" : dictionary.objects.find((object) => object.id === id)?.name;
+}
+
+/** A route's title; ids the dictionary no longer has give "Not found". */
+export function titleOf(route: Route, dictionary: Dictionary): string {
+  switch (route.page) {
+    case "object":
+      return objectName(route.id, dictionary) ?? NOT_FOUND;
+    case "property":
+      return dictionary.properties.find((property) => property.id === route.id)?.label ?? NOT_FOUND;
+    case "value": {
+      const option = dictionary.properties.find((property) => property.id === route.propertyId)
+        ?.options.find((entry) => entry.id === route.optionId);
+      return option ? option.label || option.value || "New value" : NOT_FOUND;
+    }
+    default:
+      return PAGE_TITLES[route.page];
+  }
+}
+
+/** The ancestors of a route, root first. */
+export function crumbsOf(route: Route, dictionary: Dictionary): Crumb[] {
+  const crumb = (target: Route): Crumb => ({ label: titleOf(target, dictionary), route: target });
+  switch (route.page) {
+    case "object":
+      return [crumb({ page: "objects" })];
+    case "property": {
+      const from = route.from;
+      if (from?.page !== "object") return [crumb({ page: "properties" })];
+      const root = crumb({ page: "objects" });
+      return objectName(from.id, dictionary) === undefined ? [root] : [root, crumb(from)];
+    }
+    case "value": {
+      const property: Route = { page: "property", id: route.propertyId, from: route.from };
+      const ancestors = crumbsOf(property, dictionary);
+      return dictionary.properties.some((entry) => entry.id === route.propertyId)
+        ? [...ancestors, crumb(property)]
+        : ancestors;
+    }
+    default:
+      return [];
+  }
+}
+
+/** A stable key for a page, whatever it was opened from. */
+export function routeKey(route: Route): string {
+  switch (route.page) {
+    case "object":
+    case "property":
+      return JSON.stringify([route.page, route.id]);
+    case "value":
+      return JSON.stringify([route.page, route.propertyId, route.optionId]);
+    default:
+      return JSON.stringify([route.page]);
+  }
+}

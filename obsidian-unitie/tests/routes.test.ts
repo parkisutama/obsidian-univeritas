@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { emptyDictionary, type Dictionary } from "../src/domain/Model";
+import { crumbsOf, routeKey, sectionOf, titleOf, type Route } from "../src/ui/routes";
+
+const d: Dictionary = {
+  ...emptyDictionary(),
+  properties: [{ id: "s", key: "status", label: "Status", storage: "text", editor: "select",
+    options: [{ id: "h", value: "hold", label: "On hold" }, { id: "n", value: "next" }] }],
+  objects: [{ id: "p", name: "Project", marker: { key: "type", value: "project" }, properties: [{ ref: "s" }] }],
+};
+const object: Route = { page: "object", id: "p" };
+const value: Route = { page: "value", propertyId: "s", optionId: "h", from: object };
+const labels = (route: Route) => crumbsOf(route, d).map((crumb) => crumb.label);
+
+describe("routes", () => {
+  it("lead back through the object a value was opened from", () => {
+    expect(labels(value)).toEqual(["Objects", "Project", "Status"]);
+    expect(crumbsOf(value, d).map((crumb) => crumb.route)).toEqual([
+      { page: "objects" }, object, { page: "property", id: "s", from: object },
+    ]);
+    expect(titleOf(value, d)).toBe("On hold");
+    expect(sectionOf(value)).toBe("objects");
+  });
+
+  it("lead back through Properties otherwise", () => {
+    const direct: Route = { page: "value", propertyId: "s", optionId: "n" };
+    expect(labels(direct)).toEqual(["Properties", "Status"]);
+    expect(titleOf(direct, d)).toBe("next");
+    expect(sectionOf(direct)).toBe("properties");
+    expect(labels({ page: "property", id: "s" })).toEqual(["Properties"]);
+    expect(labels(object)).toEqual(["Objects"]);
+    expect(labels({ page: "objects" })).toEqual([]);
+  });
+
+  it("name unknown ids Not found and keep a way back", () => {
+    expect(titleOf({ page: "property", id: "gone" }, d)).toBe("Not found");
+    expect(labels({ page: "property", id: "gone" })).toEqual(["Properties"]);
+    expect(titleOf({ page: "object", id: "gone" }, d)).toBe("Not found");
+    expect(titleOf({ page: "value", propertyId: "s", optionId: "gone" }, d)).toBe("Not found");
+    expect(labels({ page: "value", propertyId: "gone", optionId: "h" })).toEqual(["Properties"]);
+    expect(labels({ page: "property", id: "s", from: { page: "object", id: "gone" } })).toEqual(["Objects"]);
+  });
+
+  it("title the base schema and the fixed pages", () => {
+    expect(titleOf({ page: "object", id: "" }, d)).toBe("Base schema");
+    expect(labels({ page: "property", id: "s", from: { page: "object", id: "" } })).toEqual(["Objects", "Base schema"]);
+    expect(titleOf({ page: "quality" }, d)).toBe("Data quality");
+    expect(titleOf({ page: "docs" }, d)).toBe("Documentation");
+  });
+
+  it("key a page the same whatever it was opened from", () => {
+    expect(routeKey(value)).toBe(routeKey({ page: "value", propertyId: "s", optionId: "h" }));
+    expect(routeKey(value)).not.toBe(routeKey({ page: "property", id: "s" }));
+    expect(routeKey({ page: "object", id: "p" })).not.toBe(routeKey({ page: "object", id: "" }));
+  });
+});

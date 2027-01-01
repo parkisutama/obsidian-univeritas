@@ -1,0 +1,83 @@
+import { setIcon } from "obsidian";
+import type { Dictionary } from "../domain/Model";
+import { crumbsOf, PAGE_TITLES, sectionOf, titleOf, type Route } from "./routes";
+
+const SECTIONS = [
+  { page: "objects", icon: "boxes" },
+  { page: "properties", icon: "list" },
+  { page: "quality", icon: "shield-check" },
+  { page: "create", icon: "file-plus" },
+  { page: "packages", icon: "package" },
+  { page: "docs", icon: "book-open" },
+] as const;
+
+export function renderShell(container: HTMLElement, go: (route: Route) => void): {
+  body: HTMLElement;
+  show(route: Route, dictionary: Dictionary): void;
+  action(text: string, run: () => void): void;
+} {
+  const shell = container.createDiv({ cls: "unitie-shell" });
+  const sidebar = shell.createEl("nav", { cls: "unitie-sidebar" });
+  // Narrow panes show this instead of the sidebar (see styles.css).
+  const select = shell.createEl("select", {
+    cls: "dropdown unitie-section-select", attr: { "aria-label": "Unitie section" },
+  });
+  const items = SECTIONS.map(({ page, icon }) => {
+    const button = sidebar.createEl("button", { cls: "unitie-nav-item", attr: { type: "button" } });
+    setIcon(button.createSpan({ cls: "unitie-nav-icon", attr: { "aria-hidden": "true" } }), icon);
+    button.createSpan({ text: PAGE_TITLES[page] });
+    button.addEventListener("click", () => go({ page }));
+    select.createEl("option", { text: PAGE_TITLES[page], value: page });
+    return { page, button };
+  });
+  select.addEventListener("change", () => {
+    const section = SECTIONS.find((entry) => entry.page === select.value);
+    if (section) go({ page: section.page });
+  });
+
+  const main = shell.createDiv({ cls: "unitie-main" });
+  const header = main.createDiv({ cls: "unitie-header" });
+  const crumbs = header.createEl("nav", { cls: "unitie-crumbs" });
+  const titleRow = header.createDiv({ cls: "unitie-title-row" });
+  const title = titleRow.createEl("h1", { attr: { tabindex: "-1" } });
+  const actions = titleRow.createDiv();
+  const body = main.createDiv({ cls: "unitie-body" });
+  // A followed crumb is removed by the next show(), which would drop focus.
+  let focusTitle = false;
+
+  return {
+    body,
+    show(route, dictionary) {
+      for (const { page, button } of items) {
+        if (page === sectionOf(route)) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+      select.value = sectionOf(route);
+      title.setText(titleOf(route, dictionary));
+      crumbs.empty();
+      const ancestors = crumbsOf(route, dictionary);
+      ancestors.forEach((crumb, index) => {
+        const middle = index > 0 && index < ancestors.length - 1;
+        const button = crumbs.createEl("button", {
+          cls: middle ? "unitie-crumb unitie-crumb-middle" : "unitie-crumb", attr: { type: "button" },
+        });
+        button.createSpan({ text: crumb.label, cls: "unitie-crumb-label" });
+        if (middle) button.createSpan({ text: "…", cls: "unitie-crumb-more", attr: { "aria-hidden": "true" } });
+        button.addEventListener("click", () => {
+          focusTitle = true;
+          go(crumb.route);
+        });
+        crumbs.createSpan({ text: "›", cls: "unitie-crumb-separator", attr: { "aria-hidden": "true" } });
+      });
+      actions.empty();
+      body.empty();
+      if (focusTitle) title.focus();
+      focusTitle = false;
+    },
+    action(text, run) {
+      actions.empty();
+      actions.createEl("button", { text, cls: "mod-cta", attr: { type: "button" } })
+        .addEventListener("click", run);
+    },
+  };
+}

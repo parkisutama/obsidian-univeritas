@@ -5,11 +5,140 @@
   padding: 0.15em 0.45em;
 }
 
-.unitie-view nav {
+/* The view is the size container: the shell answers to the pane's width, not the window's. */
+.unitie-view {
+  container-type: inline-size;
+}
+
+.unitie-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-4);
+}
+
+.unitie-view .unitie-sidebar {
+  display: flex;
+  flex: 0 0 11rem;
+  flex-direction: column;
+  gap: var(--size-2-1);
+  position: sticky;
+  top: 0;
+}
+
+.unitie-view button.unitie-nav-item {
+  justify-content: flex-start;
+  gap: var(--size-4-2);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.unitie-view button.unitie-nav-item:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.unitie-view button.unitie-nav-item[aria-current="page"] {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-accent);
+}
+
+.unitie-view button.unitie-nav-item:focus-visible,
+.unitie-view button.unitie-crumb:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.unitie-nav-icon {
+  display: flex;
+}
+
+.unitie-view .unitie-section-select {
+  display: none;
+  width: 100%;
+}
+
+.unitie-main {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.unitie-header {
+  margin-bottom: var(--size-4-4);
+}
+
+.unitie-view .unitie-crumbs {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--size-4-1);
-  margin-bottom: var(--size-4-3);
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+}
+
+.unitie-view button.unitie-crumb {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.unitie-view button.unitie-crumb:hover {
+  color: var(--text-accent);
+}
+
+.unitie-crumb-more {
+  display: none;
+}
+
+.unitie-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.unitie-view .unitie-title-row h1 {
+  min-width: 0;
+  margin: 0;
+}
+
+@container (max-width: 600px) {
+  .unitie-shell {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--size-4-3);
+  }
+
+  .unitie-view .unitie-sidebar {
+    display: none;
+  }
+
+  .unitie-view .unitie-section-select {
+    display: block;
+  }
+
+  /* Clipped, not removed, so the crumb keeps its accessible name. */
+  .unitie-crumb-middle .unitie-crumb-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .unitie-crumb-more {
+    display: inline;
+  }
 }
 
 .unitie-view li {

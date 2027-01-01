@@ -1,0 +1,53 @@
+/** A minimal stand-in for Obsidian's element helpers, enough for the UI tests. */
+export interface ElementOptions {
+  text?: string;
+  cls?: string;
+  value?: string;
+  attr?: Record<string, string>;
+}
+
+export class ElementStub {
+  children: ElementStub[] = [];
+  attrs: Record<string, string> = {};
+  classes: string[] = [];
+  dataset: Record<string, string> = {};
+  value = "";
+  disabled = false;
+  hidden = false;
+  focused = false;
+  private listeners: Record<string, ((event: unknown) => unknown)[]> = {};
+
+  constructor(readonly tag = "div", public text = "") {}
+
+  createEl(tag: string, options: ElementOptions = {}): ElementStub {
+    const element = new ElementStub(tag, options.text ?? "");
+    element.attrs = { ...options.attr };
+    element.value = options.value ?? "";
+    if (options.cls) element.classes = options.cls.split(" ");
+    this.children.push(element);
+    return element;
+  }
+  createDiv(options?: ElementOptions): ElementStub { return this.createEl("div", options); }
+  createSpan(options?: ElementOptions): ElementStub { return this.createEl("span", options); }
+  empty(): void { this.children = []; }
+  setText(text: string): void { this.children = []; this.text = text; }
+  addClass(name: string): void { this.classes.push(name); }
+  addEventListener(type: string, listener: (event: unknown) => unknown): void {
+    (this.listeners[type] ??= []).push(listener);
+  }
+  setAttribute(name: string, value: string): void { this.attrs[name] = value; }
+  removeAttribute(name: string): void { delete this.attrs[name]; }
+  focus(): void { this.focused = true; }
+
+  /** This element and all its descendants, in document order. */
+  all(): ElementStub[] { return [this, ...this.children.flatMap((child) => child.all())]; }
+  texts(): string[] { return this.all().map((element) => element.text).filter(Boolean); }
+  button(text: string): ElementStub {
+    const found = this.all().find((element) => element.tag === "button" && element.texts().includes(text));
+    if (!found) throw new Error(`No button "${text}".`);
+    return found;
+  }
+  fire(type: string): void {
+    for (const listener of this.listeners[type] ?? []) listener({ preventDefault() {}, currentTarget: this });
+  }
+}
