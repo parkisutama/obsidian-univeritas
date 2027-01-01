@@ -126,6 +126,16 @@ Nothing here blocks the current phase. Add an item when it appears; close it wit
 | COV-01 | Unisastra | Coverage ratchet starts at about 31%; most editor and UI code has no unit tests. | open; thresholds to be discussed in a separate session on test quality (maintainer, 2026-10-10) |
 | COV-02 | Unimian | Coverage ratchet is at 18 to 26% while measured coverage is about 72%; raise the floor. | open; thresholds to be discussed in a separate session on test quality (maintainer, 2026-10-10) |
 
+## Unitie adoption
+
+The earlier “All” records cover the three original repositories.
+
+| ID | Plugin | Item | State |
+| --- | --- | --- | --- |
+| WRK-04 | Unitie | Reconcile strict type and lint findings, source headers and the tracked stylesheet after parallel work merges. Check licensing of development references before publishing history. | open |
+| TMP-09 | Unitie | [Extract the tracked folder](unitie-extraction.md), set the split bootstrap commit, configure GitHub and verify the first Release PR. | open |
+| VER-27 | Unitie | [Native acceptance](native-acceptance-checklists.md#unitie) of the distribution on 1.14.4 including mobile and popout. | open |
+
 ## Temporary states
 
 | ID | Plugin | Item | State |
