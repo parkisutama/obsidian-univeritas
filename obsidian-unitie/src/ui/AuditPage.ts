@@ -46,7 +46,7 @@ export function renderAuditPage(container: HTMLElement, app: App, dictionary: Di
       for (const property of report.properties) {
         counts.createEl("li", { text: `${property.key}: ${property.schemaCount} schema uses, ${property.noteCount} notes` });
       }
-      const findings = results.createDiv({ attr: { "aria-label": "Audit findings" } });
+      const findings = results.createDiv();
       for (const group of groupFindings(report.findings)) {
         const details = findings.createEl("details");
         details.createEl("summary", { text: group.title });
