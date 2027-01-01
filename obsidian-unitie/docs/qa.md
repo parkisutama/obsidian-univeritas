@@ -197,3 +197,14 @@ Build `dist/` versi 0.0.1 diperiksa di Obsidian 1.16.2 pada vault sintetis teris
 - Biome memindahkan urutan aturan CSS. Gaya terhitung semua elemen dibandingkan antara CSS lama dan baru di halaman Settings serta view Table, Cards, dan List: tidak ada perbedaan. Halaman objek hanya dibandingkan pada tema gelap.
 - Catatan dan berkas `.base` tidak berubah setelah pemeriksaan.
 - Folder dokumentasi dengan spasi di awal atau akhir kini dibuat dengan nama yang sama seperti tujuan halamannya. Sebelumnya pembuatan dokumentasi gagal. Diuji lewat tes otomatis, belum di Obsidian.
+
+## Custom SVG icons (T64)
+
+Direct Obsidian icon API probe on desktop 1.16.2, isolated profile and synthetic vault, 1 January 2027. The plugin build was not loaded during this probe.
+
+| Check | Result |
+| --- | --- |
+| `addIcon` registers an ID in `getIconIds`; `removeIcon` removes it | Passed |
+| `setIcon` renders sanitizer output mapped into Obsidian's 100-unit outer frame | Passed: a 24-unit circle at `cx=12`, `cy=12`, `r=10` rendered 80 px wide fully inside a 96 px icon |
+
+Not checked: the built plugin loading a vault SVG folder, Unimian Map rendering, Obsidian 1.14.4 desktop, popout and mobile, and a screen reader.
