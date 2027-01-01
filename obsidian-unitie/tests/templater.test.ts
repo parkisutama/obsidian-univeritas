@@ -78,7 +78,7 @@ function templaterApp(options: {
       getAbstractFileByPath: (path: string) => !options.missing && path === FILE ? template : null,
       adapter: { exists: async (path: string) => existing.has(path) },
     },
-    fileManager: { processFrontMatter },
+    fileManager: { processFrontMatter, getNewFileParent: () => ({ path: "Inbox" }) },
     workspace: { getLeaf: () => ({ openFile }) },
     plugins: { plugins: options.unavailable ? {} : { "templater-obsidian": {
       settings: { templates_folder: "Templates" },
@@ -94,7 +94,9 @@ function dialog(vault = templaterApp(), source = dictionary) {
   const preview = (path = "Work/Plan") => {
     page.root.field("Object").value = "p";
     page.root.field("Object").fire("change");
-    page.root.field("Note path").value = path;
+    const slash = path.lastIndexOf("/");
+    page.root.field("Folder").value = slash < 0 ? "/" : path.slice(0, slash);
+    page.root.field("Note name").value = path.slice(slash + 1);
     page.run("Preview note");
   };
   const text = () => page.root.texts().join("\n");
@@ -192,7 +194,48 @@ describe("create note with Templater", () => {
     const plain = dialog(templaterApp(), withoutFile);
     plain.preview();
     expect(plain.root.field("Markdown template").parentElement!.hidden).toBe(false);
-    expect(plain.text()).not.toContain("Templater");
+    expect(plain.text()).not.toContain("Templater template:");
+    expect(plain.text()).not.toContain("is used instead");
+  });
+});
+
+describe("folder and note name", () => {
+  const fill = (page: ReturnType<typeof dialog>, folder: string, name: string) => {
+    page.root.field("Folder").value = folder;
+    page.root.field("Note name").value = name;
+    page.run("Preview note");
+  };
+
+  it("replaces the single path field and says what an empty folder and a moving template do", () => {
+    const page = dialog();
+    expect(page.root.texts()).not.toContain("Note path");
+    expect(page.root.texts()).toContain("Optional. Empty means Obsidian's default location for new notes. "
+      + "A Templater template may move the note itself (tp.file.move), and it is left where the template puts it.");
+  });
+
+  it("uses Obsidian's new-note location when the folder is empty", async () => {
+    const vault = templaterApp();
+    const page = dialog(vault);
+    fill(page, "  ", "Plan");
+    expect(page.text()).toContain("Note: Inbox/Plan.md");
+    page.root.button("Create note").fire("click");
+    await vi.waitFor(() => expect(vault.create).toHaveBeenCalledWith(vault.template, "Inbox", "Plan", false));
+  });
+
+  it("refuses a name that is a path", () => {
+    const page = dialog();
+    fill(page, "Work", "a/Plan");
+    expect(page.text()).toContain("Enter a note name without folders.");
+  });
+
+  it("follows a note the template moved, without moving it back", async () => {
+    const moved = Object.assign(new TFile(), { path: "Archive/Plan.md", extension: "md" });
+    const vault = templaterApp({ create: async () => moved });
+    const page = dialog(vault);
+    await page.create("Work/Plan");
+    await vi.waitFor(() => expect(vault.openFile).toHaveBeenCalledWith(moved));
+    expect(vault.processFrontMatter.mock.calls[0][0]).toBe(moved);
+    expect(page.text()).toContain("Created Archive/Plan.md.");
   });
 });
 

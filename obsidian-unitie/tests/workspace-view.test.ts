@@ -19,6 +19,8 @@ vi.mock("obsidian", () => ({
     close(this: any) { this.onClose(); }
   },
   FuzzySuggestModal: class {},
+  AbstractInputSuggest: class {},
+  TFolder: class {},
   ItemView: class {},
 }));
 

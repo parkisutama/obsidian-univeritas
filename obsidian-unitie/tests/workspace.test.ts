@@ -5,6 +5,8 @@ const obsidian = vi.hoisted(() => ({
   Notice: class {},
   FuzzySuggestModal: class {},
   Modal: class {},
+  AbstractInputSuggest: class {},
+  TFolder: class {},
   ItemView: class {},
   Plugin: class {
     app: unknown;

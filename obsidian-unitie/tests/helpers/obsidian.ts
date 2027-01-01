@@ -31,6 +31,18 @@ export class FuzzySuggestModal {
   }
 }
 
+export class TFolder {
+  path = "";
+}
+
+export class AbstractInputSuggest {
+  static last?: AbstractInputSuggest;
+  closed = false;
+  constructor(readonly app: unknown, readonly input: ElementStub) { AbstractInputSuggest.last = this; }
+  setValue(value: string): void { this.input.value = value; }
+  close(): void { this.closed = true; }
+}
+
 export class TFile {
   path = "";
   extension = "";

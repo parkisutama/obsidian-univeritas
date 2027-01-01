@@ -187,3 +187,4 @@ The vault is the source of properties; the Unitie dictionary is a layer on top. 
 - With a file and Templater available, the preview does not run Templater; it names the file and the properties Unitie will ensure. Create refuses an existing target, lets Templater create, then `processFrontMatter` adds missing schema keys and fills empty ones, never overwriting a template value except the object marker; then opens the note and reports differences. Failures name any file left behind; nothing is deleted.
 - Missing file or unavailable Templater: say so and use the built-in template. Renaming the template file does not update the stored path.
 
+- Create note asks for `Folder` (optional, `AbstractInputSuggest` over vault folders without dot folders; empty means `fileManager.getNewFileParent`) and `Note name`. A template may move the note (`tp.file.move`): use the returned file's current path and do not move it back. The same suggester serves the Documentation folder.

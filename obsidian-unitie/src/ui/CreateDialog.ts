@@ -3,13 +3,14 @@ import { composeNote, ensuredProperties, ensureFrontmatter } from "../domain/Com
 import type { Dictionary, ObjectDefinition } from "../domain/Model";
 import { assertFree, createNote, noteTarget } from "../platform/CreateNote";
 import { createFromTemplate, templateFile, templaterAvailable } from "../platform/Templater";
+import { suggestFolders } from "./FolderSuggest";
 import type { PageContext } from "./routes";
 
 export function renderCreateDialog(
   container: HTMLElement,
   app: App,
   dictionary: Dictionary,
-  context: Pick<PageContext, "action" | "go">,
+  context: Pick<PageContext, "action" | "go" | "signal">,
 ): void {
   if (!dictionary.objects.length) {
     container.createEl("p", { text: "Create an object first." });
@@ -20,7 +21,22 @@ export function renderCreateDialog(
   const form = container.createEl("form");
   const object = form.createEl("label", { text: "Object" }).createEl("select");
   for (const item of dictionary.objects) object.createEl("option", { text: item.name, value: item.id });
-  const path = form.createEl("label", { text: "Note path" }).createEl("input", { attr: { required: "" } });
+  const folderLabel = form.createEl("label", { text: "Folder" });
+  const folder = folderLabel.createEl("input", { attr: { autocomplete: "off" } });
+  folderLabel.createEl("small", { text: "Optional. Empty means Obsidian's default location for new notes. "
+    + "A Templater template may move the note itself (tp.file.move), and it is left where the template puts it." });
+  suggestFolders(app, folder, context.signal);
+  const noteName = form.createEl("label", { text: "Note name" }).createEl("input", { attr: { required: "" } });
+
+  /** The checked path of the note the two fields name; "/" is the vault root. */
+  function chosenPath(): string {
+    const name = noteName.value.trim();
+    if (!name || /[/\\]/.test(name)) throw new Error("Enter a note name without folders.");
+    const typed = folder.value.trim();
+    const parent = typed || app.fileManager.getNewFileParent(app.workspace.getActiveFile?.()?.path ?? "").path;
+    const trimmed = parent.replace(/^\/+|\/+$/g, "");
+    return noteTarget(trimmed ? `${trimmed}/${name}` : name);
+  }
   const notice = form.createDiv({ attr: { role: "status" } });
   const templateField = form.createEl("label", { text: "Markdown template" });
   const template = templateField.createEl("textarea");
@@ -51,6 +67,7 @@ export function renderCreateDialog(
   populateTemplate();
   let creating = false;
   function previewTemplater(definition: ObjectDefinition, file: string, target: string): void {
+    confirm.createEl("p", { text: `Note: ${target}` });
     confirm.createEl("p", { text: `Templater template: ${file}` });
     confirm.createEl("p", { text: "The template runs when you create the note. Unitie then ensures these properties, keeping values the template sets:" });
     const list = confirm.createEl("ul");
@@ -115,10 +132,10 @@ export function renderCreateDialog(
     try {
       const definition = dictionary.objects.find((entry) => entry.id === object.value);
       if (!definition) throw new Error("Create an object schema first.");
-      const pathAtPreview = path.value;
+      const pathAtPreview = chosenPath();
       const { file } = source(definition);
       if (file) {
-        previewTemplater(definition, file, noteTarget(pathAtPreview));
+        previewTemplater(definition, file, pathAtPreview);
         return;
       }
       const markdownTemplate = template.value;
@@ -126,6 +143,7 @@ export function renderCreateDialog(
       const compose = () => composeNote(dictionary, definition, markdownTemplate, yaml, (conflict) =>
         conflict.key === definition.marker.key ? "schema" : chosen.get(conflict.key));
       const first = compose();
+      confirm.createEl("p", { text: `Note: ${pathAtPreview}` });
       const content = confirm.createEl("pre", { text: first.markdown });
       const warning = confirm.createEl("p", { attr: { role: "status" } });
       const warn = (missing: readonly string[]) => warning.setText(missing.length

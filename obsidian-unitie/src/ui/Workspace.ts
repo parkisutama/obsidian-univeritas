@@ -152,7 +152,7 @@ export class UnitieWorkspace extends ItemView {
       case "standard": renderObjectPage(page, context, route); break;
       case "quality": renderAuditPage(page, this.host, snapshot, commit, signal, context.action); break;
       case "create": renderCreateDialog(page, this.host, snapshot.payload, context); break;
-      case "docs": renderGenerator(page, this.host, this.directory, snapshot.payload, context.action); break;
+      case "docs": renderGenerator(page, this.host, this.directory, snapshot.payload, context); break;
       case "packages": renderExchange(page, snapshot, commit); break;
       case "property": renderPropertyPage(page, context, route); break;
       case "value": renderValuePage(page, context, route); break;

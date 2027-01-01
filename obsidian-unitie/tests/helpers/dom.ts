@@ -57,6 +57,7 @@ export class ElementStub {
     ElementStub.document.activeElement = this;
   }
   reset(): void {}
+  dispatchEvent(event: { type: string }): void { this.fire(event.type); }
   requestSubmit(): void { this.fire("submit"); }
   get options(): ElementStub[] | undefined {
     return this.tag === "select" ? this.children.filter((child) => child.tag === "option") : undefined;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("obsidian", () => ({ parseYaml: JSON.parse, stringifyYaml: JSON.stringify }));
-vi.mock("../src/platform/CreateNote", () => ({ createNote: vi.fn(async (_vault, path: string) => ({ path: `${path}.md` })) }));
+vi.mock("obsidian", () => import("./helpers/obsidian"));
+vi.mock("../src/platform/CreateNote", async (original) => ({ ...await original<object>(), createNote: vi.fn(async (_vault, path: string) => ({ path })) }));
 
 import { emptyDictionary, type Dictionary } from "../src/domain/Model";
 import { createNote } from "../src/platform/CreateNote";
@@ -22,11 +22,11 @@ const dictionary: Dictionary = {
 function render(source = dictionary) {
   const page = fakeContext(source);
   const openFile = vi.fn();
-  const app = { vault: {}, workspace: { getLeaf: () => ({ openFile }) } };
+  const app = { vault: {}, fileManager: { getNewFileParent: () => ({ path: "/" }) }, workspace: { getLeaf: () => ({ openFile }) } };
   renderCreateDialog(page.element, app as never, source, page.context);
   const preview = () => {
     page.root.field("Object").value = "p";
-    page.root.field("Note path").value = "Plan";
+    page.root.field("Note name").value = "Plan";
     page.root.field("Markdown template").value = source.templates[0].markdown;
     page.run("Preview note");
   };

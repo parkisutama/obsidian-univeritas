@@ -130,6 +130,8 @@ owner: "[[Ayu]]"
 
 Pilihan awal diisi hanya saat membuat catatan. Anjuran pengisian menghasilkan peringatan yang dapat dilewati. Unitie tidak mengubah status berdasarkan aktivitas, memaksa alur tugas, atau menyisipkan metadata internal ke setiap catatan.
 
+Lokasi catatan diisi lewat **Folder** (opsional, dengan saran folder vault) dan **Nama catatan**. Folder kosong berarti lokasi catatan baru bawaan Obsidian. Objek dapat menunjuk satu berkas templat Templater: pratinjau tidak menjalankannya, dan setelah catatan dibuat Unitie hanya melengkapi properti skema. Templat boleh memindahkan catatan (`tp.file.move`); Unitie mengikuti lokasi akhirnya dan tidak mengembalikannya. Jika berkas atau Templater tidak ada, templat Markdown bawaan dipakai.
+
 ## 6. Adopsi vault lama dan kualitas data
 
 Pemindaian pertama bersifat baca-saja. Kamus membedakan properti terkelola, properti yang baru ditemukan, dan definisi tanpa pemakaian. Jumlah pemakaian skema dan jumlah catatan aktual ditampilkan terpisah.
