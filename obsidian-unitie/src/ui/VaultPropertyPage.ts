@@ -1,10 +1,10 @@
 import { inferStorage } from "../domain/Audit";
 import { addProperty, findProperty } from "../domain/Dictionary";
+import { summarizeNoteValues } from "../domain/NoteValues";
 import { assignedWidget, buildVaultProperties, normalizedKey, readPropertyTypes, scanVault, storageForWidget, type VaultScan }
   from "../platform/VaultProperties";
+import { renderNoteValues } from "./NoteValues";
 import type { PageContext, Route } from "./routes";
-
-const VALUES_SHOWN = 50;
 
 /** A key the vault has and the dictionary does not manage. */
 export function renderVaultPropertyPage(
@@ -42,14 +42,15 @@ export function renderVaultPropertyPage(
       }
       facts.createEl("p", { text: `${entry.noteCount} ${entry.noteCount === 1 ? "note" : "notes"}` });
       facts.createEl("h2", { text: "Values used in notes" });
-      if (!entry.values.length) facts.createEl("p", { text: "No values.", cls: "unitie-hint" });
-      const list = facts.createEl("ul");
-      for (const { value, count } of entry.values.slice(0, VALUES_SHOWN)) {
-        list.createEl("li", { text: `${value} · ${count}` });
+      if (!entry.noteCount) {
+        facts.createEl("p", { text: "No values.", cls: "unitie-hint" });
+        return found;
       }
-      if (entry.values.length > VALUES_SHOWN) {
-        facts.createEl("p", { text: `${entry.values.length - VALUES_SHOWN} more not shown.`, cls: "unitie-hint" });
-      }
+      const frontmatters = found.notes.map((note) => note.frontmatter);
+      const storage = storageForWidget(type)
+        ?? inferStorage(wanted, frontmatters.flatMap((frontmatter) => Object.entries(frontmatter)
+          .filter(([key]) => normalizedKey(key) === wanted).map(([, value]) => value)));
+      renderNoteValues(facts, summarizeNoteValues(storage, entry.key, frontmatters));
       return found;
     } catch (error) {
       if (!context.signal.aborted) {

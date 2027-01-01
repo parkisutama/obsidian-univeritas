@@ -24,10 +24,14 @@ function render(options: {
   renderPropertyPage(page.element, page.context, { page: "property", id: "s", from: options.from });
   const text = () => page.root.texts().join("\n");
   const scanned = () => vi.waitFor(() => expect(text()).toMatch(/(Used in|Used in at least) \d+ notes?\./));
-  const unlisted = () => page.root.all().filter((element) => element.classes.includes("unitie-unlisted-value"))
-    .map((element) => element.text);
+  /** "value · notes" per body row of the table with this caption. */
+  const rows = (caption: string) => page.root.all()
+    .filter((element) => element.tag === "table" && element.children[0].text === caption)
+    .flatMap((table) => table.all().filter((element) => element.tag === "tbody"))
+    .flatMap((body) => body.children.map((row) => `${row.children[0].text} · ${row.children[1].text}`));
+  const unlisted = () => rows("Values");
   const has = (name: string) => page.root.all().some((element) => element.tag === "button" && element.text === name);
-  return { ...page, app, text, scanned, unlisted, has };
+  return { ...page, app, text, scanned, unlisted, rows, has };
 }
 
 const types = (app: ReturnType<typeof fakeVault>) => app.metadataTypeManager!.getAllProperties();
@@ -91,18 +95,35 @@ describe("property page against the vault", () => {
   it("lists unregistered values with counts and adds one as an option", async () => {
     const page = render();
     await page.scanned();
-    // 1 matches the option "1.0", as it does when deciding whether a value is used.
-    expect(page.unlisted()).toEqual(["doing · 2"]);
+    expect(page.unlisted()).toEqual(["doing · 1"]);
+    // A list and a number are not text.
+    expect(page.rows("Values that do not match the type")).toEqual(["doing, 1 · 1"]);
     page.root.button("Add as option").fire("click");
     await vi.waitFor(() => expect(page.payload().properties[0].options.map((option) => option.value))
       .toEqual(["planned", "1.0", "doing"]));
     await vi.waitFor(() => expect(page.unlisted()).toEqual([]));
   });
 
+  it("summarizes a number property by its range instead of listing values", async () => {
+    const page = render({ app: fakeVault({ "a.md": { status: 4 }, "b.md": { status: 9 }, "c.md": { status: null } }),
+      payload: { ...emptyDictionary(), properties: [{ ...status, storage: "number", editor: "number", options: [] }] } });
+    await page.scanned();
+    expect(page.rows("Summary")).toEqual(["Smallest · 4", "Largest · 9", "Distinct values · 2", "Notes with a value · 2"]);
+    expect(page.text()).toContain("Notes with an empty value: 1");
+    expect(page.unlisted()).toEqual([]);
+    expect(page.text()).not.toContain("editor under Settings to add these");
+  });
+
+  it("shows nothing about values when every one has an option", async () => {
+    const page = render({ app: fakeVault({ "a.md": { status: "planned" } }) });
+    await page.scanned();
+    expect(page.text()).not.toContain("Values in notes without an option");
+  });
+
   it("names the editor needed to add values", async () => {
     const page = render({ payload: { ...emptyDictionary(), properties: [{ ...status, editor: "text", options: [] }] } });
     await page.scanned();
-    expect(page.unlisted()).toEqual(["doing · 2", "1 · 1", "planned · 1"]);
+    expect(page.unlisted()).toEqual(["doing · 1", "planned · 1"]);
     expect(page.has("Add as option")).toBe(false);
     expect(page.text()).toContain("choose the select or multi-select editor under Settings");
   });

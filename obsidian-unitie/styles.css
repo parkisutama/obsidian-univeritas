@@ -357,11 +357,35 @@
   color: var(--text-accent);
 }
 
-.unitie-view .unitie-body li:has(> .unitie-unlisted-value) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--size-4-2);
+.unitie-view .unitie-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.unitie-view table.unitie-note-values {
+  min-width: 16rem;
+  margin: var(--size-4-2) 0 var(--size-4-4);
+  border-collapse: collapse;
+}
+
+.unitie-view .unitie-note-values caption {
+  padding-bottom: var(--size-2-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  text-align: left;
+}
+
+.unitie-view .unitie-note-values :is(th, td) {
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: var(--size-2-2) var(--size-4-3);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.unitie-view .unitie-note-values tbody th {
+  max-width: 20rem;
+  font-weight: var(--font-normal);
+  overflow-wrap: anywhere;
 }
 
 /* A value or property row and its buttons share a line, and wrap in a narrow pane. */

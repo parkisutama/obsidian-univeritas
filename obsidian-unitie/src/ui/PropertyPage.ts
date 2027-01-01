@@ -1,15 +1,17 @@
 import { parseYaml } from "obsidian";
 import { isUsed, propertyUsage, removeProperty, valueMatches } from "../domain/Delete";
 import type { Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
+import { summarizeNoteValues } from "../domain/NoteValues";
 import { moveOption, updateProperty } from "../domain/Options";
 import type { MetadataEntry } from "../platform/MetadataIndex";
-import { assignedWidget, buildVaultProperties, canSetPropertyType, normalizedKey, readPropertyTypes, scanVault, setPropertyType,
+import { assignedWidget, canSetPropertyType, normalizedKey, readPropertyTypes, scanVault, setPropertyType,
   widgetForStorage, type VaultScan } from "../platform/VaultProperties";
 import { renderColorDot } from "./ColorPicker";
 import { confirmDelete } from "./Confirm";
 import { keepForm, renderDraft, saveOnEnter, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import { renderRow } from "./List";
+import { renderNoteValues } from "./NoteValues";
 import type { PageContext, Route } from "./routes";
 import { PATHS_SHOWN, scanEvery } from "./scanEvery";
 import { renderUsedBy } from "./UsedBy";
@@ -17,7 +19,6 @@ import { renderUsedBy } from "./UsedBy";
 const STORAGE_TYPES = ["text", "list", "tags", "number", "date", "datetime", "checkbox"];
 const EDITORS = [...STORAGE_TYPES, "select", "multi-select", "relation", "progress"];
 const TEXT_FIELDS = ["description", "guidance", "icon"] as const;
-const VALUES_SHOWN = 50;
 
 const notesCount = (count: number): string => `${count} ${count === 1 ? "note" : "notes"}`;
 
@@ -174,29 +175,29 @@ export function renderPropertyPage(
     });
   }
 
-  /** Values notes hold that are not among the options. */
+  /** What notes hold, as the property's type reads it; text values only when they have no option. */
   function renderUnlisted(focus?: number): void {
     unlisted.empty();
     if (!vault) return;
     const current = find()!;
-    const id = normalizedKey(current.key);
-    const values = buildVaultProperties(context.snapshot().payload, vault.notes, new Map())
-      .find((entry) => normalizedKey(entry.key) === id)!.values
-      .filter((held) => !current.options.some((option) => valueMatches(option.value, held.raw)));
-    const choices = current.editor === "select" || current.editor === "multi-select";
+    let found = summarizeNoteValues(current.storage, current.key, vault.notes.map((note) => note.frontmatter));
+    let heading = "Values used in notes";
+    if (found.kind === "values") {
+      heading = "Values in notes without an option";
+      found = { ...found, values: found.values
+        .filter((held) => !current.options.some((option) => valueMatches(option.value, held.value))) };
+    }
     const buttons: HTMLElement[] = [];
-    if (values.length) {
-      unlisted.createEl("h2", { text: "Values in notes without an option" });
-      if (!choices) {
+    const listed = found.kind === "values" ? found.values.length + found.mismatched.length + found.empty : found.noteCount;
+    if (listed) {
+      unlisted.createEl("h2", { text: heading });
+      const choices = current.editor === "select" || current.editor === "multi-select";
+      if (!choices && found.kind === "values" && found.values.length) {
         unlisted.createEl("p", { cls: "unitie-hint",
           text: "To add these as options, choose the select or multi-select editor under Settings." });
       }
-      const rows = unlisted.createEl("ul");
-      for (const { value: held, count } of values.slice(0, VALUES_SHOWN)) {
-        const item = rows.createEl("li");
-        item.createSpan({ text: `${held} · ${count}`, cls: "unitie-unlisted-value" });
-        if (!choices) continue;
-        const add = item.createEl("button", {
+      renderNoteValues(unlisted, found, choices ? (cell, held) => {
+        const add = cell.createEl("button", {
           text: "Add as option", attr: { type: "button", "aria-label": `Add as option: ${held}` },
         });
         const index = buttons.push(add) - 1;
@@ -207,10 +208,7 @@ export function renderPropertyPage(
           }, unlistedStatus);
           if (added) renderValues(undefined, index);
         });
-      }
-      if (values.length > VALUES_SHOWN) {
-        unlisted.createEl("p", { text: `${values.length - VALUES_SHOWN} more not shown.`, cls: "unitie-hint" });
-      }
+      } : undefined);
     }
     if (focus !== undefined) (buttons[Math.min(focus, buttons.length - 1)] ?? value).focus();
   }

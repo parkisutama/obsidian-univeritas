@@ -47,7 +47,7 @@ function actualType(value: unknown): string {
   return typeof value;
 }
 
-function matchesType(property: PropertyDefinition, value: unknown): boolean {
+export function matchesType(property: Pick<PropertyDefinition, "storage">, value: unknown): boolean {
   switch (property.storage) {
     case "text":
     case "date":

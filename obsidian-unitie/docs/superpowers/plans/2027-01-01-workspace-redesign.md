@@ -197,3 +197,10 @@ The vault is the source of properties; the Unitie dictionary is a layer on top. 
 - Nothing is inserted into a contenteditable value: it gets an attribute and a CSS variable; the icon and colour dot sit in the button or in the pill outside its content.
 - Command **Set property value** (property, then value) covers source mode and mobile.
 - `src/domain/Values.ts` holds the value rules; `src/ui/PropertyValues.ts` watches the views (debounced, idempotent), reloads after a dictionary save and removes everything on unload. Its styles are scoped by `unitie-value-` classes, since notes are outside `.unitie-view`.
+
+### Task 13: Note values shown by type (T42)
+
+- The property page and the unmanaged property page share one renderer (`src/ui/NoteValues.ts`) over a pure summary (`src/domain/NoteValues.ts`). The type is Unitie's storage for managed properties, else Obsidian's type, else `inferStorage`.
+- text, list, tags: table Value, Notes (plus Action for select and multi-select editors), by count, top 50. number: smallest, largest, distinct values, notes with a value. date, datetime: earliest, latest, notes per year. checkbox: checked, unchecked.
+- Every type counts notes with an empty value, and lists values that do not match the type (audit rules; dates must also be real dates) in their own table, outside the summaries.
+- Tables have captions and header cells with `scope`, and scroll inside their own wrapper.

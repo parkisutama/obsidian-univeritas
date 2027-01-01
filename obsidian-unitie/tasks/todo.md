@@ -81,3 +81,4 @@ Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Imp
 - [x] T39 Urutan properti dulu dan halaman Note standard
 - [x] T40 Create note dengan Templater
 - [x] T41 Pemilih nilai berwarna di properti catatan
+- [x] T42 Nilai di catatan ditampilkan sesuai tipe properti

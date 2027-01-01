@@ -16,19 +16,47 @@ function render(key: string, app: unknown = fakeVault(notes, { Rating: "number" 
   const page = fakeContext(payload);
   (page.context as { app: unknown }).app = app;
   renderVaultPropertyPage(page.element, page.context, { page: "vaultProperty", key });
-  const items = () => page.root.all().filter((element) => element.tag === "li").map((element) => element.text);
+  const items = (caption = "Values") => page.root.all()
+    .filter((element) => element.tag === "table" && element.children[0].text === caption)
+    .flatMap((table) => table.all().filter((element) => element.tag === "tbody"))
+    .flatMap((body) => body.children.map((row) => `${row.children[0].text} · ${row.children[1].text}`));
   const scanned = () => vi.waitFor(() => expect(page.root.texts().some((text) => /^\d+ notes?$/.test(text))).toBe(true));
   return { ...page, items, scanned };
 }
 
 describe("unmanaged property page", () => {
-  it("shows the Obsidian type, note count and values with counts", async () => {
+  it("shows the Obsidian type, note count and the range of a number", async () => {
     const page = render("rating");
     await page.scanned();
     expect(page.root.texts()).toContain("Obsidian type: number");
     expect(page.root.texts()).toContain("3 notes");
-    expect(page.items()).toEqual(["3 · 2", "5 · 1"]);
+    expect(page.items("Summary"))
+      .toEqual(["Smallest · 3", "Largest · 5", "Distinct values · 2", "Notes with a value · 3"]);
+    expect(page.items()).toEqual([]);
     expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("infers the type without Obsidian's and groups dates by year", async () => {
+    const page = render("seen", fakeVault(notes));
+    await page.scanned();
+    expect(page.items("Summary")).toEqual(["Earliest · 2027-01-01", "Latest · 2027-01-02"]);
+    expect(page.items("Notes per year")).toEqual(["2027 · 2"]);
+  });
+
+  it("puts values that do not match the Obsidian type in their own table", async () => {
+    const page = render("done", fakeVault({ "a.md": { done: true }, "b.md": { done: "later" } }, { done: "checkbox" }));
+    await page.scanned();
+    expect(page.items("Summary")).toEqual(["Checked · 1", "Unchecked · 0"]);
+    expect(page.items("Values that do not match the type")).toEqual(["later · 1"]);
+  });
+
+  it("lists text values in a table with header cells, without actions", async () => {
+    const page = render("mood", fakeVault({ "a.md": { mood: "calm" }, "b.md": { mood: "calm" } }));
+    await page.scanned();
+    expect(page.items()).toEqual(["calm · 2"]);
+    const table = page.root.all().find((element) => element.tag === "table")!;
+    expect(table.all().filter((element) => element.tag === "th").map((cell) => [cell.text, cell.attrs.scope]))
+      .toEqual([["Value", "col"], ["Notes", "col"], ["calm", "row"]]);
   });
 
   it("lists the 50 most used values and says how many are left", async () => {
