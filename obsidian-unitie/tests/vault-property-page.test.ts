@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import { renderVaultPropertyPage } from "../src/ui/VaultPropertyPage";
 import { fakeContext } from "./helpers/context";
+import { at, must } from "./helpers/must";
 import { fakeVault } from "./helpers/vault";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
@@ -26,10 +27,10 @@ function render(
 	const items = (caption = "Values") =>
 		page.root
 			.all()
-			.filter((element) => element.tag === "table" && element.children[0].text === caption)
+			.filter((element) => element.tag === "table" && at(element.children, 0).text === caption)
 			.flatMap((table) => table.all().filter((element) => element.tag === "tbody"))
 			.flatMap((body) =>
-				body.children.map((row) => `${row.children[0].text} · ${row.children[1].text}`),
+				body.children.map((row) => `${at(row.children, 0).text} · ${at(row.children, 1).text}`),
 			);
 	const scanned = () =>
 		vi.waitFor(() =>
@@ -117,7 +118,7 @@ describe("unmanaged property page", () => {
 			storage: "number",
 			editor: "number",
 		});
-		expect(page.go).toHaveBeenCalledWith({ page: "property", id: added.id });
+		expect(page.go).toHaveBeenCalledWith({ page: "property", id: must(added).id });
 	});
 
 	it.each([
@@ -128,7 +129,7 @@ describe("unmanaged property page", () => {
 		const page = render("rating", fakeVault(notes, { rating: widget }));
 		page.run("Manage");
 		await vi.waitFor(() => expect(page.go).toHaveBeenCalled());
-		expect(page.payload().properties[0].storage).toBe(storage);
+		expect(at(page.payload().properties, 0).storage).toBe(storage);
 	});
 
 	it.each([
@@ -138,7 +139,7 @@ describe("unmanaged property page", () => {
 		const page = render("seen", fakeVault(notes, types as Record<string, string> | undefined));
 		page.run("Manage");
 		await vi.waitFor(() => expect(page.go).toHaveBeenCalled());
-		expect(page.payload().properties[0].storage).toBe("date");
+		expect(at(page.payload().properties, 0).storage).toBe("date");
 	});
 
 	it.each([
@@ -150,7 +151,7 @@ describe("unmanaged property page", () => {
 		const page = render("seen", app);
 		page.run("Manage");
 		await vi.waitFor(() => expect(page.go).toHaveBeenCalled());
-		expect(page.payload().properties[0].storage).toBe(storage);
+		expect(at(page.payload().properties, 0).storage).toBe(storage);
 	});
 
 	it("opens the property another writer added instead of adding it twice", async () => {

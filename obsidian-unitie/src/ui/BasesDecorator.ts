@@ -111,7 +111,9 @@ function markOption(
 	else element.style.removeProperty(COLOR);
 	if (!dot && !option.icon) {
 		const old = [...element.children].filter((child) => child.getAttribute(SIGNATURE) !== null);
-		old.forEach((child) => child.remove());
+		old.forEach((child) => {
+			child.remove();
+		});
 		return old.length > 0;
 	}
 	return addOnce(element, JSON.stringify([dot, option.icon]), "unitie-bases-mark", (mark) => {
@@ -231,7 +233,7 @@ export function createBasesDecorator(app: App, load: () => Promise<Dictionary | 
 	/** Definitions by the key as Bases spells it, looked up once per dictionary. */
 	let properties = new Map<string, PropertyDefinition | undefined>();
 	let dictionary: Dictionary | undefined;
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let timer: number | undefined;
 	let loads = 0;
 	let destroyed = false;
 
@@ -251,7 +253,8 @@ export function createBasesDecorator(app: App, load: () => Promise<Dictionary | 
 	}
 
 	function propertyFor(key: string, type: BasesViewType): PropertyDefinition | undefined {
-		if (!properties.has(key)) properties.set(key, findProperty(dictionary!, key));
+		if (!dictionary) return undefined;
+		if (!properties.has(key)) properties.set(key, findProperty(dictionary, key));
 		const property = properties.get(key);
 		return property && shownInBases(property, type) ? property : undefined;
 	}
@@ -269,7 +272,8 @@ export function createBasesDecorator(app: App, load: () => Promise<Dictionary | 
 			(key) => propertyFor(key, type) !== undefined,
 		)) {
 			current.add(el);
-			if (decorateCell(el, propertyFor(key, type)!, value, type)) resized = true;
+			const property = propertyFor(key, type);
+			if (property && decorateCell(el, property, value, type)) resized = true;
 		}
 		for (const { key, el } of readHeadings(view)) {
 			const property = propertyFor(key, type);
@@ -294,7 +298,9 @@ export function createBasesDecorator(app: App, load: () => Promise<Dictionary | 
 			try {
 				if (!dictionary) reserveWidth(view, () => 0);
 				else if (decorateView(view, styled)) resized.add(view);
-				styled.forEach((element) => current.add(element));
+				styled.forEach((element) => {
+					current.add(element);
+				});
 			} catch (error) {
 				// It then stays wholly native, and says so once.
 				report(view, error);
@@ -353,7 +359,7 @@ export function createBasesDecorator(app: App, load: () => Promise<Dictionary | 
 
 	/** Look again soon, for changes that replace no element. */
 	function refresh(): void {
-		if (!destroyed && watched.size) timer ??= setTimeout(decorateAll, 50);
+		if (!destroyed && watched.size) timer ??= window.setTimeout(decorateAll, 50);
 	}
 
 	/** Follow the views that are open now, in every window. */
@@ -389,7 +395,7 @@ export function createBasesDecorator(app: App, load: () => Promise<Dictionary | 
 		},
 		destroy(): void {
 			destroyed = true;
-			clearTimeout(timer);
+			window.clearTimeout(timer);
 			for (const container of [...watched.keys()]) release(container);
 		},
 	};

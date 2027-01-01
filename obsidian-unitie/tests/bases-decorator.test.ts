@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Parkis Utama
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { at, must } from "./helpers/must";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
 
@@ -213,7 +214,7 @@ describe.each(["table", "cards", "list"] as const)("styling in %s", (type) => {
 		expect(fixture.value(0, "note.status").style[COLOR]).toBe("var(--color-green)");
 		expect(fixture.value(0, "note.priority").style[COLOR]).toBe("var(--color-red)");
 		expect(
-			fixture.value(0, "note.status").children[0].querySelector(".unitie-icon")?.dataset.icon,
+			at(fixture.value(0, "note.status").children, 0).querySelector(".unitie-icon")?.dataset.icon,
 		).toBe("lucide-play");
 	});
 
@@ -234,7 +235,7 @@ describe.each(["table", "cards", "list"] as const)("styling in %s", (type) => {
 		const fixture = basesView(type, ["note.topics"], [{ topics: ["other", "art"] }]);
 		await start(fixture);
 		const [other, art] = fixture.value(0, "note.topics").children;
-		expect([kind(other), kind(art)]).toEqual([null, "badge"]);
+		expect([kind(must(other)), kind(must(art))]).toEqual([null, "badge"]);
 	});
 
 	it("shows progress from 0 and formatted dates, and leaves invalid ones native", async () => {
@@ -253,7 +254,7 @@ describe.each(["table", "cards", "list"] as const)("styling in %s", (type) => {
 				.all()
 				.find((element) => element.tag === "progress")?.attrs.value,
 		).toBe("0");
-		expect(added(fixture.value(0, "note.due"))[0].text).toContain("2026");
+		expect(at(added(fixture.value(0, "note.due")), 0).text).toContain("2026");
 		expect(untouched(fixture.value(1, "note.done"))).toBe(true);
 		expect(untouched(fixture.value(1, "note.due"))).toBe(true);
 	});
@@ -280,7 +281,7 @@ describe.each(["table", "cards", "list"] as const)("styling in %s", (type) => {
 		decorator.destroy();
 		expect(untouched(fixture.containerEl)).toBe(true);
 		expect(fixture.value(0, "note.status").children).toEqual([]);
-		Observer.all[0].mutate(fixture.page);
+		at(Observer.all, 0).mutate(fixture.page);
 		vi.runAllTimers();
 		expect(untouched(fixture.containerEl)).toBe(true);
 	});
@@ -291,25 +292,25 @@ describe("Bases lifecycle", () => {
 		const fixture = basesView("table", ["note.status"], [{ status: "Active" }]);
 		await start(fixture);
 		const cell = fixture.value(0, "note.status");
-		Observer.all[0].mutate(fixture.page);
+		at(Observer.all, 0).mutate(fixture.page);
 		expect(added(cell)).toHaveLength(1);
 		// Obsidian empties the element and renders the next note's value into it.
 		cell.empty();
 		(fixture.rows[0] as any).cells[0].renderer.val = JSON.stringify("Done");
-		Observer.all[0].mutate(cell);
+		at(Observer.all, 0).mutate(cell);
 		expect(cell.style[COLOR]).toBe("var(--color-blue)");
 		expect(added(cell)).toHaveLength(0);
 		(fixture.rows[0] as any).cells[0].renderer.val = JSON.stringify("Foreign");
-		Observer.all[0].mutate(cell);
+		at(Observer.all, 0).mutate(cell);
 		expect(untouched(cell)).toBe(true);
 	});
 
 	it("strips a row that leaves the page, so the pool stays native", async () => {
 		const fixture = basesView("table", ["note.status"], [{ status: "Active" }]);
 		await start(fixture);
-		fixture.rows[0].el.remove();
-		Observer.all[0].mutate(fixture.page);
-		expect(untouched(fixture.rows[0].el)).toBe(true);
+		at(fixture.rows, 0).el.remove();
+		at(Observer.all, 0).mutate(fixture.page);
+		expect(untouched(at(fixture.rows, 0).el)).toBe(true);
 	});
 
 	it("ignores changes outside Bases, and follows an edit that replaces no element", async () => {
@@ -317,7 +318,7 @@ describe("Bases lifecycle", () => {
 		await start(fixture);
 		const cell = fixture.value(0, "note.status");
 		(fixture.rows[0] as any).cells[0].renderer.val = JSON.stringify("Done");
-		Observer.all[0].mutate(fixture.containerEl.createDiv());
+		at(Observer.all, 0).mutate(fixture.containerEl.createDiv());
 		expect(cell.style[COLOR]).toBe("var(--color-green)");
 		fixture.containerEl.fire("focusout");
 		vi.runAllTimers();
@@ -329,7 +330,7 @@ describe("Bases lifecycle", () => {
 		await start(fixture);
 		const cell = fixture.value(0, "note.topics");
 		cell.createSpan({ cls: "multi-select-pill", text: "new" });
-		Observer.all[0].mutate(cell);
+		at(Observer.all, 0).mutate(cell);
 		expect(untouched(cell)).toBe(true);
 	});
 
@@ -348,7 +349,9 @@ describe("Bases lifecycle", () => {
 		await decorator.reload();
 		vi.runAllTimers();
 		expect(kind(fixture.value(0, "note.status"))).toBe("dot");
-		expect(added(fixture.value(0, "note.status"))[0].querySelector(".unitie-dot")).not.toBeNull();
+		expect(
+			at(added(fixture.value(0, "note.status")), 0).querySelector(".unitie-dot"),
+		).not.toBeNull();
 		current = undefined;
 		await decorator.reload();
 		vi.runAllTimers();
@@ -360,7 +363,7 @@ describe("Bases lifecycle", () => {
 		const { decorator, leaves } = await start(fixture);
 		leaves.bases = [];
 		decorator.attach();
-		expect(Observer.all[0].connected).toBe(false);
+		expect(at(Observer.all, 0).connected).toBe(false);
 		expect(untouched(fixture.containerEl)).toBe(true);
 	});
 
@@ -369,7 +372,7 @@ describe("Bases lifecycle", () => {
 		const fixture = basesView("table", ["note.status"], [{ status: "Active" }]);
 		(fixture.rows[0] as any).cells[0].renderer.val = "{not json";
 		await start(fixture);
-		Observer.all[0].mutate(fixture.page);
+		at(Observer.all, 0).mutate(fixture.page);
 		expect(error).toHaveBeenCalledOnce();
 		expect(untouched(fixture.containerEl)).toBe(true);
 		error.mockRestore();
@@ -383,18 +386,18 @@ describe("room and descriptions", () => {
 			["note.status", "note.priority", "note.other"],
 			[{ status: "Active" }],
 		);
-		fixture.columnInfo["note.priority"].customWidth = 200;
+		must(fixture.columnInfo["note.priority"]).customWidth = 200;
 		const { decorator } = await start(fixture);
 		const info = fixture.columnInfo;
-		expect(info["note.status"].contentWidth).toBeGreaterThan(50);
-		expect(info["note.other"].contentWidth).toBe(50);
-		expect(info["note.priority"].customWidth).toBe(200);
-		const given = info["note.status"].contentWidth;
-		Observer.all[0].mutate(fixture.page);
-		expect(info["note.status"].contentWidth).toBe(given);
+		expect(must(info["note.status"]).contentWidth).toBeGreaterThan(50);
+		expect(must(info["note.other"]).contentWidth).toBe(50);
+		expect(must(info["note.priority"]).customWidth).toBe(200);
+		const given = must(info["note.status"]).contentWidth;
+		at(Observer.all, 0).mutate(fixture.page);
+		expect(must(info["note.status"]).contentWidth).toBe(given);
 		expect(fixture.view.updateVirtualDisplay).toHaveBeenCalledTimes(1);
 		decorator.destroy();
-		expect(info["note.status"].contentWidth).toBe(50);
+		expect(must(info["note.status"]).contentWidth).toBe(50);
 	});
 
 	it("gives List the new height of a row that changed size, and has it place the rows again", async () => {
@@ -403,8 +406,8 @@ describe("room and descriptions", () => {
 			["note.status"],
 			[{ status: "Active" }, { status: "Active" }],
 		);
-		fixture.rows[0].el.height = 20;
-		fixture.rows[1].el.height = 40;
+		at(fixture.rows, 0).el.height = 20;
+		at(fixture.rows, 1).el.height = 40;
 		await start(fixture);
 		expect(fixture.rows.map((row) => row.height)).toEqual([20, 40]);
 		expect(fixture.view.updateVirtualDisplay).toHaveBeenCalledWith(true);
@@ -412,10 +415,10 @@ describe("room and descriptions", () => {
 
 	it("leaves placing to List while it is still measuring", async () => {
 		const fixture = basesView("list", ["note.status"], [{ status: "Active" }]);
-		fixture.rows[0].el.height = 40;
+		at(fixture.rows, 0).el.height = 40;
 		(fixture.view as any).groups[0].measured = false;
 		await start(fixture);
-		expect(fixture.rows[0].height).toBe(40);
+		expect(at(fixture.rows, 0).height).toBe(40);
 		expect(fixture.view.updateVirtualDisplay).not.toHaveBeenCalled();
 	});
 
@@ -427,8 +430,8 @@ describe("room and descriptions", () => {
 		);
 		await start(table);
 		expect(table.value(0, "note.status").attrs["aria-label"]).toBe("In progress\nBeing worked on.");
-		expect(table.header.cells[0].el.attrs["aria-label"]).toBe("Status\nStage of work.");
-		expect(table.header.cells[1].el.attrs["aria-label"]).toBeUndefined();
+		expect(at(table.header.cells, 0).el.attrs["aria-label"]).toBe("Status\nStage of work.");
+		expect(at(table.header.cells, 1).el.attrs["aria-label"]).toBeUndefined();
 		const list = basesView(
 			"list",
 			["note.status", "note.due", "note.done"],
@@ -445,16 +448,16 @@ describe("List heights", () => {
 	it("never stores the height of a hidden List, and corrects it once it is on screen", async () => {
 		const fixture = basesView("list", ["note.status"], [{ status: "Active" }]);
 		const row = fixture.rows[0];
-		row.el.height = 0;
+		must(row).el.height = 0;
 		const { decorator } = await start(fixture);
-		expect(row.height).toBe(20);
+		expect(must(row).height).toBe(20);
 		expect(fixture.view.updateVirtualDisplay).not.toHaveBeenCalled();
-		row.el.height = 40;
+		must(row).el.height = 40;
 		decorator.attach();
 		vi.runAllTimers();
-		expect(row.height).toBe(40);
+		expect(must(row).height).toBe(40);
 		expect(fixture.view.updateVirtualDisplay).toHaveBeenCalledWith(true);
-		const measure = vi.spyOn(row.el, "getBoundingClientRect");
+		const measure = vi.spyOn(must(row).el, "getBoundingClientRect");
 		decorator.refresh();
 		vi.runAllTimers();
 		expect(measure).not.toHaveBeenCalled();
@@ -465,15 +468,15 @@ describe("List heights", () => {
 		["the dictionary is unavailable", undefined],
 	])("measures rows again when %s", async (_, next) => {
 		const fixture = basesView("list", ["note.status"], [{ status: "Active" }]);
-		fixture.rows[0].el.height = 40;
+		at(fixture.rows, 0).el.height = 40;
 		let current: Dictionary | undefined = dictionary();
 		const { decorator } = await start(fixture, async () => current);
-		expect(fixture.rows[0].height).toBe(40);
+		expect(at(fixture.rows, 0).height).toBe(40);
 		current = next;
-		fixture.rows[0].el.height = 20;
+		at(fixture.rows, 0).el.height = 20;
 		await decorator.reload();
 		vi.runAllTimers();
-		expect(fixture.rows[0].height).toBe(20);
+		expect(at(fixture.rows, 0).height).toBe(20);
 	});
 });
 
@@ -501,7 +504,7 @@ describe("unrecognized shapes", () => {
 		expect(Observer.all.map((observer) => observer.connected)).toEqual([false, false]);
 		expect(untouched(broken.containerEl)).toBe(true);
 		expect(untouched(fine.containerEl)).toBe(true);
-		expect(fine.columnInfo["note.status"].contentWidth).toBe(50);
+		expect(must(fine.columnInfo["note.status"]).contentWidth).toBe(50);
 		expect(error).toHaveBeenCalledOnce();
 	}
 
@@ -510,8 +513,8 @@ describe("unrecognized shapes", () => {
 		expect(() => both.decorator.destroy()).not.toThrow();
 		expectReleased(both);
 		// A callback already queued by the browser.
-		Observer.all[1].connected = true;
-		Observer.all[1].mutate(both.fine.page);
+		at(Observer.all, 1).connected = true;
+		at(Observer.all, 1).mutate(both.fine.page);
 		expect(untouched(both.fine.containerEl)).toBe(true);
 	});
 
@@ -524,11 +527,11 @@ describe("unrecognized shapes", () => {
 
 	it("survives a row that cannot be measured", async () => {
 		const fixture = basesView("list", ["note.status"], [{ status: "Active" }]);
-		fixture.rows[0].el.getBoundingClientRect = () => {
+		at(fixture.rows, 0).el.getBoundingClientRect = () => {
 			throw new Error("shape");
 		};
 		const { decorator } = await start(fixture);
-		Observer.all[0].mutate(fixture.page);
+		at(Observer.all, 0).mutate(fixture.page);
 		expect(() => decorator.destroy()).not.toThrow();
 		expect(error).toHaveBeenCalledOnce();
 	});
@@ -543,7 +546,7 @@ describe("unrecognized shapes", () => {
 		await start(fixture);
 		expect(untouched(fixture.containerEl)).toBe(true);
 		expect(fixture.value(0, "note.status").children).toEqual([]);
-		expect(fixture.columnInfo["note.status"].contentWidth).toBe(50);
+		expect(must(fixture.columnInfo["note.status"]).contentWidth).toBe(50);
 		expect(error).toHaveBeenCalledOnce();
 	});
 });

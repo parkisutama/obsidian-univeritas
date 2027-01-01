@@ -42,11 +42,12 @@ export async function createFromTemplate(
 	if (typeof create !== "function") throw new Error("Templater is not available.");
 	const slash = target.lastIndexOf("/");
 	// An empty folder would mean Obsidian's default location to Templater, so the root is "/".
-	return (await create.call(
+	const created: unknown = await create.call(
 		templater,
 		template,
 		slash < 0 ? "/" : target.slice(0, slash),
 		target.slice(slash + 1, -".md".length),
 		false,
-	)) as TFile | undefined;
+	);
+	return created instanceof TFile ? created : undefined;
 }

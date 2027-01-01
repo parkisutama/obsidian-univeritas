@@ -158,7 +158,10 @@ export function buildVaultProperties(
 	const entry = (key: string): Seen => {
 		const id = normalizedKey(key);
 		let found = seen.get(id);
-		if (!found) seen.set(id, (found = { key, noteCount: 0, values: new Map() }));
+		if (!found) {
+			found = { key, noteCount: 0, values: new Map() };
+			seen.set(id, found);
+		}
 		return found;
 	};
 	// Dictionary first, in its order: it names managed keys and breaks ties between them.

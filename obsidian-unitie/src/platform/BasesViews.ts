@@ -110,7 +110,7 @@ function agrees(view: NativeBasesView, el: HTMLElement, id: unknown): boolean {
 	);
 }
 
-function valueOf(
+function cellValue(
 	view: NativeBasesView,
 	entry: NativeEntry,
 	cell: NativeCell,
@@ -126,13 +126,13 @@ function valueOf(
 export function readCells(view: NativeBasesView, wanted: (key: string) => boolean): BasesCell[] {
 	const cells: BasesCell[] = [];
 	for (const { entry, cells: own, props } of rowsOf(view)) {
-		if (!entry || entry.file?.extension !== "md") continue;
+		if (entry?.file?.extension !== "md") continue;
 		for (const cell of own ?? props ?? []) {
 			const id = cell.prop ?? cell.propertyId;
 			const key = noteKey(id);
 			const el = cell.renderer?.el;
 			if (!key || !wanted(key) || !el?.isConnected || !agrees(view, el, id)) continue;
-			cells.push({ key, el, value: valueOf(view, entry, cell, key) });
+			cells.push({ key, el, value: cellValue(view, entry, cell, key) });
 		}
 	}
 	return cells;

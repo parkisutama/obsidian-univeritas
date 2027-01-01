@@ -6,6 +6,7 @@ import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import type { Store } from "../src/platform/Store";
 import { UnitieSettings } from "../src/ui/Settings";
 import { ElementStub } from "./helpers/dom";
+import { at } from "./helpers/must";
 
 const modals = vi.hoisted(() => [] as any[]);
 
@@ -79,7 +80,7 @@ describe("settings panel", () => {
 
 	it("focuses the heading after a page's own control navigates", async () => {
 		await show();
-		actions()[0].fire("click");
+		at(actions(), 0).fire("click");
 		await vi.waitFor(() => expect(heading().text).toBe("Properties"));
 		expect(heading().focused).toBe(true);
 	});
@@ -171,7 +172,7 @@ describe("settings panel", () => {
 		await show();
 		await view.showProperty("s", "a");
 		root.field("Label").value = "Queued";
-		actions()[0].fire("click");
+		at(actions(), 0).fire("click");
 		await vi.waitFor(() => expect(heading().text).toBe("Queued"));
 		expect(back().attrs["aria-label"]).toBe("Back to Status");
 		expect(root.texts()).toContain("Saved.");
@@ -187,7 +188,7 @@ describe("settings panel", () => {
 		await vi.waitFor(() => expect(modals).toHaveLength(1));
 		modals[0].contentEl.button("Delete").fire("click");
 		await vi.waitFor(() => expect(heading().text).toBe("Status"));
-		expect(commit.mock.calls[0][1].properties[0].options).toEqual([]);
+		expect(at(commit.mock.calls, 0)[1].properties[0].options).toEqual([]);
 		await view.showProperty("s", "a");
 		expect(root.field("Label").value).toBe("Planned");
 	});

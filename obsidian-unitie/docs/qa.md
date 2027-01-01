@@ -189,3 +189,11 @@ Diperiksa di Obsidian 1.16.2 pada vault sintetis terisolasi: tema terang selebar
 - Temuan Data quality membuka halaman properti atau objek, dan tombol kembali menuju Data quality. Hasil pindai tidak disimpan, jadi pemindaian perlu diulang.
 - Mengurutkan nilai mempertahankan fokus. Draf muncul saat isian berubah, dan Save menyimpannya.
 - Belum diperiksa: ponsel, pembaca layar, tema komunitas, dan modal pembuatan catatan dari editor.
+
+## Build standar rekayasa (T62)
+
+Build `dist/` versi 0.0.1 diperiksa di Obsidian 1.16.2 pada vault sintetis terisolasi, tema terang 1169 px dan gelap 560 px.
+
+- Biome memindahkan urutan aturan CSS. Gaya terhitung semua elemen dibandingkan antara CSS lama dan baru di halaman Settings serta view Table, Cards, dan List: tidak ada perbedaan. Halaman objek hanya dibandingkan pada tema gelap.
+- Catatan dan berkas `.base` tidak berubah setelah pemeriksaan.
+- Folder dokumentasi dengan spasi di awal atau akhir kini dibuat dengan nama yang sama seperti tujuan halamannya. Sebelumnya pembuatan dokumentasi gagal. Diuji lewat tes otomatis, belum di Obsidian.

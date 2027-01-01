@@ -47,7 +47,7 @@ export class UnitieSettings extends PluginSettingTab {
 		return this.containerEl.closest<HTMLElement>(".vertical-tab-content") ?? this.containerEl;
 	}
 
-	display(): void {
+	override display(): void {
 		this.hide();
 		this.containerEl.addClass("unitie-view");
 		this.shell = renderShell(
@@ -57,7 +57,7 @@ export class UnitieSettings extends PluginSettingTab {
 		void this.show(this.route, true);
 	}
 
-	hide(): void {
+	override hide(): void {
 		this.renderVersion++;
 		this.pageController?.abort();
 		this.pageController = undefined;

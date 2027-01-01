@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { generateMarkdown } from "../src/domain/Markdown";
 import { emptyDictionary } from "../src/domain/Model";
 import { documentationPath } from "../src/domain/OutputPolicy";
+import { at } from "./helpers/must";
 
 const property = (id: string, key: string, label: string) => ({
 	id,
@@ -36,8 +37,8 @@ describe("documentation filenames", () => {
 			"Project.md",
 			"Reading status (v2).md",
 		]);
-		expect(pages[0].markdown).toContain("[Project](Project.md)");
-		expect(pages[1].markdown).toContain("](Reading%20status%20%28v2%29.md)");
+		expect(at(pages, 0).markdown).toContain("[Project](Project.md)");
+		expect(at(pages, 1).markdown).toContain("](Reading%20status%20%28v2%29.md)");
 	});
 
 	it("disambiguates clashes without regard to case and never reuses the index name", () => {
@@ -87,6 +88,6 @@ describe("documentation filenames", () => {
 		for (const file of files) expect(() => documentationPath("Docs", file)).not.toThrow();
 		expect(files[1]).toBe("hidden .. x.md");
 		expect(files[2]).toBe("Untitled.md");
-		expect(files[3].length).toBeLessThanOrEqual(103);
+		expect(at(files, 3).length).toBeLessThanOrEqual(103);
 	});
 });

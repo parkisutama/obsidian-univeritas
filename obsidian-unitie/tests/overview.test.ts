@@ -6,6 +6,7 @@ import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import { renderOverviewPage } from "../src/ui/OverviewPage";
 import type { PageContext, Route } from "../src/ui/routes";
 import { ElementStub } from "./helpers/dom";
+import { at } from "./helpers/must";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
 
@@ -68,7 +69,7 @@ describe("overview page", () => {
 	])("offers the next step as the header action: %#", (dictionary, label, page) => {
 		const { action, go } = setup(dictionary);
 		expect(action).toHaveBeenCalledOnce();
-		const [text, run] = action.mock.calls[0];
+		const [text, run] = at(action.mock.calls, 0);
 		expect(text).toBe(label);
 		run();
 		expect(go).toHaveBeenCalledWith({ page });
@@ -120,13 +121,13 @@ describe("overview page", () => {
 				.filter((element) => element.tag === "li")
 				.map((item) => item.children[0]),
 		).toEqual(rows);
-		const chevron = rows[0]
+		const chevron = at(rows, 0)
 			.all()
 			.find((element) => element.classes.includes("unitie-row-chevron"))!;
 		expect(chevron.dataset.icon).toBe("lucide-chevron-right");
 		expect(chevron.attrs["aria-hidden"]).toBe("true");
-		expect(rows[0].attrs.type).toBe("button");
-		expect(rows[0].dataset).toEqual({});
+		expect(at(rows, 0).attrs.type).toBe("button");
+		expect(at(rows, 0).dataset).toEqual({});
 	});
 
 	it("tells an empty dictionary where to start", () => {

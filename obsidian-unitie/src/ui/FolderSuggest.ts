@@ -30,7 +30,7 @@ class FolderSuggest extends AbstractInputSuggest<string> {
 		element.setText(path);
 	}
 
-	selectSuggestion(path: string): void {
+	override selectSuggestion(path: string): void {
 		this.setValue(path);
 		// setValue is silent; the form must hear the change.
 		this.field.dispatchEvent(new Event("input", { bubbles: true }));

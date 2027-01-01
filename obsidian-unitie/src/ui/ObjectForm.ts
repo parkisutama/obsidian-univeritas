@@ -74,50 +74,52 @@ export function renderObjectForm(
 		onCancel?.();
 	});
 
-	form.addEventListener("submit", async (event) => {
+	form.addEventListener("submit", (event) => {
 		event.preventDefault();
-		if (submit.disabled) return;
+		void (async () => {
+			if (submit.disabled) return;
 
-		const cleanName = name.value.trim();
-		const cleanGuidance = guidance.value.trim();
-		const cleanKey = markerKey.value.trim();
-		const cleanValue = markerValue.value.trim();
-		if (!cleanName || !cleanKey || !cleanValue) {
-			status.setText("Name and type marker key and value are required.");
-			return;
-		}
-		const duplicate = objects.some(
-			(object) =>
-				object.id !== initial?.id &&
-				object.marker.key.normalize("NFC").toLocaleLowerCase() ===
-					cleanKey.normalize("NFC").toLocaleLowerCase() &&
-				object.marker.value.normalize("NFC").toLocaleLowerCase() ===
-					cleanValue.normalize("NFC").toLocaleLowerCase(),
-		);
-		if (duplicate) {
-			status.setText("An object already uses this type marker.");
-			return;
-		}
+			const cleanName = name.value.trim();
+			const cleanGuidance = guidance.value.trim();
+			const cleanKey = markerKey.value.trim();
+			const cleanValue = markerValue.value.trim();
+			if (!cleanName || !cleanKey || !cleanValue) {
+				status.setText("Name and type marker key and value are required.");
+				return;
+			}
+			const duplicate = objects.some(
+				(object) =>
+					object.id !== initial?.id &&
+					object.marker.key.normalize("NFC").toLocaleLowerCase() ===
+						cleanKey.normalize("NFC").toLocaleLowerCase() &&
+					object.marker.value.normalize("NFC").toLocaleLowerCase() ===
+						cleanValue.normalize("NFC").toLocaleLowerCase(),
+			);
+			if (duplicate) {
+				status.setText("An object already uses this type marker.");
+				return;
+			}
 
-		const candidate: ObjectDefinition = {
-			id: initial?.id ?? crypto.randomUUID(),
-			name: cleanName,
-			...(initial?.description ? { description: initial.description } : {}),
-			...(cleanGuidance ? { guidance: cleanGuidance } : {}),
-			marker: { key: cleanKey, value: cleanValue },
-			properties: initial?.properties ?? [],
-		};
-		submit.disabled = true;
-		const submitted = kept?.read();
-		try {
-			await save(candidate);
-			if (submitted) kept?.saved(submitted);
-			status.setText(initial ? "Object saved." : "Object created.");
-		} catch (error) {
-			status.setText(error instanceof Error ? error.message : String(error));
-		} finally {
-			submit.disabled = false;
-		}
+			const candidate: ObjectDefinition = {
+				id: initial?.id ?? crypto.randomUUID(),
+				name: cleanName,
+				...(initial?.description ? { description: initial.description } : {}),
+				...(cleanGuidance ? { guidance: cleanGuidance } : {}),
+				marker: { key: cleanKey, value: cleanValue },
+				properties: initial?.properties ?? [],
+			};
+			submit.disabled = true;
+			const submitted = kept?.read();
+			try {
+				await save(candidate);
+				if (submitted) kept?.saved(submitted);
+				status.setText(initial ? "Object saved." : "Object created.");
+			} catch (error) {
+				status.setText(error instanceof Error ? error.message : String(error));
+			} finally {
+				submit.disabled = false;
+			}
+		})();
 	});
 	return name;
 }

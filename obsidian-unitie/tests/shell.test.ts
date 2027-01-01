@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import { renderShell } from "../src/ui/Shell";
 import { ElementStub } from "./helpers/dom";
+import { at } from "./helpers/must";
 
 vi.mock("obsidian", () => ({ setIcon: vi.fn() }));
 
@@ -51,7 +52,7 @@ describe("settings shell", () => {
 	it("offers every Unitie section as a top tab", () => {
 		const { go, tabs } = setup();
 		expect(tabs.map((tab) => tab.text)).toEqual(sections);
-		tabs[5].fire("click");
+		at(tabs, 5).fire("click");
 		expect(go).toHaveBeenLastCalledWith({ page: "quality" });
 	});
 
@@ -63,8 +64,8 @@ describe("settings shell", () => {
 			tabs.filter((tab) => tab.attrs["aria-selected"] === "true").map((tab) => tab.text),
 		).toEqual(["Objects"]);
 		const panel = root.all().find((element) => element.attrs.role === "tabpanel")!;
-		expect(panel.attrs["aria-labelledby"]).toBe(tabs[3].attrs.id);
-		expect(tabs[3].attrs.tabindex).toBe("0");
+		expect(panel.attrs["aria-labelledby"]).toBe(at(tabs, 3).attrs.id);
+		expect(at(tabs, 3).attrs.tabindex).toBe("0");
 		expect(heading().text).toBe("Objects");
 	});
 
@@ -72,17 +73,17 @@ describe("settings shell", () => {
 		const { shell, tabs, go, root } = setup();
 		shell.show({ page: "overview" }, d);
 		const last = tabs.at(-1)!;
-		tabs[0].fire("keydown", { key: "ArrowLeft" });
+		at(tabs, 0).fire("keydown", { key: "ArrowLeft" });
 		expect(last.focused).toBe(true);
 		expect(last.attrs.tabindex).toBe("0");
-		expect(tabs[0].attrs["aria-selected"]).toBe("true");
+		expect(at(tabs, 0).attrs["aria-selected"]).toBe("true");
 		last.fire("keydown", { key: "Home" });
-		tabs[0].fire("keydown", { key: "End" });
+		at(tabs, 0).fire("keydown", { key: "End" });
 		expect(last.attrs.tabindex).toBe("0");
 		expect(go).not.toHaveBeenCalled();
 		const tabList = root.all().find((element) => element.attrs.role === "tablist")!;
 		tabList.fire("focusout");
-		expect(tabs[0].attrs.tabindex).toBe("0");
+		expect(at(tabs, 0).attrs.tabindex).toBe("0");
 		expect(last.attrs.tabindex).toBe("-1");
 		ElementStub.document.activeElement = undefined;
 	});
@@ -170,7 +171,7 @@ describe("settings shell", () => {
 		shell.action("First", vi.fn());
 		shell.action("New object", run);
 		expect(actions().map((button) => button.text)).toEqual(["New object"]);
-		actions()[0].fire("click");
+		at(actions(), 0).fire("click");
 		expect(run).toHaveBeenCalledOnce();
 		shell.show({ page: "properties" }, d);
 		expect(actions()).toEqual([]);

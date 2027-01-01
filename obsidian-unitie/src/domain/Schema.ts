@@ -44,7 +44,10 @@ export function effectiveSchema(dictionary: Dictionary, object: ObjectDefinition
 	}
 
 	return ordered
-		.map((ref, index) => ({ usage: usages.get(ref)!, index }))
+		.flatMap((ref, index) => {
+			const usage = usages.get(ref);
+			return usage ? [{ usage, index }] : [];
+		})
 		.sort(
 			(left, right) => (left.usage.position ?? left.index) - (right.usage.position ?? right.index),
 		)

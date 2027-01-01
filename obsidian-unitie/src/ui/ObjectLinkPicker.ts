@@ -44,7 +44,7 @@ class ObjectTypePicker extends FuzzySuggestModal<ObjectDefinition> {
 	}
 
 	private detachSignal: () => void;
-	onClose(): void {
+	override onClose(): void {
 		this.detachSignal();
 		super.onClose();
 	}
@@ -119,7 +119,7 @@ class ObjectNotePicker extends FuzzySuggestModal<NoteChoice> {
 	}
 
 	private detachSignal: () => void;
-	onClose(): void {
+	override onClose(): void {
 		this.detachSignal();
 		super.onClose();
 	}
@@ -168,7 +168,7 @@ export function openObjectLinkPicker(
 ): void {
 	if (signal?.aborted) return;
 	const source = view.file;
-	if (!source || source.extension !== "md" || !isOriginActive(app, editor, view, source)) return;
+	if (source?.extension !== "md" || !isOriginActive(app, editor, view, source)) return;
 	const picker = new ObjectTypePicker(
 		app,
 		dictionary,

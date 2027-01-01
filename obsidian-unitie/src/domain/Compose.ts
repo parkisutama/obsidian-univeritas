@@ -22,14 +22,15 @@ export function templateFrontmatter(
 	if (template.startsWith("---\n") || template.startsWith("---\r\n")) {
 		if (split?.index !== 0) throw new Error("Template frontmatter is not closed.");
 	}
-	const hasFrontmatter = split?.index === 0;
-	const raw = hasFrontmatter ? parse(split[1]) : null;
+	const header = split?.index === 0 ? split : undefined;
+	// The one group always takes part in a match, so the fallback is never used.
+	const raw = header ? parse(header[1] ?? "") : null;
 	if (raw != null && (typeof raw !== "object" || Array.isArray(raw))) {
 		throw new Error("Template frontmatter must be a mapping.");
 	}
 	return {
 		frontmatter: (raw ?? {}) as Record<string, unknown>,
-		body: hasFrontmatter ? template.slice(split[0].length) : template,
+		body: header ? template.slice(header[0].length) : template,
 	};
 }
 

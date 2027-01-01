@@ -6,6 +6,7 @@ import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import { renderObjectsPage } from "../src/ui/ObjectsPage";
 import type { PageMemory } from "../src/ui/routes";
 import { fakeContext } from "./helpers/context";
+import { at, must } from "./helpers/must";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
 
@@ -38,12 +39,12 @@ describe("objects page", () => {
 	it("lists only objects, each with its marker and property count", () => {
 		const { rows, go, memory, root } = render();
 		expect(rows().map((row) => row.dataset.rowId)).toEqual(["p"]);
-		expect(rows()[0].texts()).toEqual(
+		expect(at(rows(), 0).texts()).toEqual(
 			expect.arrayContaining(["Project", "type: project", "2 properties"]),
 		);
 		expect(root.texts()).not.toContain("Note standard");
 		expect(root.all().some((element) => element.text === "Go to Properties")).toBe(false);
-		rows()[0].fire("click");
+		at(rows(), 0).fire("click");
 		expect(go).toHaveBeenLastCalledWith({ page: "object", id: "p" });
 		expect(memory.focus).toBe("p");
 	});
@@ -51,7 +52,7 @@ describe("objects page", () => {
 	it("shows the property count as meta and the editor trigger under its own heading", () => {
 		const { rows, root } = render();
 		expect(
-			rows()[0]
+			at(rows(), 0)
 				.all()
 				.find((element) => element.classes.includes("unitie-row-meta"))?.text,
 		).toBe("2 properties");
@@ -94,8 +95,8 @@ describe("objects page", () => {
 		form().fire("submit");
 		await vi.waitFor(() => expect(go).toHaveBeenCalled());
 		const created = payload().objects[1];
-		expect(created.name).toBe("Task");
-		expect(go).toHaveBeenCalledWith({ page: "object", id: created.id });
+		expect(must(created).name).toBe("Task");
+		expect(go).toHaveBeenCalledWith({ page: "object", id: must(created).id });
 	});
 
 	it("shows a failed create and keeps what was typed", async () => {

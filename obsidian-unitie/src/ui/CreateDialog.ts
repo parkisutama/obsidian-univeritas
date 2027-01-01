@@ -91,10 +91,10 @@ export function renderCreateDialog(
 		populateTemplate();
 	});
 	// The first option is what the select shows before any change.
-	object.value = dictionary.objects.some((entry) => entry.id === options.objectId)
-		? options.objectId!
-		: dictionary.objects[0].id;
-	const confirm = form.createEl("div");
+	const initial =
+		dictionary.objects.find((entry) => entry.id === options.objectId) ?? dictionary.objects[0];
+	if (initial) object.value = initial.id;
+	const confirm = form.createDiv();
 	const status = form.createDiv({ attr: { role: "status" } });
 	populateTemplate();
 	let creating = false;
@@ -125,17 +125,19 @@ export function renderCreateDialog(
 			attr: { type: "button" },
 		});
 		confirm.scrollIntoView({ block: "nearest" });
-		create.addEventListener("click", async () => {
-			create.disabled = true;
-			creating = true;
-			try {
-				await createWithTemplater(definition, file, target);
-			} catch (error) {
-				status.setText(error instanceof Error ? error.message : String(error));
-			} finally {
-				creating = false;
-				create.disabled = false;
-			}
+		create.addEventListener("click", () => {
+			void (async () => {
+				create.disabled = true;
+				creating = true;
+				try {
+					await createWithTemplater(definition, file, target);
+				} catch (error) {
+					status.setText(error instanceof Error ? error.message : String(error));
+				} finally {
+					creating = false;
+					create.disabled = false;
+				}
+			})();
 		});
 	}
 
@@ -149,7 +151,7 @@ export function renderCreateDialog(
 		const chosen = templateFile(app, path);
 		if (!chosen) throw new Error(`The Templater template ${path} was not found.`);
 		await assertFree(app.vault, target);
-		let file;
+		let file: TFile | undefined;
 		let cause = "";
 		try {
 			file = await createFromTemplate(app, chosen, target);
@@ -251,18 +253,20 @@ export function renderCreateDialog(
 			});
 			create.disabled = !resolved();
 			confirm.scrollIntoView({ block: "nearest" });
-			create.addEventListener("click", async () => {
-				create.disabled = true;
-				creating = true;
-				try {
-					const file = await createNote(app.vault, pathAtPreview, compose().markdown);
-					await openCreated(file);
-				} catch (error) {
-					status.setText(error instanceof Error ? error.message : String(error));
-				} finally {
-					creating = false;
-					create.disabled = !resolved();
-				}
+			create.addEventListener("click", () => {
+				void (async () => {
+					create.disabled = true;
+					creating = true;
+					try {
+						const file = await createNote(app.vault, pathAtPreview, compose().markdown);
+						await openCreated(file);
+					} catch (error) {
+						status.setText(error instanceof Error ? error.message : String(error));
+					} finally {
+						creating = false;
+						create.disabled = !resolved();
+					}
+				})();
 			});
 		} catch (error) {
 			status.setText(error instanceof Error ? error.message : String(error));
@@ -284,7 +288,7 @@ export function openObjectCreateDialog(
 		constructor() {
 			super(app);
 		}
-		onOpen(): void {
+		override onOpen(): void {
 			if (lifecycle?.aborted) {
 				this.close();
 				return;
@@ -311,7 +315,7 @@ export function openObjectCreateDialog(
 				{ objectId: object.id, onCreated, localPreview: true },
 			);
 		}
-		onClose(): void {
+		override onClose(): void {
 			this.detachLifecycle();
 			this.detachLifecycle = () => {};
 			this.controller?.abort();

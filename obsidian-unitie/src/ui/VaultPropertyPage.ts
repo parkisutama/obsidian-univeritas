@@ -118,7 +118,7 @@ export function renderVaultPropertyPage(
 					return undefined;
 				}
 				const candidate = addProperty(latest, route.key, route.key, undefined, storage);
-				id = candidate.properties[candidate.properties.length - 1].id;
+				id = candidate.properties.at(-1)?.id ?? "";
 				return candidate;
 			});
 			context.go({ page: "property", id });

@@ -24,7 +24,12 @@ function basesOf(
 	previous: DraftValues | undefined,
 	stored: DraftValues,
 ) {
-	return Object.fromEntries(values.map(([name]) => [name, previous?.[name] ?? stored[name]]));
+	return Object.fromEntries(
+		values.flatMap(([name]): [string, string][] => {
+			const base = previous?.[name] ?? stored[name];
+			return base === undefined ? [] : [[name, base]];
+		}),
+	);
 }
 
 /**
@@ -128,18 +133,21 @@ export function keepForm(
 	let stored = initial;
 	const keep = (values: [string, string][]): void => {
 		if (values.length) {
-			(memory.formBases ??= {})[name] = basesOf(values, memory.formBases?.[name], stored);
-			(memory.forms ??= {})[name] = Object.fromEntries(values);
+			memory.formBases ??= {};
+			memory.formBases[name] = basesOf(values, memory.formBases[name], stored);
+			memory.forms ??= {};
+			memory.forms[name] = Object.fromEntries(values);
 		} else {
 			delete memory.forms?.[name];
 			delete memory.formBases?.[name];
 		}
 	};
-	const kept = Object.entries(memory.forms?.[name] ?? {}).filter(
-		([key, text]) => key in fields && text !== initial[key] && offered(fields[key], text),
-	);
-	keep(kept);
-	for (const [key, text] of kept) write(fields[key], text);
+	const kept = Object.entries(memory.forms?.[name] ?? {}).flatMap(([key, text]) => {
+		const field = fields[key];
+		return field && text !== initial[key] && offered(field, text) ? [{ key, field, text }] : [];
+	});
+	keep(kept.map(({ key, text }) => [key, text]));
+	for (const { field, text } of kept) write(field, text);
 	for (const field of Object.values(fields)) {
 		for (const type of ["input", "change"]) {
 			field.addEventListener(type, () =>
@@ -155,10 +163,13 @@ export function keepForm(
 		line
 			.createEl("button", { text: "Discard changes", attr: { type: "button" } })
 			.addEventListener("click", () => {
-				for (const [key, field] of Object.entries(fields)) write(field, initial[key]);
+				for (const [key, field] of Object.entries(fields)) {
+					const before = initial[key];
+					if (before !== undefined) write(field, before);
+				}
 				keep([]);
 				line?.remove();
-				Object.values(fields)[0].focus();
+				Object.values(fields)[0]?.focus();
 			});
 	}
 

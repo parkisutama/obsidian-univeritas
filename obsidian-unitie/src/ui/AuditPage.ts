@@ -199,12 +199,13 @@ export function renderAuditPage(
 	function renderGroup(section: HTMLElement, group: FindingGroup): HTMLElement {
 		const row = section.createDiv({ cls: "unitie-finding" });
 		// Without notes there is nothing to expand but the name itself.
-		if (group.lines.every((line) => line.path === undefined))
-			row.createEl("span", { text: group.title });
+		if (group.lines.every((line) => line.path === undefined)) row.createSpan({ text: group.title });
 		else renderNotes(row, group);
 		if (group.kind === "unknown-key") {
 			const add = row.createEl("button", { text: "Add to dictionary" });
-			add.addEventListener("click", () => adopt(group.subject));
+			add.addEventListener("click", () => {
+				void adopt(group.subject);
+			});
 			addButtons.push(add);
 			return row;
 		}

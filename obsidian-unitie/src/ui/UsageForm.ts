@@ -26,9 +26,17 @@ export function renderUsageForm(
 		.createEl("input", { attr: { type: "checkbox" } });
 	recommended.checked = usage.recommended ?? false;
 	const label = form.createEl("label", { text: "Default value" });
-	const pick =
-		property.editor === "select" ? label.createEl("select", { cls: "dropdown" }) : undefined;
-	const input = pick ? undefined : label.createEl("input", { attr: { type: "text" } });
+	let pick: HTMLSelectElement | undefined;
+	let input: HTMLInputElement | undefined;
+	/** Whichever of the two this property's editor uses. */
+	let control: HTMLSelectElement | HTMLInputElement;
+	if (property.editor === "select") {
+		pick = label.createEl("select", { cls: "dropdown" });
+		control = pick;
+	} else {
+		input = label.createEl("input", { attr: { type: "text" } });
+		control = input;
+	}
 	if (pick) {
 		pick.createEl("option", { value: "", text: "No default" });
 		for (const option of property.options.filter((entry) => !entry.archived)) {
@@ -49,40 +57,37 @@ export function renderUsageForm(
 	const button = buttons.createEl("button", { text: "Save usage", attr: { type: "submit" } });
 	const cancel = buttons.createEl("button", { text: "Cancel", attr: { type: "button" } });
 	const status = form.createDiv({ attr: { role: "status" } });
-	const kept = keepForm(
-		memory,
-		usageFormName(property),
-		{ recommended, default: (pick ?? input)! },
-		form,
-	);
+	const kept = keepForm(memory, usageFormName(property), { recommended, default: control }, form);
 	cancel.addEventListener("click", () => {
 		if (button.disabled) return;
 		kept.clear();
 		onCancel();
 	});
-	form.addEventListener("submit", async (event) => {
+	form.addEventListener("submit", (event) => {
 		event.preventDefault();
-		if (button.disabled) return;
-		button.disabled = true;
-		const submitted = kept.read();
-		try {
-			const next: PropertyUsage = {
-				ref: usage.ref,
-				recommended: recommended.checked,
-				...(pick?.value ? { defaultOption: pick.value } : {}),
-				...(input?.value.trim()
-					? { defaultValue: parseDefault(property.storage, input.value.trim()) }
-					: {}),
-			};
-			validateDefault(property, next);
-			await save(next);
-			kept.saved(submitted);
-			onSaved();
-		} catch (error) {
-			status.setText(error instanceof Error ? error.message : String(error));
-		} finally {
-			button.disabled = false;
-		}
+		void (async () => {
+			if (button.disabled) return;
+			button.disabled = true;
+			const submitted = kept.read();
+			try {
+				const next: PropertyUsage = {
+					ref: usage.ref,
+					recommended: recommended.checked,
+					...(pick?.value ? { defaultOption: pick.value } : {}),
+					...(input?.value.trim()
+						? { defaultValue: parseDefault(property.storage, input.value.trim()) }
+						: {}),
+				};
+				validateDefault(property, next);
+				await save(next);
+				kept.saved(submitted);
+				onSaved();
+			} catch (error) {
+				status.setText(error instanceof Error ? error.message : String(error));
+			} finally {
+				button.disabled = false;
+			}
+		})();
 	});
 }
 

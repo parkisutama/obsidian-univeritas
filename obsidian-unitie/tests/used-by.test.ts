@@ -7,6 +7,7 @@ import { renderPropertyPage } from "../src/ui/PropertyPage";
 import type { PageMemory, Route } from "../src/ui/routes";
 import { renderValuePage } from "../src/ui/ValuePage";
 import { fakeContext } from "./helpers/context";
+import { at } from "./helpers/must";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
 
@@ -51,16 +52,16 @@ describe("used by", () => {
 			["Note standard", "button"],
 			["Task", "button"],
 		]);
-		links(page)[0].fire("click");
+		at(links(page), 0).fire("click");
 		expect(page.go).toHaveBeenLastCalledWith({ page: "standard", from: page.route });
-		links(page)[1].fire("click");
+		at(links(page), 1).fire("click");
 		expect(page.go).toHaveBeenLastCalledWith({ page: "object", id: "t", from: page.route });
 	});
 
 	it("returns to the object the property was opened from", () => {
 		const from: Route = { page: "object", id: "p" };
 		const page = property("d", {}, from);
-		links(page)[0].fire("click");
+		at(links(page), 0).fire("click");
 		expect(page.go).toHaveBeenCalledWith(from);
 	});
 
@@ -75,7 +76,7 @@ describe("used by", () => {
 		const first = property("d", memory);
 		first.root.field("Display label").value = "Typed";
 		first.root.field("Display label").fire("input");
-		links(first)[0].fire("click");
+		at(links(first), 0).fire("click");
 		expect(property("d", memory).root.field("Display label").value).toBe("Typed");
 		expect(first.save).not.toHaveBeenCalled();
 	});
@@ -84,7 +85,7 @@ describe("used by", () => {
 		const page = fakeContext(dictionary);
 		const route: Route = { page: "value", propertyId: "d", optionId: "a" };
 		renderValuePage(page.element, page.context, route);
-		links(page)[0].fire("click");
+		at(links(page), 0).fire("click");
 		expect(page.go).toHaveBeenCalledWith({ page: "object", id: "p", from: route });
 	});
 });

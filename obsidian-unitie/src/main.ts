@@ -36,8 +36,9 @@ export default class UnitiePlugin extends Plugin {
 	private values?: ReturnType<typeof createValueDecorator>;
 	private bases?: ReturnType<typeof createBasesDecorator>;
 
-	onload(): void {
-		const metadata = (this.metadata = createMetadataApi(() => this.readDictionary()));
+	override onload(): void {
+		const metadata = createMetadataApi(() => this.readDictionary());
+		this.metadata = metadata;
 		this.register(() => {
 			this.metadata = undefined;
 			metadata.dispose();
@@ -57,7 +58,7 @@ export default class UnitiePlugin extends Plugin {
 		});
 		this.addCommand({
 			id: "open-unitie",
-			name: "Open Unitie settings",
+			name: "Open settings",
 			callback: () => {
 				this.openSettings();
 			},
@@ -111,8 +112,10 @@ export default class UnitiePlugin extends Plugin {
 	}
 
 	private decorateProperties(): void {
-		const values = (this.values = createValueDecorator(this.app, () => this.readDictionary()));
-		const bases = (this.bases = createBasesDecorator(this.app, () => this.readDictionary()));
+		const values = createValueDecorator(this.app, () => this.readDictionary());
+		this.values = values;
+		const bases = createBasesDecorator(this.app, () => this.readDictionary());
+		this.bases = bases;
 		this.register(() => {
 			values.destroy();
 			bases.destroy();
@@ -166,7 +169,7 @@ export default class UnitiePlugin extends Plugin {
 		return snapshot ? parseDictionary(snapshot.payload) : undefined;
 	}
 
-	onExternalSettingsChange(): void {
+	override onExternalSettingsChange(): void {
 		this.store?.invalidate();
 		this.refreshMetadata();
 	}
@@ -174,13 +177,15 @@ export default class UnitiePlugin extends Plugin {
 	private getStore(): Store<Dictionary> {
 		if (this.store) return this.store;
 		const io = createObsidianStoreIO<Dictionary>(this);
-		return (this.store = new Store(
+		const store = new Store(
 			{
 				...io,
 				onVerifiedWrite: () => this.refreshMetadata(),
 			},
 			parseDictionary,
-		));
+		);
+		this.store = store;
+		return store;
 	}
 
 	private refreshMetadata(): void {

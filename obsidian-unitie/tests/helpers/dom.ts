@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Parkis Utama
 
+import { at, must } from "./must";
+
 /** A minimal stand-in for Obsidian's element helpers, enough for the UI tests. */
 export interface ElementOptions {
 	text?: string;
@@ -93,7 +95,9 @@ export class ElementStub {
 		this.classes = this.classes.filter((entry) => entry !== name);
 	}
 	addEventListener(type: string, listener: (event: unknown) => unknown): void {
-		(this.listeners[type] ??= []).push(listener);
+		const listeners = this.listeners[type] ?? [];
+		listeners.push(listener);
+		this.listeners[type] = listeners;
 	}
 	setAttribute(name: string, value: string): void {
 		this.attrs[name] = value;
@@ -119,7 +123,8 @@ export class ElementStub {
 					([, name, attr, value]) =>
 						name
 							? this.classes.includes(name)
-							: attr in this.attrs && (value === undefined || this.attrs[attr] === value),
+							: must(attr) in this.attrs &&
+								(value === undefined || this.attrs[must(attr)] === value),
 				),
 			);
 	}
@@ -195,7 +200,7 @@ export class ElementStub {
 	field(label: string): ElementStub {
 		const found = this.all().find((element) => element.tag === "label" && element.text === label);
 		if (!found) throw new Error(`No field "${label}".`);
-		return found.children[0];
+		return at(found.children, 0);
 	}
 	fire(type: string, extra: Record<string, unknown> = {}): void {
 		for (const listener of this.listeners[type] ?? []) {

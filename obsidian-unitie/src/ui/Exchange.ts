@@ -60,14 +60,16 @@ export function renderExchange(
 		exported.hidden = false;
 		exportStatus.setText("");
 	});
-	copyButton.addEventListener("click", async () => {
-		try {
-			await navigator.clipboard.writeText(packageText.value);
-			exportStatus.setText("Copied.");
-		} catch (error) {
-			packageText.select();
-			exportStatus.setText(error instanceof Error ? error.message : String(error));
-		}
+	copyButton.addEventListener("click", () => {
+		void (async () => {
+			try {
+				await navigator.clipboard.writeText(packageText.value);
+				exportStatus.setText("Copied.");
+			} catch (error) {
+				packageText.select();
+				exportStatus.setText(error instanceof Error ? error.message : String(error));
+			}
+		})();
 	});
 	reviewButton.addEventListener("click", () => {
 		review.empty();
@@ -113,23 +115,27 @@ export function renderExchange(
 			const proposed = review.createEl("details", { attr: { open: "" } });
 			proposed.createEl("summary", { text: "Incoming dictionary" });
 			proposed.createEl("pre", { text: exportPackage(incoming) });
-			apply.addEventListener("click", async () => {
-				if (apply.disabled) return;
-				apply.disabled = true;
-				try {
-					const { candidate } = mergePackage(snapshot.payload, incoming, (key) => choices.get(key));
-					snapshot = await commit(snapshot, candidate);
-					review.empty();
-					// The exported text is of the dictionary as it was.
-					exported.hidden = true;
-					packageText.value = "";
-					exportStatus.setText("");
-					status.setText("Import complete.");
-				} catch (error) {
-					status.setText(error instanceof Error ? error.message : String(error));
-				} finally {
-					apply.disabled = false;
-				}
+			apply.addEventListener("click", () => {
+				void (async () => {
+					if (apply.disabled) return;
+					apply.disabled = true;
+					try {
+						const { candidate } = mergePackage(snapshot.payload, incoming, (key) =>
+							choices.get(key),
+						);
+						snapshot = await commit(snapshot, candidate);
+						review.empty();
+						// The exported text is of the dictionary as it was.
+						exported.hidden = true;
+						packageText.value = "";
+						exportStatus.setText("");
+						status.setText("Import complete.");
+					} catch (error) {
+						status.setText(error instanceof Error ? error.message : String(error));
+					} finally {
+						apply.disabled = false;
+					}
+				})();
 			});
 		} catch (error) {
 			status.setText(error instanceof Error ? error.message : String(error));

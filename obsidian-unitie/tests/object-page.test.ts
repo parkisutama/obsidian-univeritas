@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Parkis Utama
 
-// @ts-expect-error The project has no Node types.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import { renderObjectPage } from "../src/ui/ObjectPage";
 import type { PageMemory } from "../src/ui/routes";
 import { fakeContext } from "./helpers/context";
+import { at } from "./helpers/must";
 import { Modal } from "./helpers/obsidian";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
@@ -79,7 +79,7 @@ describe("object page", () => {
 	it("opens a property from its row and focuses that row on return", () => {
 		const memory: PageMemory = {};
 		const first = render("p", memory);
-		first.rows()[1].fire("click");
+		at(first.rows(), 1).fire("click");
 		expect(first.go).toHaveBeenCalledWith({
 			page: "property",
 			id: "d",
@@ -100,21 +100,21 @@ describe("object page", () => {
 	it("reorders properties, keeping typed template text and focus on the moved row", async () => {
 		const { buttons, order, payload, template } = render();
 		template().value = "# Draft";
-		buttons("Move down")[0].fire("click");
+		at(buttons("Move down"), 0).fire("click");
 		await vi.waitFor(() => expect(order()).toEqual(["d", "s"]));
-		expect(payload().objects[0].properties).toEqual([
+		expect(at(payload().objects, 0).properties).toEqual([
 			{ ref: "d", position: 0 },
 			{ ref: "s", position: 1 },
 		]);
 		expect(template().value).toBe("# Draft");
 		expect(payload().templates).toEqual([]);
-		expect(buttons("Move up")[1].focused).toBe(true);
+		expect(at(buttons("Move up"), 1).focused).toBe(true);
 	});
 
 	it("shows a failed move on the page", async () => {
 		const { root, buttons, order, save } = render();
 		save.mockRejectedValueOnce(new Error("Storage changed."));
-		buttons("Move down")[0].fire("click");
+		at(buttons("Move down"), 0).fire("click");
 		await vi.waitFor(() => expect(root.texts()).toContain("Storage changed."));
 		expect(order()).toEqual(["s", "d"]);
 	});
@@ -122,8 +122,8 @@ describe("object page", () => {
 	it("says a second change is ignored while one is running", async () => {
 		const { root, buttons, save } = render();
 		save.mockImplementationOnce(() => new Promise<void>(() => {}));
-		buttons("Move down")[0].fire("click");
-		buttons("Move down")[0].fire("click");
+		at(buttons("Move down"), 0).fire("click");
+		at(buttons("Move down"), 0).fire("click");
 		await vi.waitFor(() => expect(root.texts()).toContain("A change is already being saved."));
 		expect(save).toHaveBeenCalledOnce();
 	});
@@ -138,10 +138,10 @@ describe("object page", () => {
 		expect(root.field("Property to add").focused).toBe(true);
 		add("o");
 		await vi.waitFor(() => expect(order()).toEqual(["s", "d", "o"]));
-		expect(payload().objects[0].properties).toEqual([{ ref: "d" }, { ref: "o" }]);
+		expect(at(payload().objects, 0).properties).toEqual([{ ref: "d" }, { ref: "o" }]);
 		expect(template().value).toBe("# Draft");
 		expect(form.hidden).toBe(true);
-		expect(rows()[2].focused).toBe(true);
+		expect(at(rows(), 2).focused).toBe(true);
 	});
 
 	it("refuses a property the schema already has", () => {
@@ -154,12 +154,12 @@ describe("object page", () => {
 	it("saves usage, keeping typed template text", async () => {
 		const { root, buttons, formWith, payload, template } = render();
 		template().value = "# Draft";
-		buttons("Edit usage")[1].fire("click");
-		expect(buttons("Edit usage")[1].disabled).toBe(true);
+		at(buttons("Edit usage"), 1).fire("click");
+		expect(at(buttons("Edit usage"), 1).disabled).toBe(true);
 		root.field("Default value").value = "soon";
 		formWith("Save usage").fire("submit");
-		await vi.waitFor(() => expect(buttons("Edit usage")[1].disabled).toBe(false));
-		expect(payload().objects[0].properties).toEqual([
+		await vi.waitFor(() => expect(at(buttons("Edit usage"), 1).disabled).toBe(false));
+		expect(at(payload().objects, 0).properties).toEqual([
 			{ ref: "d", recommended: false, defaultValue: "soon" },
 		]);
 		expect(formWith("Save usage")).toBeUndefined();
@@ -168,7 +168,7 @@ describe("object page", () => {
 
 	it("puts Save usage and Cancel in one button row", () => {
 		const { root, buttons } = render();
-		buttons("Edit usage")[1].fire("click");
+		at(buttons("Edit usage"), 1).fire("click");
 		const row = root.button("Save usage").parentElement!;
 		expect(row.classes).toContain("unitie-buttons");
 		expect(row.children.map((child) => child.text)).toEqual(["Save usage", "Cancel"]);
@@ -176,12 +176,12 @@ describe("object page", () => {
 
 	it("keeps an open usage form and its typing through a reorder", async () => {
 		const { root, buttons, order } = render();
-		buttons("Edit usage")[1].fire("click");
+		at(buttons("Edit usage"), 1).fire("click");
 		root.field("Default value").value = "soon";
-		buttons("Move up")[1].fire("click");
+		at(buttons("Move up"), 1).fire("click");
 		await vi.waitFor(() => expect(order()).toEqual(["d", "s"]));
 		expect(root.field("Default value").value).toBe("soon");
-		expect(buttons("Edit usage")[0].disabled).toBe(true);
+		expect(at(buttons("Edit usage"), 0).disabled).toBe(true);
 	});
 
 	it("saves the template, updating the same one the second time", async () => {
@@ -211,7 +211,7 @@ describe("object page", () => {
 		template().value = "# Draft";
 		root.button("Edit object").fire("click");
 		expect(root.field("Object name").focused).toBe(true);
-		buttons("Move down")[0].fire("click");
+		at(buttons("Move down"), 0).fire("click");
 		await vi.waitFor(() => expect(order()).toEqual(["d", "s"]));
 		root.field("Object name").value = "Initiative";
 		root.field("Type marker key").value = "type";
@@ -226,7 +226,7 @@ describe("object page", () => {
 			.fire("submit");
 		await vi.waitFor(() => expect(root.texts()).toContain("type: initiative"));
 		expect(payload().objects[0]).toMatchObject({ name: "Initiative", guidance: "New rule." });
-		expect(payload().objects[0].properties.map((usage) => usage.ref)).toEqual(["d", "s"]);
+		expect(at(payload().objects, 0).properties.map((usage) => usage.ref)).toEqual(["d", "s"]);
 		expect(root.texts()).toContain("New rule.");
 		expect(root.all().some((element) => element.text === "Save object")).toBe(false);
 		expect(template().value).toBe("# Draft");
@@ -248,9 +248,9 @@ describe("object page", () => {
 		expect(root.texts()).toContain(
 			"These properties go into every note created with Unitie, on top of each object's own.",
 		);
-		expect(rows()[0].texts()).not.toContain("Note standard");
+		expect(at(rows(), 0).texts()).not.toContain("Note standard");
 		expect(root.all().some((element) => element.text === "Open Note standard")).toBe(false);
-		rows()[0].fire("click");
+		at(rows(), 0).fire("click");
 		expect(go).toHaveBeenCalledWith({ page: "property", id: "s", from: { page: "standard" } });
 		expect(root.texts()).toContain("Affects Project, Task.");
 		expect(order()).toEqual(["s"]);
@@ -290,7 +290,7 @@ describe("object page", () => {
 		const first = render("p", memory);
 		first.template().value = "# Draft";
 		first.template().fire("input");
-		first.rows()[1].fire("click");
+		at(first.rows(), 1).fire("click");
 		const back = render("p", memory);
 		expect(back.template().value).toBe("# Draft");
 		expect(draftLine(back.root).hidden).toBe(false);
@@ -331,7 +331,7 @@ describe("object page", () => {
 			expect(button.text).toBe("");
 			expect(button.attrs.type).toBe("button");
 		}
-		expect(groups[0].children.map((button) => button.dataset.icon)).toEqual([
+		expect(at(groups, 0).children.map((button) => button.dataset.icon)).toEqual([
 			"lucide-arrow-up",
 			"lucide-arrow-down",
 			"lucide-pencil",
@@ -461,7 +461,7 @@ describe("object page forms", () => {
 	});
 
 	it("explains an empty dictionary and links to Properties", () => {
-		const page = fakeContext({ ...emptyDictionary(), objects: [dictionary.objects[1]] });
+		const page = fakeContext({ ...emptyDictionary(), objects: [at(dictionary.objects, 1)] });
 		renderObjectPage(page.element, page.context, { page: "object", id: "t" });
 		page.run("Add property");
 		expect(page.root.texts()).toContain("No properties are defined yet.");
@@ -482,20 +482,20 @@ describe("object page forms", () => {
 	it("cancels Edit usage, dropping what was typed and refocusing its button", () => {
 		const memory: PageMemory = {};
 		const page = render("p", memory);
-		page.buttons("Edit usage")[1].fire("click");
+		at(page.buttons("Edit usage"), 1).fire("click");
 		page.root.field("Default value").value = "Typed";
 		page.root.field("Default value").fire("input");
 		usageForm(page)!.button("Cancel").fire("click");
 		expect(usageForm(page)).toBeUndefined();
-		expect(page.buttons("Edit usage")[1].disabled).toBe(false);
-		expect(page.buttons("Edit usage")[1].focused).toBe(true);
+		expect(at(page.buttons("Edit usage"), 1).disabled).toBe(false);
+		expect(at(page.buttons("Edit usage"), 1).focused).toBe(true);
 		expect(usageForm(render("p", memory))).toBeUndefined();
 	});
 
 	it("reopens a usage form with what was typed", async () => {
 		const memory: PageMemory = {};
 		const first = render("p", memory);
-		first.buttons("Edit usage")[1].fire("click");
+		at(first.buttons("Edit usage"), 1).fire("click");
 		first.root.field("Default value").value = "Friday";
 		first.root.field("Recommended").checked = true;
 		for (const name of ["Default value", "Recommended"]) first.root.field(name).fire("input");
@@ -540,7 +540,7 @@ describe("usage form after review", () => {
 
 	it("is gone from the same page once the usage is saved", async () => {
 		const page = render();
-		page.buttons("Edit usage")[1].fire("click");
+		at(page.buttons("Edit usage"), 1).fire("click");
 		type(page, "Friday");
 		submit(page);
 		await vi.waitFor(() => expect(page.save).toHaveBeenCalledOnce());
@@ -552,13 +552,13 @@ describe("usage form after review", () => {
 		const select = (ids: string[]): Dictionary => ({
 			...dictionary,
 			properties: [
-				dictionary.properties[0],
+				at(dictionary.properties, 0),
 				{
-					...dictionary.properties[1],
+					...at(dictionary.properties, 1),
 					editor: "select",
 					options: ids.map((id) => ({ id, value: id })),
 				},
-				dictionary.properties[2],
+				at(dictionary.properties, 2),
 			],
 		});
 		const memory: PageMemory = {};
@@ -568,10 +568,10 @@ describe("usage form after review", () => {
 			return page;
 		};
 		const first = open(select(["x", "y"]));
-		first.root
-			.all()
-			.filter((element) => element.attrs["aria-label"]?.startsWith("Edit usage: "))[1]
-			.fire("click");
+		at(
+			first.root.all().filter((element) => element.attrs["aria-label"]?.startsWith("Edit usage: ")),
+			1,
+		).fire("click");
 		first.root.field("Default value").value = "y";
 		first.root.field("Default value").fire("change");
 		const back = open(select(["x"]));
@@ -582,7 +582,7 @@ describe("usage form after review", () => {
 	it("warns when the stored usage changed since the typing, and can discard it", () => {
 		const memory: PageMemory = {};
 		const first = render("p", memory);
-		first.buttons("Edit usage")[1].fire("click");
+		at(first.buttons("Edit usage"), 1).fire("click");
 		type(first, "Friday");
 		const warnings = (page: ReturnType<typeof render>["root"]) =>
 			page
@@ -596,8 +596,8 @@ describe("usage form after review", () => {
 			{
 				...dictionary,
 				objects: [
-					{ ...dictionary.objects[0], properties: [{ ref: "d", defaultValue: "Monday" }] },
-					dictionary.objects[1],
+					{ ...at(dictionary.objects, 0), properties: [{ ref: "d", defaultValue: "Monday" }] },
+					at(dictionary.objects, 1),
 				],
 			},
 			memory,

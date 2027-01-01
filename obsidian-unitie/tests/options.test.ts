@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyDictionary, type PropertyDefinition } from "../src/domain/Model";
 import { moveOption, suggestedOptions, updateProperty } from "../src/domain/Options";
+import { at } from "./helpers/must";
 
 function status(): PropertyDefinition {
 	return {
@@ -34,7 +35,7 @@ describe("property options", () => {
 				{ id: "done", value: "finished" },
 			],
 		});
-		expect(changed.properties[0].options.map((option) => option.value)).toEqual([
+		expect(at(changed.properties, 0).options.map((option) => option.value)).toEqual([
 			"planned",
 			"done",
 		]);

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Parkis Utama
 
 import { describe, expect, it, vi } from "vitest";
+import { at, must } from "./helpers/must";
 
 vi.mock("obsidian", () => ({ setIcon: () => {} }));
 vi.mock("../src/platform/MetadataIndex", () => ({
@@ -31,6 +32,9 @@ class ElementStub {
 	}
 	createDiv(options?: { text?: string }): ElementStub {
 		return this.createEl("div", options);
+	}
+	createSpan(options?: { text?: string }): ElementStub {
+		return this.createEl("span", options);
 	}
 	empty(): void {
 		this.children = [];
@@ -97,7 +101,10 @@ describe("audit page", () => {
 
 		await root.button("Add to dictionary")!.listeners.get("click")!();
 
-		expect(commit.mock.calls[0][1].properties[0]).toMatchObject({ key: "due", storage: "date" });
+		expect(at(commit.mock.calls, 0)[1].properties[0]).toMatchObject({
+			key: "due",
+			storage: "date",
+		});
 		expect(root.button("Add to dictionary")).toBeUndefined();
 		expect(root.all().some((item) => item.text === "Added due to the dictionary.")).toBe(true);
 		// The pressed button is gone; keyboard users continue from the filter, not the top of the window.
@@ -135,9 +142,9 @@ describe("audit page layout", () => {
 		);
 		await scan();
 		const results = root.children[1];
-		const usage = results.children.at(-1)!;
+		const usage = must(results).children.at(-1)!;
 		expect(usage.tag).toBe("details");
-		expect(usage.children[0].text).toBe("Property usage");
+		expect(at(usage.children, 0).text).toBe("Property usage");
 		expect(usage.all().some((item) => item.tag === "table")).toBe(true);
 	});
 

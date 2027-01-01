@@ -127,9 +127,10 @@ export function mergePackage(
 		const map = new Map(left.map((entry) => [identify(entry), entry]));
 		for (const entry of right) {
 			const id = identify(entry);
-			if (!map.has(id)) map.set(id, entry);
+			const existing = map.get(id);
+			if (existing === undefined) map.set(id, entry);
 			else if (
-				JSON.stringify(shared(map.get(id)!)) !== JSON.stringify(shared(entry)) &&
+				JSON.stringify(shared(existing)) !== JSON.stringify(shared(entry)) &&
 				decision(`${label} ${id}`) === "incoming"
 			)
 				map.set(id, entry);

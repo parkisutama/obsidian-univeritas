@@ -8,15 +8,15 @@ import { validateDefault } from "./Schema";
 /** Replace a property definition while keeping the stored value for every retained option ID. */
 export function updateProperty(dictionary: Dictionary, property: PropertyDefinition): Dictionary {
 	const index = dictionary.properties.findIndex((current) => current.id === property.id);
-	if (index < 0) throw new Error(`Unknown property ID: ${property.id}.`);
-
 	const previous = dictionary.properties[index];
+	if (!previous) throw new Error(`Unknown property ID: ${property.id}.`);
 	const oldValues = new Map(previous.options.map((option) => [option.id, option.value]));
 	const updated: PropertyDefinition = {
 		...property,
-		options: property.options.map((option) =>
-			oldValues.has(option.id) ? { ...option, value: oldValues.get(option.id)! } : option,
-		),
+		options: property.options.map((option) => {
+			const value = oldValues.get(option.id);
+			return value === undefined ? option : { ...option, value };
+		}),
 	};
 	validateEditor(updated);
 	const properties = [...dictionary.properties];
@@ -47,11 +47,15 @@ export function moveOption(
 	direction: -1 | 1,
 ): PropertyDefinition {
 	const index = property.options.findIndex((option) => option.id === id);
-	if (index < 0) throw new Error(`Unknown option ID: ${id}.`);
+	const moved = property.options[index];
+	if (!moved) throw new Error(`Unknown option ID: ${id}.`);
 	const destination = index + direction;
-	if (destination < 0 || destination >= property.options.length) return property;
+	const displaced = property.options[destination];
+	// Nothing to swap with at either end.
+	if (!displaced) return property;
 	const options = [...property.options];
-	[options[index], options[destination]] = [options[destination], options[index]];
+	options[index] = displaced;
+	options[destination] = moved;
 	return { ...property, options };
 }
 

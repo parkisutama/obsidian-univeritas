@@ -78,6 +78,12 @@ export function renderPropertyPage(
 		container.createEl("p", { text: "This property was not found." });
 		return;
 	}
+	/** The definition again, for later reads: it may have been removed since the page was opened. */
+	const required = (): PropertyDefinition => {
+		const definition = find();
+		if (!definition) throw new Error("This property was not found.");
+		return definition;
+	};
 
 	const facts = container.createDiv({ cls: "unitie-facts" });
 	facts.createSpan({ text: `Key: ${property.key}` });
@@ -224,7 +230,7 @@ export function renderPropertyPage(
 		busy = true;
 		report.setText("");
 		try {
-			await context.save(updateProperty(context.snapshot().payload, change(find()!)));
+			await context.save(updateProperty(context.snapshot().payload, change(required())));
 			report.setText("");
 			return true;
 		} catch (error) {
@@ -237,7 +243,7 @@ export function renderPropertyPage(
 
 	function renderSummary(): void {
 		usedBy.empty();
-		renderUsedBy(usedBy, context, route, property!.id);
+		renderUsedBy(usedBy, context, route, route.id);
 	}
 
 	function open(optionId: string): void {
@@ -250,7 +256,7 @@ export function renderPropertyPage(
 
 	function renderVaultFacts(): void {
 		typeNotice.empty();
-		const current = find()!;
+		const current = required();
 		const id = normalizedKey(current.key);
 		const type = readPropertyTypes(context.app).get(id)?.type;
 		const noteCount = vault?.notes.filter((note) =>
@@ -259,7 +265,7 @@ export function renderPropertyPage(
 		const counted =
 			noteCount === undefined
 				? undefined
-				: `${vault!.unread ? "at least " : ""}${notesCount(noteCount)}`;
+				: `${vault?.unread ? "at least " : ""}${notesCount(noteCount)}`;
 		countFact.setText(counted ? `Used in ${counted}` : "");
 		countFact.hidden = !counted;
 		const widget = widgetForStorage(current.storage);
@@ -271,35 +277,37 @@ export function renderPropertyPage(
 			text: "Apply type to Obsidian",
 			attr: { type: "button" },
 		});
-		apply.addEventListener("click", async () => {
-			if (apply.disabled) return;
-			apply.disabled = true;
-			applyStatus.setText("");
-			try {
-				if (
-					!(await confirmDelete(
-						context.app,
-						`Set "${current.key}" to ${widget} in Obsidian?`,
-						`This changes how Obsidian shows the property in ${counted}. Note contents are not changed.${
-							assignedWidget(context.app, current.key) === null
-								? " The type is currently automatic and becomes fixed."
-								: ""
-						}`,
-						context.signal,
-						"Apply",
-					))
-				)
-					return;
-				await setPropertyType(context.app, current.key, widget);
-				renderVaultFacts();
-				applyStatus.setText(`Obsidian type set to ${widget}.`);
-				// The button is gone.
-				applyStatus.focus();
-			} catch (error) {
-				applyStatus.setText(error instanceof Error ? error.message : String(error));
-			} finally {
-				apply.disabled = false;
-			}
+		apply.addEventListener("click", () => {
+			void (async () => {
+				if (apply.disabled) return;
+				apply.disabled = true;
+				applyStatus.setText("");
+				try {
+					if (
+						!(await confirmDelete(
+							context.app,
+							`Set "${current.key}" to ${widget} in Obsidian?`,
+							`This changes how Obsidian shows the property in ${counted}. Note contents are not changed.${
+								assignedWidget(context.app, current.key) === null
+									? " The type is currently automatic and becomes fixed."
+									: ""
+							}`,
+							context.signal,
+							"Apply",
+						))
+					)
+						return;
+					await setPropertyType(context.app, current.key, widget);
+					renderVaultFacts();
+					applyStatus.setText(`Obsidian type set to ${widget}.`);
+					// The button is gone.
+					applyStatus.focus();
+				} catch (error) {
+					applyStatus.setText(error instanceof Error ? error.message : String(error));
+				} finally {
+					apply.disabled = false;
+				}
+			})();
 		});
 	}
 
@@ -307,7 +315,7 @@ export function renderPropertyPage(
 	function renderUnlisted(focus?: number): void {
 		unlisted.empty();
 		if (!vault) return;
-		const current = find()!;
+		const current = required();
 		let found = summarizeNoteValues(
 			current.storage,
 			current.key,
@@ -347,16 +355,18 @@ export function renderPropertyPage(
 								attr: { type: "button", "aria-label": `Add as option: ${held}` },
 							});
 							const index = buttons.push(add) - 1;
-							add.addEventListener("click", async () => {
-								const added = await save((stored) => {
-									if (stored.options.some((option) => option.value === held))
-										throw new Error("This value already exists.");
-									return {
-										...stored,
-										options: [...stored.options, { id: crypto.randomUUID(), value: held }],
-									};
-								}, unlistedStatus);
-								if (added) renderValues(undefined, index);
+							add.addEventListener("click", () => {
+								void (async () => {
+									const added = await save((stored) => {
+										if (stored.options.some((option) => option.value === held))
+											throw new Error("This value already exists.");
+										return {
+											...stored,
+											options: [...stored.options, { id: crypto.randomUUID(), value: held }],
+										};
+									}, unlistedStatus);
+									if (added) renderValues(undefined, index);
+								})();
 							});
 						}
 					: undefined,
@@ -369,7 +379,7 @@ export function renderPropertyPage(
 		renderVaultFacts();
 		renderUnlisted(unlistedFocus);
 		list.empty();
-		const current = find()!;
+		const current = required();
 		const choices = current.editor === "select" || current.editor === "multi-select";
 		// A range or a checkbox has no values to choose from; stored ones stay so they can be removed.
 		const without = !current.options.length && !["text", "list", "tags"].includes(current.storage);
@@ -394,46 +404,54 @@ export function renderPropertyPage(
 					if (option.icon) renderIcon(button, option.icon);
 				},
 			});
-			const moves = ([-1, 1] as const).map((step) => {
+			const item = row.parentElement;
+			if (!item) continue;
+			const moveButton = (step: -1 | 1): HTMLButtonElement => {
 				const text = step === -1 ? "Move up" : "Move down";
-				const button = row.parentElement!.createEl("button", {
+				const button = item.createEl("button", {
 					cls: "clickable-icon unitie-icon-action",
 					attr: { type: "button", "aria-label": `${text}: ${name}` },
 				});
 				setIcon(button, step === -1 ? "lucide-arrow-up" : "lucide-arrow-down");
 				button.disabled = index + step < 0 || index + step >= current.options.length;
-				button.addEventListener("click", async () => {
-					if (await save((stored) => moveOption(stored, option.id, step)))
-						renderValues({ id: option.id, step });
+				button.addEventListener("click", () => {
+					void (async () => {
+						if (await save((stored) => moveOption(stored, option.id, step)))
+							renderValues({ id: option.id, step });
+					})();
 				});
 				return button;
-			});
+			};
+			const up = moveButton(-1);
+			const down = moveButton(1);
 			if (focus?.id !== option.id) continue;
 			if (!focus.step) row.focus({ preventScroll: true });
 			else {
-				const [pressed, other] = focus.step === -1 ? moves : [moves[1], moves[0]];
+				const [pressed, other] = focus.step === -1 ? [up, down] : [down, up];
 				(pressed.disabled ? other : pressed).focus();
 			}
 		}
 	}
 
-	addForm.addEventListener("submit", async (event) => {
+	addForm.addEventListener("submit", (event) => {
 		event.preventDefault();
-		const submitted = newValue.read();
-		const entered = value.value.trim();
-		const option: ValueOption = { id: crypto.randomUUID(), value: entered };
-		const saved = await save((stored) => {
-			// Adding leaves the page, which would drop them.
-			if (settingsChanged())
-				throw new Error("Save or discard your settings changes before adding a value.");
-			if (!entered) throw new Error("Enter a value.");
-			if (stored.options.some((entry) => entry.value === entered))
-				throw new Error("This value already exists.");
-			return { ...stored, options: [...stored.options, option] };
-		}, addStatus);
-		if (!saved) return;
-		newValue.saved(submitted);
-		open(option.id);
+		void (async () => {
+			const submitted = newValue.read();
+			const entered = value.value.trim();
+			const option: ValueOption = { id: crypto.randomUUID(), value: entered };
+			const saved = await save((stored) => {
+				// Adding leaves the page, which would drop them.
+				if (settingsChanged())
+					throw new Error("Save or discard your settings changes before adding a value.");
+				if (!entered) throw new Error("Enter a value.");
+				if (stored.options.some((entry) => entry.value === entered))
+					throw new Error("This value already exists.");
+				return { ...stored, options: [...stored.options, option] };
+			}, addStatus);
+			if (!saved) return;
+			newValue.saved(submitted);
+			open(option.id);
+		})();
 	});
 
 	const saveButton = context.action("Save", async () => {
@@ -522,7 +540,7 @@ export function renderPropertyPage(
 			if (
 				!(await confirmDelete(
 					context.app,
-					`Delete property "${find()!.label}"?`,
+					`Delete property "${required().label}"?`,
 					"No note or schema uses it. It and its values are removed from the dictionary.",
 					context.signal,
 				))

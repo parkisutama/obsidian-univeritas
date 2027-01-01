@@ -36,21 +36,24 @@ export async function writeDocumentation(
 	pages: readonly DocumentationPage[],
 	copyOnConflict: boolean,
 ): Promise<{ written: string[]; conflicts: string[] }> {
-	const locations = pages.map((page) => normalizePath(documentationPath(folder, page.filename)));
+	const targets = pages.map((page) => ({
+		page,
+		location: normalizePath(documentationPath(folder, page.filename)),
+	}));
 	const manifest = normalizePath(`${pluginDirectory}/documentation.json`);
 	const outputs = await knownOutputs(vault.adapter, manifest);
 	const written: string[] = [];
 	const conflicts: string[] = [];
 	// SHA-256 is computed before Vault.process. The callback compares the exact text
 	// that was hashed, so edits between inspection and writing still abort.
-	const segments = normalizePath(folder).split("/");
+	const segments = normalizePath(folder.trim()).split("/");
 	for (let depth = 1; depth <= segments.length; depth++) {
 		const path = segments.slice(0, depth).join("/");
 		if (!(await vault.adapter.exists(path))) await vault.createFolder(path);
 	}
 
-	for (const [index, page] of pages.entries()) {
-		let path = locations[index];
+	for (const { page, location } of targets) {
+		let path = location;
 		const existing = vault.getAbstractFileByPath(path);
 		if (existing instanceof TFile) {
 			const original = await vault.read(existing);

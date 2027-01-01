@@ -7,6 +7,7 @@ import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import type { PageMemory } from "../src/ui/routes";
 import { renderValuePage } from "../src/ui/ValuePage";
 import { fakeContext } from "./helpers/context";
+import { at } from "./helpers/must";
 import { FuzzySuggestModal, Modal, TFile } from "./helpers/obsidian";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
@@ -81,7 +82,7 @@ describe("value page", () => {
 		page.run("Save");
 		await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
 		expect(page.save).toHaveBeenCalledOnce();
-		expect(page.payload().properties[0].options[0]).toEqual({
+		expect(at(page.payload().properties, 0).options[0]).toEqual({
 			id: "a",
 			value: "planned",
 			guidance: "Before work starts.",
@@ -113,25 +114,27 @@ describe("value page", () => {
 		page.root.button("No color").fire("click");
 		page.run("Save");
 		await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
-		expect(page.payload().properties[0].options[0]).not.toHaveProperty("color");
+		expect(at(page.payload().properties, 0).options[0]).not.toHaveProperty("color");
 	});
 
 	it("keeps an unknown colour and icon that were not touched", async () => {
 		const odd = { id: "a", value: "planned", color: "teal", icon: "no-such-icon" };
 		const page = render("a", {
 			...dictionary,
-			properties: [{ ...dictionary.properties[0], options: [odd] }],
+			properties: [{ ...at(dictionary.properties, 0), options: [odd] }],
 		});
 		page.run("Save");
 		await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
-		expect(page.payload().properties[0].options[0]).toEqual(odd);
+		expect(at(page.payload().properties, 0).options[0]).toEqual(odd);
 	});
 
 	it("does not add empty fields to the option", async () => {
 		const page = render();
 		page.run("Save");
 		await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
-		expect(page.payload().properties[0].options[0]).toEqual(dictionary.properties[0].options[0]);
+		expect(at(page.payload().properties, 0).options[0]).toEqual(
+			at(dictionary.properties, 0).options[0],
+		);
 	});
 
 	it("shows a rejected save and keeps the typed text", async () => {
@@ -195,7 +198,7 @@ describe("value page", () => {
 			...dictionary,
 			properties: [
 				{
-					...dictionary.properties[0],
+					...at(dictionary.properties, 0),
 					options: [{ id: "a", value: "planned", label: "Synced", color: "green" }],
 				},
 			],
@@ -274,7 +277,7 @@ describe("deleting a value", () => {
 			expect(page.go).toHaveBeenCalledWith({ page: "property", id: "s", from: undefined }),
 		);
 		expect(page.save).toHaveBeenCalledOnce();
-		expect(page.payload().properties[0].options).toEqual([]);
+		expect(at(page.payload().properties, 0).options).toEqual([]);
 		expect(page.forget).toHaveBeenCalledOnce();
 	});
 
@@ -284,7 +287,7 @@ describe("deleting a value", () => {
 		);
 		const used = {
 			...dictionary,
-			objects: [{ ...dictionary.objects[0], properties: [{ ref: "s", defaultOption: "a" }] }],
+			objects: [{ ...at(dictionary.objects, 0), properties: [{ ref: "s", defaultOption: "a" }] }],
 		};
 		const page = setup(notes, used);
 		page.press();
@@ -339,7 +342,7 @@ describe("deleting a value", () => {
 		await page.asked();
 		page.replace({
 			...dictionary,
-			objects: [{ ...dictionary.objects[0], properties: [{ ref: "s", defaultOption: "a" }] }],
+			objects: [{ ...at(dictionary.objects, 0), properties: [{ ref: "s", defaultOption: "a" }] }],
 		});
 		page.answer("Delete");
 		await vi.waitFor(() => expect(page.text()).toContain("Objects: Project"));
@@ -354,7 +357,7 @@ describe("deleting a value", () => {
 		await page.asked();
 		page.answer("Delete");
 		await vi.waitFor(() => expect(page.text()).toContain("Storage changed."));
-		expect(page.payload().properties[0].options).toHaveLength(1);
+		expect(at(page.payload().properties, 0).options).toHaveLength(1);
 		expect(page.forget).not.toHaveBeenCalled();
 		expect(page.go).not.toHaveBeenCalled();
 	});
@@ -404,7 +407,7 @@ describe("Enter on the value page", () => {
 		expect(page.save).not.toHaveBeenCalled();
 		page.root.field("Label").fire("keydown", { key: "Enter" });
 		await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
-		expect(page.payload().properties[0].options[0].label).toBe("Queued");
+		expect(at(at(page.payload().properties, 0).options, 0).label).toBe("Queued");
 	});
 });
 
@@ -414,7 +417,9 @@ describe("restored value draft", () => {
 		page.root.all().some((element) => element.text === warning && !element.hidden);
 	const labelled = (label: string): Dictionary => ({
 		...dictionary,
-		properties: [{ ...dictionary.properties[0], options: [{ id: "a", value: "planned", label }] }],
+		properties: [
+			{ ...at(dictionary.properties, 0), options: [{ id: "a", value: "planned", label }] },
+		],
 	});
 
 	it("warns only when a drafted field's stored value changed", async () => {
@@ -449,7 +454,7 @@ describe("restored value draft", () => {
 			const used = valueUsage(
 				{
 					...emptyDictionary(),
-					properties: [{ ...dictionary.properties[0], options: [{ id: "a", value }] }],
+					properties: [{ ...at(dictionary.properties, 0), options: [{ id: "a", value }] }],
 				},
 				"s",
 				"a",
@@ -461,7 +466,7 @@ describe("restored value draft", () => {
 		const blank = valueUsage(
 			{
 				...emptyDictionary(),
-				properties: [{ ...dictionary.properties[0], options: [{ id: "a", value: " " }] }],
+				properties: [{ ...at(dictionary.properties, 0), options: [{ id: "a", value: " " }] }],
 			},
 			"s",
 			"a",

@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { isUsed, removeObject, removeOption, valueUsage } from "../src/domain/Delete";
 import { type Dictionary, emptyDictionary, parseDictionary } from "../src/domain/Model";
+import { at } from "./helpers/must";
 
 const dictionary: Dictionary = {
 	...emptyDictionary(),
@@ -85,7 +86,7 @@ describe("value usage", () => {
 	it("finds schema defaults on objects and the Note standard", () => {
 		const object = {
 			...dictionary,
-			objects: [{ ...dictionary.objects[0], properties: [{ ref: "s", defaultOption: "a" }] }],
+			objects: [{ ...at(dictionary.objects, 0), properties: [{ ref: "s", defaultOption: "a" }] }],
 		};
 		expect(usage(object).objects).toEqual(["Project"]);
 		const base = { ...dictionary, base: [{ ref: "t", defaultValue: ["1"] }] };
@@ -97,7 +98,9 @@ describe("value usage", () => {
 	it("finds a template that sets it and names its object", () => {
 		const templated = {
 			...dictionary,
-			templates: [{ ...dictionary.templates[0], markdown: '---\n{"status":"planned"}\n---\nBody' }],
+			templates: [
+				{ ...at(dictionary.templates, 0), markdown: '---\n{"status":"planned"}\n---\nBody' },
+			],
 		};
 		expect(usage(templated).objects).toEqual(["Project"]);
 	});
@@ -110,7 +113,7 @@ describe("value usage", () => {
 		for (const markdown of ["---\n{broken\n---\nBody", "---\nstatus: planned", "---\n[1]\n---\n"]) {
 			const result = usage({
 				...dictionary,
-				templates: [{ ...dictionary.templates[0], markdown }],
+				templates: [{ ...at(dictionary.templates, 0), markdown }],
 			});
 			expect(result.unreadable).toEqual(["Project"]);
 			expect(isUsed(result)).toBe(true);
@@ -133,7 +136,7 @@ describe("removing", () => {
 	});
 
 	it("removes one value", () => {
-		expect(removeOption(dictionary, "s", "a").properties[0].options).toEqual([
+		expect(at(removeOption(dictionary, "s", "a").properties, 0).options).toEqual([
 			{ id: "b", value: "done" },
 		]);
 		expect(() => removeOption(dictionary, "s", "gone")).toThrow();

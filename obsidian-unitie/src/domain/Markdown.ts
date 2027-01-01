@@ -19,6 +19,7 @@ const INDEX = "Unitie Index.md";
 function stem(name: string): string {
 	const safe = name
 		.normalize("NFC")
+		// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what must be stripped from a file name.
 		.replace(/[\u0000-\u001f\\/:*?"<>|#^[\]]+/g, " ")
 		.replace(/\s+/g, " ")
 		.slice(0, 100)
@@ -44,79 +45,68 @@ function link(file: string, label: string): string {
 }
 
 export function generateMarkdown(dictionary: Dictionary): DocumentationPage[] {
-	const schemaByObject = dictionary.objects.map((object) => ({
-		object,
-		refs: new Set(effectiveSchema(dictionary, object).map((usage) => usage.ref)),
-	}));
 	const taken = new Set([INDEX.slice(0, -3).toLowerCase()]);
 	// Properties claim names first: they are the pages people look up most.
-	const propertyFiles = new Map(
-		dictionary.properties.map((property) => [
-			property.id,
-			claim(taken, property.label, property.key),
-		]),
-	);
-	const objectFiles = new Map(
-		dictionary.objects.map((object) => [object.id, claim(taken, object.name, "object")]),
-	);
-	const objects = schemaByObject.map(({ object, refs }) => ({
-		filename: objectFiles.get(object.id)!,
-		markdown:
-			[
-				`# ${text(object.name)}`,
-				object.description,
-				object.guidance,
-				"## Properties",
-				...dictionary.properties
-					.filter((property) => refs.has(property.id))
-					.map((property) => `- ${link(propertyFiles.get(property.id)!, property.label)}`),
-			]
-				.filter(Boolean)
-				.join("\n\n") + "\n",
+	const propertyPages = dictionary.properties.map((property) => ({
+		property,
+		filename: claim(taken, property.label, property.key),
 	}));
-	const properties = dictionary.properties.map((property) => ({
-		filename: propertyFiles.get(property.id)!,
-		markdown:
-			[
-				`# ${text(property.label)}`,
-				`Key: ${text(property.key)}`,
-				property.description,
-				property.guidance,
-				...(property.options.length
-					? [
-							"## Options",
-							[
-								"| Value | Label | Description |",
-								"| --- | --- | --- |",
-								...property.options.map(
-									(option) =>
-										`| ${text(option.value)} | ${text(option.label ?? "")} | ${text(option.description ?? "")} |`,
-								),
-							].join("\n"),
-							...property.options
-								.filter((option) => option.guidance)
-								.map((option) => `### ${text(option.label || option.value)}\n\n${option.guidance}`),
-						]
-					: []),
-				"## Used by",
-				...schemaByObject
-					.filter(({ refs }) => refs.has(property.id))
-					.map(({ object }) => `- ${link(objectFiles.get(object.id)!, object.name)}`),
-			]
-				.filter(Boolean)
-				.join("\n\n") + "\n",
+	const objectPages = dictionary.objects.map((object) => ({
+		object,
+		filename: claim(taken, object.name, "object"),
+		refs: new Set(effectiveSchema(dictionary, object).map((usage) => usage.ref)),
 	}));
-	const index =
-		[
-			"# Unitie dictionary",
-			"## Objects",
-			...dictionary.objects.map(
-				(object, index) => `- ${link(objects[index].filename, object.name)}`,
-			),
+	const objects = objectPages.map(({ object, filename, refs }) => ({
+		filename,
+		markdown: `${[
+			`# ${text(object.name)}`,
+			object.description,
+			object.guidance,
 			"## Properties",
-			...dictionary.properties.map(
-				(property, index) => `- ${link(properties[index].filename, property.label)}`,
-			),
-		].join("\n\n") + "\n";
+			...propertyPages
+				.filter(({ property }) => refs.has(property.id))
+				.map(({ property, filename }) => `- ${link(filename, property.label)}`),
+		]
+			.filter(Boolean)
+			.join("\n\n")}\n`,
+	}));
+	const properties = propertyPages.map(({ property, filename }) => ({
+		filename,
+		markdown: `${[
+			`# ${text(property.label)}`,
+			`Key: ${text(property.key)}`,
+			property.description,
+			property.guidance,
+			...(property.options.length
+				? [
+						"## Options",
+						[
+							"| Value | Label | Description |",
+							"| --- | --- | --- |",
+							...property.options.map(
+								(option) =>
+									`| ${text(option.value)} | ${text(option.label ?? "")} | ${text(option.description ?? "")} |`,
+							),
+						].join("\n"),
+						...property.options
+							.filter((option) => option.guidance)
+							.map((option) => `### ${text(option.label || option.value)}\n\n${option.guidance}`),
+					]
+				: []),
+			"## Used by",
+			...objectPages
+				.filter(({ refs }) => refs.has(property.id))
+				.map(({ object, filename }) => `- ${link(filename, object.name)}`),
+		]
+			.filter(Boolean)
+			.join("\n\n")}\n`,
+	}));
+	const index = `${[
+		"# Unitie dictionary",
+		"## Objects",
+		...objectPages.map(({ object, filename }) => `- ${link(filename, object.name)}`),
+		"## Properties",
+		...propertyPages.map(({ property, filename }) => `- ${link(filename, property.label)}`),
+	].join("\n\n")}\n`;
 	return [{ filename: INDEX, markdown: index }, ...objects, ...properties];
 }

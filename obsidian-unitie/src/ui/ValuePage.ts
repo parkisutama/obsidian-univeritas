@@ -51,6 +51,12 @@ export function renderValuePage(
 		return;
 	}
 	const { property, option } = found;
+	/** Both again, for later reads: either may have been removed since the page was opened. */
+	const latest = () => {
+		const entry = find();
+		if (!entry) throw new Error("This value was not found.");
+		return entry;
+	};
 
 	const status = container.createDiv({ attr: { role: "status" } });
 	const draftHolder = container.createDiv();
@@ -134,7 +140,7 @@ export function renderValuePage(
 		status.setText("");
 		try {
 			const submitted = read();
-			const current = find()!;
+			const current = latest();
 			const updated: { -readonly [K in keyof ValueOption]: ValueOption[K] } = { ...current.option };
 			const typed: Record<(typeof TEXT_FIELDS)[number], string> = {
 				guidance: guidance.value,
@@ -194,7 +200,7 @@ export function renderValuePage(
 			)
 				return;
 			removeStatus.setText("");
-			const current = find()!.option;
+			const current = latest().option;
 			if (
 				!(await confirmDelete(
 					context.app,

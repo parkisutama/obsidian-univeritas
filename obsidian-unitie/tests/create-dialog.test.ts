@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Parkis Utama
 
 import { describe, expect, it, vi } from "vitest";
+import { at } from "./helpers/must";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
 vi.mock("../src/platform/CreateNote", async (original) => ({
@@ -48,7 +49,7 @@ function render(source = dictionary) {
 	const preview = () => {
 		page.root.field("Object").value = "p";
 		page.root.field("Note name").value = "Plan";
-		page.root.field("Markdown template").value = source.templates[0].markdown;
+		page.root.field("Markdown template").value = at(source.templates, 0).markdown;
 		page.run("Preview note");
 	};
 	return { ...page, preview, openFile };
@@ -72,7 +73,7 @@ describe("create note page", () => {
 		create.fire("click");
 		await vi.waitFor(() => expect(openFile).toHaveBeenCalled());
 		expect(root.texts()).toContain("Created Plan.md.");
-		expect(vi.mocked(createNote).mock.calls[0][2]).toContain('"status":"draft"');
+		expect(at(vi.mocked(createNote).mock.calls, 0)[2]).toContain('"status":"draft"');
 	});
 
 	it("does not preview again while the note is being created", () => {

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Parkis Utama
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { at, must } from "./helpers/must";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
 
@@ -134,11 +135,11 @@ describe("value decoration", () => {
 		expect(input.children).toHaveLength(0);
 		expect(input.style["--unitie-value-color"]).toBe("var(--color-blue)");
 		const [button] = buttons(row);
-		expect(button.attrs["aria-label"]).toBe("Choose value for Status");
-		expect(button.tag).toBe("button");
-		expect(button.querySelector(".unitie-dot")).toBeTruthy();
-		expect(button.querySelector(".unitie-icon")?.dataset.icon).toBe("lucide-clock");
-		expect(button.parentElement).toBe(row);
+		expect(must(button).attrs["aria-label"]).toBe("Choose value for Status");
+		expect(must(button).tag).toBe("button");
+		expect(must(button).querySelector(".unitie-dot")).toBeTruthy();
+		expect(must(button).querySelector(".unitie-icon")?.dataset.icon).toBe("lucide-clock");
+		expect(must(button).parentElement).toBe(row);
 	});
 
 	it("styles list pills, including nothing for unregistered ones", async () => {
@@ -146,11 +147,11 @@ describe("value decoration", () => {
 		const { row, pills } = listRow(containerEl, "topics", ["art", "mine"]);
 		await start(app);
 
-		expect(pills[0].style["--unitie-value-color"]).toBe("#123456");
-		expect(pills[0].querySelector(".unitie-icon")?.dataset.icon).toBe("lucide-flag");
-		expect(pills[0].querySelector(".multi-select-pill-content")?.textContent).toBe("art");
-		expect(pills[1].attrs).toEqual({});
-		expect(pills[1].children).toHaveLength(1);
+		expect(at(pills, 0).style["--unitie-value-color"]).toBe("#123456");
+		expect(at(pills, 0).querySelector(".unitie-icon")?.dataset.icon).toBe("lucide-flag");
+		expect(at(pills, 0).querySelector(".multi-select-pill-content")?.textContent).toBe("art");
+		expect(at(pills, 1).attrs).toEqual({});
+		expect(at(pills, 1).children).toHaveLength(1);
 		expect(buttons(row)).toHaveLength(1);
 	});
 
@@ -170,23 +171,23 @@ describe("value decoration", () => {
 		const { row, input } = textRow(containerEl, "status", "Planned");
 		await start(app);
 		const [button] = buttons(row);
-		const mark = button.children[0];
+		const mark = must(button).children[0];
 
-		Observer.all[0].mutate();
+		at(Observer.all, 0).mutate();
 		vi.runAllTimers();
 		expect(buttons(row)).toEqual([button]);
-		expect(button.children[0]).toBe(mark);
+		expect(must(button).children[0]).toBe(mark);
 
 		input.setText("something else");
-		Observer.all[0].mutate();
+		at(Observer.all, 0).mutate();
 		vi.runAllTimers();
 		expect(input.style["--unitie-value-color"]).toBeUndefined();
 		expect(input.attrs).toEqual({ contenteditable: "true" });
-		expect(button.querySelector(".unitie-dot")).toBeNull();
+		expect(must(button).querySelector(".unitie-dot")).toBeNull();
 
-		button.remove();
-		Observer.all[0].mutate();
-		Observer.all[0].mutate();
+		must(button).remove();
+		at(Observer.all, 0).mutate();
+		at(Observer.all, 0).mutate();
 		vi.runAllTimers();
 		expect(buttons(row)).toHaveLength(1);
 	});
@@ -227,16 +228,16 @@ describe("value decoration", () => {
 		const many = listRow(containerEl, "topics", ["art"]);
 		const decorator = await start(app);
 		decorator.destroy();
-		Observer.all[0].mutate();
+		at(Observer.all, 0).mutate();
 		vi.runAllTimers();
 
 		expect(buttons(containerEl)).toHaveLength(0);
 		expect(containerEl.querySelectorAll(".unitie-value-mark")).toHaveLength(0);
 		for (const element of [single.input, many.pills[0]]) {
-			expect(element.attrs["data-unitie-value"]).toBeUndefined();
-			expect(element.style["--unitie-value-color"]).toBeUndefined();
+			expect(must(element).attrs["data-unitie-value"]).toBeUndefined();
+			expect(must(element).style["--unitie-value-color"]).toBeUndefined();
 		}
-		expect(Observer.all[0].connected).toBe(false);
+		expect(at(Observer.all, 0).connected).toBe(false);
 	});
 
 	it("does nothing when the dictionary cannot be loaded", async () => {
@@ -282,15 +283,15 @@ describe("focus around a pick", () => {
 		const { row, blur } = focused(containerEl);
 		await start(app);
 		const [button] = buttons(row);
-		button.fire("click");
+		must(button).fire("click");
 		const modal = picker();
 		choose(modal, 1);
 
 		expect(modal.shouldRestoreSelection).toBe(false);
 		expect(blur.mock.invocationCallOrder[0]).toBeLessThan(
-			processFrontMatter.mock.invocationCallOrder[0],
+			at(processFrontMatter.mock.invocationCallOrder, 0),
 		);
-		expect(button.focused).toBe(true);
+		expect(must(button).focused).toBe(true);
 	});
 
 	it("does the same from the command, for both pickers", async () => {
@@ -308,16 +309,16 @@ describe("focus around a pick", () => {
 			false,
 		]);
 		expect(blur.mock.invocationCallOrder[0]).toBeLessThan(
-			processFrontMatter.mock.invocationCallOrder[0],
+			at(processFrontMatter.mock.invocationCallOrder, 0),
 		);
-		expect(buttons(row)[0].focused).toBe(true);
+		expect(at(buttons(row), 0).focused).toBe(true);
 	});
 
 	it("restores focus as usual when the picker is dismissed", async () => {
 		const { app, containerEl } = fixture();
 		const { row } = textRow(containerEl, "status", "Planned");
 		await start(app);
-		buttons(row)[0].fire("click");
+		at(buttons(row), 0).fire("click");
 		picker().close();
 		expect(picker().shouldRestoreSelection).toBe(true);
 	});
@@ -328,7 +329,7 @@ describe("picker limits", () => {
 		"offers nothing for %s storage",
 		async (storage) => {
 			const { app, containerEl, note } = fixture();
-			const other = { ...dictionary, properties: [{ ...dictionary.properties[0], storage }] };
+			const other = { ...dictionary, properties: [{ ...at(dictionary.properties, 0), storage }] };
 			const { row } = textRow(containerEl, "status", "Planned");
 			await start(app, async () => other);
 			expect(buttons(row)).toHaveLength(0);
@@ -343,7 +344,7 @@ describe("picker limits", () => {
 		const { app, containerEl } = fixture();
 		const { row } = textRow(containerEl, "status", "Planned");
 		const decorator = await start(app);
-		buttons(row)[0].fire("click");
+		at(buttons(row), 0).fire("click");
 		decorator.destroy();
 		expect(picker().isOpen).toBe(false);
 	});
@@ -353,7 +354,7 @@ describe("picker limits", () => {
 		const { row } = textRow(containerEl, "status", "Planned");
 		await start(app);
 		Notice.messages = [];
-		buttons(row)[0].fire("click");
+		at(buttons(row), 0).fire("click");
 		expect(FuzzySuggestModal.last).toBeUndefined();
 		expect(Notice.messages[0]).toContain("status, Status");
 		expect(processFrontMatter).not.toHaveBeenCalled();
@@ -365,7 +366,7 @@ describe("picking a value", () => {
 		const { app, containerEl, note, frontmatter, processFrontMatter } = fixture();
 		const { row } = textRow(containerEl, "status", "Planned");
 		await start(app);
-		buttons(row)[0].fire("click");
+		at(buttons(row), 0).fire("click");
 
 		const modal = picker();
 		const items = modal.getItems();
@@ -380,7 +381,7 @@ describe("picking a value", () => {
 		expect(processFrontMatter).not.toHaveBeenCalled();
 
 		modal.onChooseItem(items[1]);
-		expect(processFrontMatter.mock.calls[0][0]).toBe(note);
+		expect(at(processFrontMatter.mock.calls, 0)[0]).toBe(note);
 		expect(frontmatter.Status).toBe("Done");
 	});
 
@@ -389,10 +390,10 @@ describe("picking a value", () => {
 		const { row } = listRow(containerEl, "topics", ["mine"]);
 		await start(app);
 		view.file = file("b.md");
-		buttons(row)[0].fire("click");
+		at(buttons(row), 0).fire("click");
 		picker().onChooseItem(picker().getItems()[0]);
 
-		expect(processFrontMatter.mock.calls[0][0]).toBe(view.file);
+		expect(at(processFrontMatter.mock.calls, 0)[0]).toBe(view.file);
 		expect(frontmatter.topics).toEqual(["mine", "art"]);
 	});
 

@@ -28,14 +28,13 @@ export async function scanMetadata(
 	const total = files.length;
 	const entries: MetadataEntry[] = [];
 
-	for (let completed = 0; completed < total; completed++) {
+	for (const [completed, file] of files.entries()) {
 		if (completed > 0 && completed % 100 === 0) {
-			await new Promise<void>((resolve) => setTimeout(resolve, 0));
+			await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 		}
 		if (signal.aborted)
 			throw signal.reason ?? new DOMException("The metadata scan was aborted.", "AbortError");
 
-		const file = files[completed];
 		const path = file.path;
 		let read = false;
 		let invalid = false;

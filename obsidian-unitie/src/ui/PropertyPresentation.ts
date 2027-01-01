@@ -37,7 +37,9 @@ export function readNativeValue(row: HTMLElement): unknown {
 const PRESENTATION = "unitie-property-presentation";
 
 export function clearPresentation(row: HTMLElement): void {
-	row.querySelectorAll(`.${PRESENTATION}`).forEach((element) => element.remove());
+	row.querySelectorAll(`.${PRESENTATION}`).forEach((element) => {
+		element.remove();
+	});
 	row.removeClass("unitie-property-hidden", "unitie-property-empty-hidden");
 }
 

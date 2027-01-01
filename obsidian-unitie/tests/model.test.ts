@@ -7,6 +7,7 @@ import { parsePackage } from "../src/domain/Import";
 import { parseDictionary } from "../src/domain/Model";
 import { invalid } from "./fixtures/invalid";
 import { work } from "./fixtures/work";
+import { at } from "./helpers/must";
 
 describe("Unitie snapshot payload", () => {
 	it("preserves the configured dictionary across a JSON round trip", () => {
@@ -71,8 +72,8 @@ describe("Unitie snapshot payload", () => {
 					: property,
 			),
 		};
-		expect(parsePackage(exportPackage(configured)).properties[0].presentation).toEqual(
-			configured.properties[0].presentation,
+		expect(at(parsePackage(exportPackage(configured)).properties, 0).presentation).toEqual(
+			at(configured.properties, 0).presentation,
 		);
 	});
 });

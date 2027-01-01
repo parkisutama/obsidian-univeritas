@@ -37,18 +37,20 @@ export function renderTemplaterFile(
 		});
 	}
 	const status = form.createDiv({ attr: { role: "status" } });
-	form.addEventListener("submit", async (event) => {
+	form.addEventListener("submit", (event) => {
 		event.preventDefault();
-		if (button.disabled) return;
-		button.disabled = true;
-		status.setText("");
-		try {
-			await save(select.value);
-			status.setText("Saved.");
-		} catch (error) {
-			status.setText(error instanceof Error ? error.message : String(error));
-		} finally {
-			button.disabled = false;
-		}
+		void (async () => {
+			if (button.disabled) return;
+			button.disabled = true;
+			status.setText("");
+			try {
+				await save(select.value);
+				status.setText("Saved.");
+			} catch (error) {
+				status.setText(error instanceof Error ? error.message : String(error));
+			} finally {
+				button.disabled = false;
+			}
+		})();
 	});
 }

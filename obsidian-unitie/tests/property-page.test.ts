@@ -6,6 +6,7 @@ import { type Dictionary, emptyDictionary, type PropertyDefinition } from "../sr
 import { renderPropertyPage } from "../src/ui/PropertyPage";
 import type { PageMemory, Route } from "../src/ui/routes";
 import { fakeContext } from "./helpers/context";
+import { at, must } from "./helpers/must";
 import { FuzzySuggestModal } from "./helpers/obsidian";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
@@ -50,7 +51,7 @@ describe("property page", () => {
 		const { rows, root, go, memory } = render();
 		const values = root.all().find((element) => element.classes.includes("unitie-values"))!;
 		expect(values.all().some((element) => element.tag === "fieldset")).toBe(false);
-		rows()[1].fire("click");
+		at(rows(), 1).fire("click");
 		expect(go).toHaveBeenCalledWith({ page: "value", propertyId: "s", optionId: "b", from });
 		expect(memory.focus).toBe("b");
 	});
@@ -66,14 +67,14 @@ describe("property page", () => {
 	it("saves a move immediately without writing unsaved settings", async () => {
 		const { moves, save, payload, root, rows } = render();
 		root.field("Display label").value = "Typed only";
-		moves("Move down")[0].fire("click");
+		at(moves("Move down"), 0).fire("click");
 		await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
-		expect(payload().properties[0].options.map((option) => option.id)).toEqual(["b", "a"]);
-		expect(payload().properties[0].label).toBe("Status");
+		expect(at(payload().properties, 0).options.map((option) => option.id)).toEqual(["b", "a"]);
+		expect(at(payload().properties, 0).label).toBe("Status");
 		await vi.waitFor(() => expect(rows().map((row) => row.dataset.rowId)).toEqual(["b", "a"]));
 		expect(root.field("Display label").value).toBe("Typed only");
 		// The pressed direction is now disabled, so focus stays on the moved row's other button.
-		expect(moves("Move up")[1].focused).toBe(true);
+		expect(at(moves("Move up"), 1).focused).toBe(true);
 	});
 
 	it("shows fields directly and saves them from the header", async () => {
@@ -113,7 +114,7 @@ describe("property page", () => {
 		root.field("Visibility").value = "hide-empty";
 		run("Save");
 		await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
-		expect(payload().properties[0].presentation).toEqual({
+		expect(at(payload().properties, 0).presentation).toEqual({
 			dateFormat: "long",
 			visibility: "hide-empty",
 		});
@@ -123,15 +124,15 @@ describe("property page", () => {
 		const { root, run, payload } = render();
 		const views = ["Table", "Cards", "List"].map((name) => root.field(name));
 		expect(views.map((input) => input.checked)).toEqual([true, true, true]);
-		views[1].checked = false;
-		views[1].fire("change");
+		at(views, 1).checked = false;
+		at(views, 1).fire("change");
 		root.field("Value display").value = "dot";
 		run("Save");
 		await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
-		expect(payload().properties[0].presentation).toEqual({
+		expect(at(payload().properties, 0).presentation).toEqual({
 			bases: { style: "dot", hiddenIn: ["cards"] },
 		});
-		views[1].checked = true;
+		at(views, 1).checked = true;
 		root.field("Value display").value = "badge";
 		run("Save");
 		await vi.waitFor(() => expect(payload().properties[0]).not.toHaveProperty("presentation"));
@@ -172,9 +173,14 @@ describe("property page", () => {
 		root.field("New value").value = " blocked ";
 		addForm().fire("submit");
 		await vi.waitFor(() => expect(go).toHaveBeenCalled());
-		const added = payload().properties[0].options[2];
-		expect(added.value).toBe("blocked");
-		expect(go).toHaveBeenCalledWith({ page: "value", propertyId: "s", optionId: added.id, from });
+		const added = at(payload().properties, 0).options[2];
+		expect(must(added).value).toBe("blocked");
+		expect(go).toHaveBeenCalledWith({
+			page: "value",
+			propertyId: "s",
+			optionId: must(added).id,
+			from,
+		});
 	});
 
 	it.each([
@@ -233,7 +239,7 @@ describe("property page", () => {
 		});
 		run("Save");
 		await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
-		expect(payload().properties[0].icon).toBe("no-such-icon");
+		expect(at(payload().properties, 0).icon).toBe("no-such-icon");
 	});
 
 	it("shows each value's colour dot and icon in its row", () => {
@@ -249,7 +255,7 @@ describe("property page", () => {
 				},
 			],
 		});
-		const marks = (row: number) => rows()[row].all();
+		const marks = (row: number) => must(rows()[row]).all();
 		expect(
 			marks(0).find((element) => element.classes.includes("unitie-dot"))!.style.backgroundColor,
 		).toBe("#336699");
@@ -283,7 +289,7 @@ describe("property page", () => {
 					finish = resolve;
 				}),
 		);
-		moves("Move down")[0].fire("click");
+		at(moves("Move down"), 0).fire("click");
 		run("Save");
 		await vi.waitFor(() => expect(root.texts()).toContain("A change is already being saved."));
 		expect(save).toHaveBeenCalledOnce();
@@ -396,8 +402,8 @@ describe("property page", () => {
 		);
 		expect(root.texts()).not.toContain("Saved.");
 		expect(save).toHaveBeenCalledOnce();
-		expect(payload().properties[0].label).toBe("Stage");
-		expect(payload().properties[0].options).toHaveLength(2);
+		expect(at(payload().properties, 0).label).toBe("Stage");
+		expect(at(payload().properties, 0).options).toHaveLength(2);
 		expect(root.field("New value").value).toBe("blocked");
 	});
 
@@ -432,12 +438,12 @@ describe("property page layout", () => {
 	it("offers moves as icon buttons and adds values in an inline form", () => {
 		const { moves, addForm } = render();
 		const [up, down] = [moves("Move up")[1], moves("Move down")[1]];
-		expect([up.attrs["aria-label"], up.dataset.icon, down.dataset.icon]).toEqual([
+		expect([must(up).attrs["aria-label"], must(up).dataset.icon, must(down).dataset.icon]).toEqual([
 			"Move up: Done",
 			"lucide-arrow-up",
 			"lucide-arrow-down",
 		]);
-		expect(up.classes).toEqual(["clickable-icon", "unitie-icon-action"]);
+		expect(must(up).classes).toEqual(["clickable-icon", "unitie-icon-action"]);
 		expect(addForm().classes).toContain("unitie-inline-form");
 	});
 });
@@ -447,7 +453,7 @@ describe("property page keys and drafts", () => {
 		const page = render();
 		page.root.field("Display label").value = "State";
 		page.root.field("Display label").fire("keydown", { key: "Enter" });
-		await vi.waitFor(() => expect(page.payload().properties[0].label).toBe("State"));
+		await vi.waitFor(() => expect(at(page.payload().properties, 0).label).toBe("State"));
 	});
 
 	it("keeps the typed new value until it is added", async () => {

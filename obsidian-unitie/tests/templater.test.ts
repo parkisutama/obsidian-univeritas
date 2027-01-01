@@ -14,6 +14,7 @@ import { renderCreateDialog } from "../src/ui/CreateDialog";
 import { renderObjectPage } from "../src/ui/ObjectPage";
 import type { PageMemory } from "../src/ui/routes";
 import { fakeContext } from "./helpers/context";
+import { at } from "./helpers/must";
 import { TFile } from "./helpers/obsidian";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
@@ -41,7 +42,7 @@ const withoutFile: Dictionary = { ...dictionary, objects: [project] };
 describe("the object's Templater file in the dictionary", () => {
 	it("is optional, and must be text", () => {
 		expect(parseDictionary(withoutFile)).toEqual(withoutFile);
-		expect(parseDictionary(dictionary).objects[0].templaterFile).toBe(FILE);
+		expect(at(parseDictionary(dictionary).objects, 0).templaterFile).toBe(FILE);
 		expect(() =>
 			parseDictionary({ ...dictionary, objects: [{ ...project, templaterFile: 3 }] }),
 		).toThrow("Invalid Unitie object.");
@@ -51,7 +52,7 @@ describe("the object's Templater file in the dictionary", () => {
 		expect(exportPackage(dictionary)).not.toContain("templaterFile");
 		expect(exportPackage(dictionary, ["p"])).not.toContain("templaterFile");
 		const text = JSON.stringify({ schemaVersion: 1, ...dictionary });
-		expect(parsePackage(text).objects[0].templaterFile).toBeUndefined();
+		expect(at(parsePackage(text).objects, 0).templaterFile).toBeUndefined();
 	});
 
 	it("keeps destination folders and editor triggers local during exchange", () => {
@@ -64,18 +65,18 @@ describe("the object's Templater file in the dictionary", () => {
 		expect(exported).not.toContain("Private/Projects");
 		expect(exported).not.toContain("objectTrigger");
 		const incoming = parsePackage(JSON.stringify({ schemaVersion: 1, dictionary: local }));
-		expect(incoming.objects[0].outputFolder).toBeUndefined();
+		expect(at(incoming.objects, 0).outputFolder).toBeUndefined();
 		expect(incoming.objectTrigger).toBeUndefined();
 		const merged = mergePackage(local, incoming, () => undefined);
 		expect(merged.conflicts).toEqual([]);
-		expect(merged.candidate.objects[0].outputFolder).toBe("Private/Projects");
+		expect(at(merged.candidate.objects, 0).outputFolder).toBe("Private/Projects");
 		expect(merged.candidate.objectTrigger).toEqual(local.objectTrigger);
 	});
 
 	it("keeps the local value on import, without reporting a difference for it", () => {
 		const same = mergePackage(dictionary, parsePackage(exportPackage(dictionary)), () => undefined);
 		expect(same.conflicts).toEqual([]);
-		expect(same.candidate.objects[0].templaterFile).toBe(FILE);
+		expect(at(same.candidate.objects, 0).templaterFile).toBe(FILE);
 		const renamed = parsePackage(
 			exportPackage({ ...dictionary, objects: [{ ...project, name: "Work" }] }),
 		);
@@ -308,7 +309,7 @@ describe("folder and note name", () => {
 		const page = dialog(vault);
 		await page.create("Work/Plan");
 		await vi.waitFor(() => expect(vault.openFile).toHaveBeenCalledWith(moved));
-		expect(vault.processFrontMatter.mock.calls[0][0]).toBe(moved);
+		expect(at(vault.processFrontMatter.mock.calls, 0)[0]).toBe(moved);
 		expect(page.text()).toContain("Created Archive/Plan.md.");
 	});
 });
@@ -340,7 +341,7 @@ describe("choosing the Templater file on the object page", () => {
 		]);
 		page.select().value = FILE;
 		page.save_();
-		await vi.waitFor(() => expect(page.payload().objects[0].templaterFile).toBe(FILE));
+		await vi.waitFor(() => expect(at(page.payload().objects, 0).templaterFile).toBe(FILE));
 		await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
 		page.select().value = "";
 		page.save_();
@@ -361,7 +362,7 @@ describe("choosing the Templater file on the object page", () => {
 			.all()
 			.find((element) => element.tag === "form" && element.texts().includes("Save object"))!
 			.fire("submit");
-		await vi.waitFor(() => expect(page.payload().objects[0].name).toBe("Work"));
-		expect(page.payload().objects[0].templaterFile).toBe(FILE);
+		await vi.waitFor(() => expect(at(page.payload().objects, 0).name).toBe("Work"));
+		expect(at(page.payload().objects, 0).templaterFile).toBe(FILE);
 	});
 });

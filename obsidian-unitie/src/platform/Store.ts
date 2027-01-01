@@ -52,7 +52,7 @@ export class Store<T> {
 	constructor(
 		private readonly io: StoreIo<T>,
 		private readonly parsePayload: (raw: unknown) => T,
-		private readonly newRevisionId = () => globalThis.crypto.randomUUID() as string,
+		private readonly newRevisionId = () => crypto.randomUUID() as string,
 	) {}
 
 	invalidate(): void {

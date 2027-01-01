@@ -5,6 +5,7 @@ import type { App } from "obsidian";
 import { describe, expect, it, vi } from "vitest";
 import { renderIconPicker } from "../src/ui/IconPicker";
 import { ElementStub } from "./helpers/dom";
+import { must } from "./helpers/must";
 import { FuzzySuggestModal } from "./helpers/obsidian";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
@@ -19,7 +20,7 @@ function render(current = "") {
 	const choose = () => buttons()[0];
 	const remove = () => root.button("Remove icon");
 	const drawn = () =>
-		choose()
+		must(choose())
 			.all()
 			.find((element) => element.dataset.icon)?.dataset.icon;
 	return { root, change, picker, choose, remove, drawn };
@@ -28,21 +29,21 @@ function render(current = "") {
 describe("icon picker", () => {
 	it("asks to choose when there is no icon", () => {
 		const { choose, remove, picker } = render();
-		expect(choose().texts()).toEqual(["Choose icon"]);
+		expect(must(choose()).texts()).toEqual(["Choose icon"]);
 		expect(remove().hidden).toBe(true);
 		expect(picker.value).toBe("");
 	});
 
 	it("draws the chosen icon beside its id", () => {
 		const { choose, drawn, remove } = render("lucide-flag");
-		expect(choose().texts()).toEqual(["flag"]);
+		expect(must(choose()).texts()).toEqual(["flag"]);
 		expect(drawn()).toBe("lucide-flag");
 		expect(remove().hidden).toBe(false);
 	});
 
 	it("searches every icon and stores the chosen id as Obsidian names it", () => {
 		const { choose, change, picker, drawn } = render();
-		choose().fire("click");
+		must(choose()).fire("click");
 		const modal = FuzzySuggestModal.last!;
 		expect(modal.app).toBe(app);
 		expect(modal.getItems()).toEqual(["lucide-flag", "lucide-clock", "custom-mark"]);
@@ -57,7 +58,7 @@ describe("icon picker", () => {
 		expect(picker.value).toBe("lucide-clock");
 		expect(change).toHaveBeenCalledWith("lucide-clock");
 		expect(drawn()).toBe("lucide-clock");
-		expect(choose().focused).toBe(true);
+		expect(must(choose()).focused).toBe(true);
 	});
 
 	it("removes the icon and keeps focus on the picker", () => {
@@ -65,13 +66,13 @@ describe("icon picker", () => {
 		remove().fire("click");
 		expect(picker.value).toBe("");
 		expect(change).toHaveBeenCalledWith("");
-		expect(choose().texts()).toEqual(["Choose icon"]);
-		expect(choose().focused).toBe(true);
+		expect(must(choose()).texts()).toEqual(["Choose icon"]);
+		expect(must(choose()).focused).toBe(true);
 	});
 
 	it("keeps an unknown id and shows it as text", () => {
 		const { choose, picker } = render("no-such-icon");
-		expect(choose().texts()).toEqual(["no-such-icon"]);
+		expect(must(choose()).texts()).toEqual(["no-such-icon"]);
 		expect(picker.value).toBe("no-such-icon");
 	});
 });

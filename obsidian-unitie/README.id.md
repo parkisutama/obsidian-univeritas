@@ -14,7 +14,7 @@ Unitie adalah plugin Obsidian untuk menyusun kamus data bersama, skema objek, da
 
 ## Pemasangan lokal
 
-Jalankan `pnpm install --frozen-lockfile` lalu `pnpm build`. Salin `main.js`, `manifest.json`, dan `styles.css` dari `dist/` ke folder `.obsidian/plugins/unitie` di vault. Muat ulang vault, aktifkan Unitie di Community plugins, lalu buka **Settings → Unitie** atau jalankan **Unitie: Open Unitie settings**.
+Jalankan `pnpm install --frozen-lockfile` lalu `pnpm build`. Salin `main.js`, `manifest.json`, dan `styles.css` dari `dist/` ke folder `.obsidian/plugins/unitie` di vault. Muat ulang vault, aktifkan Unitie di Community plugins, lalu buka **Settings → Unitie** atau jalankan **Unitie: Open settings**.
 
 Gunakan **Properties** untuk mendefinisikan properti. Di **Objects**, pilih skema dasar atau objek, tambahkan properti dari kamus, lalu simpan templat Markdown. **Create note** menampilkan pratinjau konflik. Gunakan **Data quality** untuk membaca metadata, **Packages** untuk menyalin paket JSON Unitie, dan **Docs** untuk menghasilkan panduan Markdown.
 

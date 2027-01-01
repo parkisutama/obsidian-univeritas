@@ -41,6 +41,12 @@ export function renderObjectPage(
 		container.createEl("p", { text: "This object was not found." });
 		return;
 	}
+	/** The object again, for later reads: it may have been removed since the page was opened. */
+	const current = (): ObjectDefinition => {
+		const object = find();
+		if (!object) throw new Error("This object was not found.");
+		return object;
+	};
 
 	let busy = false;
 	/** One write at a time, always on top of the stored dictionary. */
@@ -55,10 +61,10 @@ export function renderObjectPage(
 	}
 
 	const localUsages = (dictionary: Dictionary): readonly PropertyUsage[] =>
-		isStandard ? dictionary.base : find()!.properties;
+		isStandard ? dictionary.base : current().properties;
 	const effective = (): PropertyUsage[] => {
 		const dictionary = context.snapshot().payload;
-		return isStandard ? [...dictionary.base] : effectiveSchema(dictionary, find()!);
+		return isStandard ? [...dictionary.base] : effectiveSchema(dictionary, current());
 	};
 	const saveUsages = (
 		change: (local: readonly PropertyUsage[]) => readonly PropertyUsage[],
@@ -182,7 +188,8 @@ export function renderObjectPage(
 					);
 				},
 			});
-			const item = row.parentElement!;
+			const item = row.parentElement;
+			if (!item) continue;
 			const actions = item.createDiv({ cls: "unitie-row-actions" });
 			const control = (text: string, icon: string): HTMLButtonElement => {
 				const button = actions.createEl("button", {
@@ -192,7 +199,7 @@ export function renderObjectPage(
 				setIcon(button, icon);
 				return button;
 			};
-			const moves = ([-1, 1] as const).map((step) => {
+			const moveButton = (step: -1 | 1): HTMLButtonElement => {
 				const button =
 					step === -1
 						? control("Move up", "lucide-arrow-up")
@@ -200,7 +207,9 @@ export function renderObjectPage(
 				button.disabled = index + step < 0 || index + step >= usages.length;
 				button.addEventListener("click", () => void move(usage.ref, step));
 				return button;
-			});
+			};
+			const up = moveButton(-1);
+			const down = moveButton(1);
 			const edit = control("Edit usage", "lucide-pencil");
 			let draft = drafts.get(usage.ref);
 			// Typing kept from before the page was left reopens its form.
@@ -216,7 +225,7 @@ export function renderObjectPage(
 			if (focus.control === "edit") edit.focus();
 			else if (!focus.step) row.focus({ preventScroll: true });
 			else {
-				const [pressed, other] = focus.step === -1 ? moves : [moves[1], moves[0]];
+				const [pressed, other] = focus.step === -1 ? [up, down] : [down, up];
 				(pressed.disabled ? other : pressed).focus();
 			}
 		}
@@ -225,7 +234,11 @@ export function renderObjectPage(
 	async function move(ref: string, step: -1 | 1): Promise<void> {
 		const ordered = effective();
 		const index = ordered.findIndex((entry) => entry.ref === ref);
-		[ordered[index], ordered[index + step]] = [ordered[index + step], ordered[index]];
+		const moved = ordered[index];
+		const displaced = ordered[index + step];
+		if (!moved || !displaced) return;
+		ordered[index] = displaced;
+		ordered[index + step] = moved;
 		try {
 			await saveUsages((local) =>
 				ordered.map((entry, position) => ({
@@ -263,26 +276,29 @@ export function renderObjectPage(
 		first = link;
 	}
 	const cancel = addForm.createEl("button", { text: "Cancel", attr: { type: "button" } });
-	addForm.addEventListener("submit", async (event) => {
+	addForm.addEventListener("submit", (event) => {
 		event.preventDefault();
-		const ref = picker?.value;
-		if (!ref || !submit) return;
-		if (effective().some((entry) => entry.ref === ref)) {
-			status.setText("This property is already in the effective schema.");
-			return;
-		}
-		submit.disabled = true;
-		try {
-			await saveUsages((local) => [...local, { ref }]);
-			status.setText("");
-			picker!.value = "";
-			addForm.hidden = true;
-			renderProperties({ ref });
-		} catch (error) {
-			status.setText(message(error));
-		} finally {
-			submit.disabled = false;
-		}
+		void (async () => {
+			if (!picker || !submit) return;
+			const ref = picker.value;
+			if (!ref) return;
+			if (effective().some((entry) => entry.ref === ref)) {
+				status.setText("This property is already in the effective schema.");
+				return;
+			}
+			submit.disabled = true;
+			try {
+				await saveUsages((local) => [...local, { ref }]);
+				status.setText("");
+				picker.value = "";
+				addForm.hidden = true;
+				renderProperties({ ref });
+			} catch (error) {
+				status.setText(message(error));
+			} finally {
+				submit.disabled = false;
+			}
+		})();
 	});
 
 	// With nothing to add, the Note standard only points to Properties.
@@ -307,7 +323,7 @@ export function renderObjectPage(
 	if (isStandard) return;
 
 	function renderSummary(): HTMLButtonElement {
-		const object = find()!;
+		const object = current();
 		summary.empty();
 		summary.createSpan({ text: `${object.marker.key}: ${object.marker.value}` });
 		guidance.setText(object.guidance ?? "");
@@ -365,34 +381,36 @@ export function renderObjectPage(
 	const folderStatus = folderForm.createDiv({ attr: { role: "status" } });
 	const folderDraft = keepForm(context.memory(), "object-folder", { outputFolder }, folderForm);
 	suggestFolders(context.app, outputFolder, context.signal);
-	folderForm.addEventListener("submit", async (event) => {
+	folderForm.addEventListener("submit", (event) => {
 		event.preventDefault();
-		if (saveFolder.disabled) return;
-		const submitted = folderDraft.read();
-		const folder = outputFolder.value.trim();
-		if (folder && !(context.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
-			folderStatus.setText("Choose an existing vault folder.");
-			return;
-		}
-		saveFolder.disabled = true;
-		try {
-			await save((dictionary) => ({
-				...dictionary,
-				objects: dictionary.objects.map(({ outputFolder: previous, ...entry }) => {
-					const path = entry.id === id ? folder : previous;
-					return path ? { ...entry, outputFolder: path } : entry;
-				}),
-			}));
-			folderDraft.saved(submitted);
-			folderStatus.setText("Saved.");
-		} catch (error) {
-			folderStatus.setText(message(error));
-		} finally {
-			saveFolder.disabled = false;
-		}
+		void (async () => {
+			if (saveFolder.disabled) return;
+			const submitted = folderDraft.read();
+			const folder = outputFolder.value.trim();
+			if (folder && !(context.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
+				folderStatus.setText("Choose an existing vault folder.");
+				return;
+			}
+			saveFolder.disabled = true;
+			try {
+				await save((dictionary) => ({
+					...dictionary,
+					objects: dictionary.objects.map(({ outputFolder: previous, ...entry }) => {
+						const path = entry.id === id ? folder : previous;
+						return path ? { ...entry, outputFolder: path } : entry;
+					}),
+				}));
+				folderDraft.saved(submitted);
+				folderStatus.setText("Saved.");
+			} catch (error) {
+				folderStatus.setText(message(error));
+			} finally {
+				saveFolder.disabled = false;
+			}
+		})();
 	});
 
-	renderTemplaterFile(container, context.app, find()!.templaterFile, async (templaterFile) => {
+	renderTemplaterFile(container, context.app, current().templaterFile, async (templaterFile) => {
 		await save((dictionary) => ({
 			...dictionary,
 			objects: dictionary.objects.map((entry) =>
@@ -433,32 +451,34 @@ export function renderObjectPage(
 		attr: { type: "submit" },
 	});
 	const templateStatus = templateForm.createDiv({ attr: { role: "status" } });
-	templateForm.addEventListener("submit", async (event) => {
+	templateForm.addEventListener("submit", (event) => {
 		event.preventDefault();
-		if (saveTemplate.disabled) return;
-		saveTemplate.disabled = true;
-		templateStatus.setText("");
-		try {
-			const template = currentTemplate();
-			const updated = {
-				id: template?.id ?? crypto.randomUUID(),
-				objectId: id,
-				name: template?.name ?? find()!.name,
-				markdown: body.value,
-			};
-			await save((dictionary) => ({
-				...dictionary,
-				templates: template
-					? dictionary.templates.map((entry) => (entry.id === template.id ? updated : entry))
-					: [...dictionary.templates, updated],
-			}));
-			changes.saved({ template: updated.markdown });
-			templateStatus.setText("Saved.");
-		} catch (error) {
-			templateStatus.setText(message(error));
-		} finally {
-			saveTemplate.disabled = false;
-		}
+		void (async () => {
+			if (saveTemplate.disabled) return;
+			saveTemplate.disabled = true;
+			templateStatus.setText("");
+			try {
+				const template = currentTemplate();
+				const updated = {
+					id: template?.id ?? crypto.randomUUID(),
+					objectId: id,
+					name: template?.name ?? current().name,
+					markdown: body.value,
+				};
+				await save((dictionary) => ({
+					...dictionary,
+					templates: template
+						? dictionary.templates.map((entry) => (entry.id === template.id ? updated : entry))
+						: [...dictionary.templates, updated],
+				}));
+				changes.saved({ template: updated.markdown });
+				templateStatus.setText("Saved.");
+			} catch (error) {
+				templateStatus.setText(message(error));
+			} finally {
+				saveTemplate.disabled = false;
+			}
+		})();
 	});
 
 	const deleteObject = async (): Promise<void> => {
@@ -468,7 +488,7 @@ export function renderObjectPage(
 		try {
 			const confirmed = await confirmDelete(
 				context.app,
-				`Delete object "${find()!.name}"?`,
+				`Delete object "${current().name}"?`,
 				"The object and its template are removed from the dictionary. Notes and properties are not changed.",
 				context.signal,
 			);

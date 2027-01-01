@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ObjectDefinition } from "../src/domain/Model";
 import { renderObjectForm } from "../src/ui/ObjectForm";
+import { at, must } from "./helpers/must";
 
 class ElementStub {
 	children: ElementStub[] = [];
@@ -59,15 +60,17 @@ describe("object form", () => {
 			save,
 		);
 		const form = root.children[0];
-		form.find("name")!.value = "Task";
-		form.find("marker-key")!.value = "KIND";
-		form.find("marker-value")!.value = "Cafe\u0301";
+		must(form).find("name")!.value = "Task";
+		must(form).find("marker-key")!.value = "KIND";
+		must(form).find("marker-value")!.value = "Cafe\u0301";
 
-		await form.listeners.get("submit")!({ preventDefault() {} });
+		await must(form).listeners.get("submit")!({ preventDefault() {} });
 
 		expect(save).not.toHaveBeenCalled();
 		expect(
-			form.children.some((child) => child.text === "An object already uses this type marker."),
+			must(form).children.some(
+				(child) => child.text === "An object already uses this type marker.",
+			),
 		).toBe(true);
 	});
 
@@ -85,14 +88,14 @@ describe("object form", () => {
 			vi.fn(async () => {}),
 		);
 		const form = root.children[0];
-		form.find("name")!.value = "Changed";
-		form.find("guidance")!.value = "Changed guidance";
+		must(form).find("name")!.value = "Changed";
+		must(form).find("guidance")!.value = "Changed guidance";
 
-		form.findButton("Cancel")!.listeners.get("click")!({ preventDefault() {} });
+		must(form).findButton("Cancel")!.listeners.get("click")!({ preventDefault() {} });
 
-		expect(form.find("name")!.value).toBe("Project");
-		expect(form.find("guidance")!.value).toBe("Track work.");
-		expect(form.find("marker-key")!.value).toBe("kind");
+		expect(must(form).find("name")!.value).toBe("Project");
+		expect(must(form).find("guidance")!.value).toBe("Track work.");
+		expect(must(form).find("marker-key")!.value).toBe("kind");
 	});
 
 	it("ignores Cancel while a save is in flight", async () => {
@@ -107,18 +110,18 @@ describe("object form", () => {
 		const cancelled = vi.fn();
 		renderObjectForm(root as unknown as HTMLElement, undefined, [], save, cancelled);
 		const form = root.children[0];
-		form.find("name")!.value = "Task";
-		form.find("marker-value")!.value = "task";
-		form.find("marker-key")!.value = "type";
-		const submitted = form.listeners.get("submit")!({ preventDefault() {} });
+		must(form).find("name")!.value = "Task";
+		must(form).find("marker-value")!.value = "task";
+		must(form).find("marker-key")!.value = "type";
+		const submitted = must(form).listeners.get("submit")!({ preventDefault() {} });
 
-		form.findButton("Cancel")!.listeners.get("click")!({ preventDefault() {} });
+		must(form).findButton("Cancel")!.listeners.get("click")!({ preventDefault() {} });
 
 		expect(cancelled).not.toHaveBeenCalled();
-		expect(form.find("name")!.value).toBe("Task");
+		expect(must(form).find("name")!.value).toBe("Task");
 		finish();
 		await submitted;
-		form.findButton("Cancel")!.listeners.get("click")!({ preventDefault() {} });
+		must(form).findButton("Cancel")!.listeners.get("click")!({ preventDefault() {} });
 		expect(cancelled).toHaveBeenCalledOnce();
 	});
 
@@ -127,12 +130,12 @@ describe("object form", () => {
 		const save = vi.fn(async () => {});
 		renderObjectForm(root as unknown as HTMLElement, undefined, [], save);
 		const form = root.children[0];
-		form.find("name")!.value = "Task";
-		form.find("guidance")!.value = "Work item";
-		form.find("marker-key")!.value = "unit";
-		form.find("marker-value")!.value = "task";
+		must(form).find("name")!.value = "Task";
+		must(form).find("guidance")!.value = "Work item";
+		must(form).find("marker-key")!.value = "unit";
+		must(form).find("marker-value")!.value = "task";
 
-		await form.listeners.get("submit")!({ preventDefault() {} });
+		await must(form).listeners.get("submit")!({ preventDefault() {} });
 
 		expect(save).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -154,11 +157,11 @@ describe("object form", () => {
 		};
 		renderObjectForm(root as unknown as HTMLElement, existing, [existing], save);
 		const form = root.children[0];
-		form.find("guidance")!.value = "";
+		must(form).find("guidance")!.value = "";
 
-		await form.listeners.get("submit")!({ preventDefault() {} });
+		await must(form).listeners.get("submit")!({ preventDefault() {} });
 
-		expect(save.mock.calls[0][0].description).toBe("A body of work.");
-		expect(save.mock.calls[0][0]).not.toHaveProperty("guidance");
+		expect(at(save.mock.calls, 0)[0].description).toBe("A body of work.");
+		expect(at(save.mock.calls, 0)[0]).not.toHaveProperty("guidance");
 	});
 });

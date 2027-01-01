@@ -65,8 +65,9 @@ export function renderShell(
 			event.preventDefault();
 			event.stopPropagation();
 			button.setAttribute("tabindex", "-1");
-			tabs[next].button.setAttribute("tabindex", "0");
-			tabs[next].button.focus();
+			const target = tabs[next]?.button;
+			target?.setAttribute("tabindex", "0");
+			target?.focus();
 		});
 	}
 

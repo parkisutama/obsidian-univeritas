@@ -72,8 +72,7 @@ function isMarkdownText(value: string, cursorLine: number, prefix: string): bool
 	let fence: { char: string; length: number } | undefined;
 	let inline: number | undefined;
 	const throughCursor = [...lines.slice(0, cursorLine), prefix];
-	for (let index = 0; index < throughCursor.length; index++) {
-		const line = throughCursor[index];
+	for (const line of throughCursor) {
 		const content = line.replace(/^(?: {0,3}> ?)+/, "");
 		const trimmed = content.trimStart();
 		if (fence) {
@@ -81,8 +80,9 @@ function isMarkdownText(value: string, cursorLine: number, prefix: string): bool
 			continue;
 		}
 		const opening = /^(?:`{3,}|~{3,})/.exec(trimmed)?.[0];
-		if (!fence && opening) {
-			fence = { char: opening[0], length: opening.length };
+		const char = opening?.[0];
+		if (!fence && opening && char) {
+			fence = { char, length: opening.length };
 			continue;
 		}
 		for (const run of content.matchAll(/`+/g)) {

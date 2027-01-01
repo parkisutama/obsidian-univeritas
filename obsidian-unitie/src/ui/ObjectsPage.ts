@@ -86,25 +86,27 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
 	symbol.value = trigger.symbol;
 	const save = line.createEl("button", { text: "Save object trigger", attr: { type: "submit" } });
 	const status = form.createDiv({ attr: { role: "status" } });
-	form.addEventListener("submit", async (event) => {
+	form.addEventListener("submit", (event) => {
 		event.preventDefault();
-		if (save.disabled) return;
-		const value = symbol.value.trim();
-		if (!validObjectTriggerSymbol(value)) {
-			status.setText("Choose one trigger symbol: @ # ! % & ; : ~ ^");
-			return;
-		}
-		save.disabled = true;
-		try {
-			await context.save({
-				...context.snapshot().payload,
-				objectTrigger: { enabled: enabled.checked, symbol: value },
-			});
-			status.setText("Saved.");
-		} catch (error) {
-			status.setText(error instanceof Error ? error.message : String(error));
-		} finally {
-			save.disabled = false;
-		}
+		void (async () => {
+			if (save.disabled) return;
+			const value = symbol.value.trim();
+			if (!validObjectTriggerSymbol(value)) {
+				status.setText("Choose one trigger symbol: @ # ! % & ; : ~ ^");
+				return;
+			}
+			save.disabled = true;
+			try {
+				await context.save({
+					...context.snapshot().payload,
+					objectTrigger: { enabled: enabled.checked, symbol: value },
+				});
+				status.setText("Saved.");
+			} catch (error) {
+				status.setText(error instanceof Error ? error.message : String(error));
+			} finally {
+				save.disabled = false;
+			}
+		})();
 	});
 }

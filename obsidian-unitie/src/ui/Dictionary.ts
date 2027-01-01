@@ -250,23 +250,26 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
 	const cancel = buttonRow.createEl("button", { text: "Cancel", attr: { type: "button" } });
 	const status = form.createDiv({ attr: { role: "status" } });
 	const kept = keepForm(memory, "new-property", { key, label }, form);
-	form.addEventListener("submit", async (event) => {
+	form.addEventListener("submit", (event) => {
 		event.preventDefault();
-		if (submit.disabled) return;
-		submit.disabled = true;
-		const submitted = kept.read();
-		try {
-			const candidate = addProperty(context.snapshot().payload, key.value, label.value);
-			await context.save(candidate);
-			kept.saved(submitted);
-			// The search or filter could hide the new property.
-			memory.query = memory.filter = undefined;
-			open(candidate.properties[candidate.properties.length - 1].id);
-		} catch (error) {
-			status.setText(error instanceof Error ? error.message : String(error));
-		} finally {
-			submit.disabled = false;
-		}
+		void (async () => {
+			if (submit.disabled) return;
+			submit.disabled = true;
+			const submitted = kept.read();
+			try {
+				const candidate = addProperty(context.snapshot().payload, key.value, label.value);
+				await context.save(candidate);
+				kept.saved(submitted);
+				// The search or filter could hide the new property.
+				memory.query = memory.filter = undefined;
+				const added = candidate.properties.at(-1);
+				if (added) open(added.id);
+			} catch (error) {
+				status.setText(error instanceof Error ? error.message : String(error));
+			} finally {
+				submit.disabled = false;
+			}
+		})();
 	});
 
 	const trigger = context.action("New property", () => {

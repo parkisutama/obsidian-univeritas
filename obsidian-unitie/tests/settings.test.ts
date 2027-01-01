@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Parkis Utama
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { at } from "./helpers/must";
 
 const obsidian = vi.hoisted(() => ({
 	normalizePath: (path: string) => path,
@@ -67,7 +68,7 @@ describe("Unitie settings command", () => {
 			{ id: "unitie", dir: ".obsidian/plugins/unitie" } as never,
 		);
 		plugin.onload();
-		command = (plugin.addCommand as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0];
+		command = at((plugin.addCommand as unknown as ReturnType<typeof vi.fn>).mock.calls, 0)[0];
 	});
 
 	it("registers one native settings panel and keeps the existing command ID", () => {
@@ -121,10 +122,15 @@ describe("Unitie settings command", () => {
 	});
 
 	it("routes an Obsidian property link through Settings", async () => {
-		const settings = (plugin.addSettingTab as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0];
+		const settings = at(
+			(plugin.addSettingTab as unknown as ReturnType<typeof vi.fn>).mock.calls,
+			0,
+		)[0];
 		const show = vi.spyOn(settings, "showProperty");
-		const handler = (plugin.registerObsidianProtocolHandler as unknown as ReturnType<typeof vi.fn>)
-			.mock.calls[0][1];
+		const handler = at(
+			(plugin.registerObsidianProtocolHandler as unknown as ReturnType<typeof vi.fn>).mock.calls,
+			0,
+		)[1];
 		await handler({ property: "status", option: "queued" });
 		expect(openTabById).toHaveBeenCalledWith("unitie");
 		expect(show).toHaveBeenCalledWith("status", "queued");

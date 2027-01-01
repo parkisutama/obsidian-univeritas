@@ -8,6 +8,7 @@ import {
 	type PropertyDefinition,
 } from "../src/domain/Model";
 import { effectiveSchema, validateDefault } from "../src/domain/Schema";
+import { at } from "./helpers/must";
 
 function property(
 	id: string,
@@ -36,10 +37,10 @@ describe("object schema", () => {
 				{ ...object([{ ref: "status", defaultOption: "done" }]), id: "task", name: "Task" },
 			],
 		};
-		expect(effectiveSchema(dictionary, dictionary.objects[0])).toEqual([
+		expect(effectiveSchema(dictionary, at(dictionary.objects, 0))).toEqual([
 			{ ref: "status", defaultOption: "planned" },
 		]);
-		expect(effectiveSchema(dictionary, dictionary.objects[1])).toEqual([
+		expect(effectiveSchema(dictionary, at(dictionary.objects, 1))).toEqual([
 			{ ref: "status", defaultOption: "done" },
 		]);
 		expect(dictionary.properties[0]).toBe(status);

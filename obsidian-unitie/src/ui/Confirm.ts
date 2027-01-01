@@ -16,7 +16,7 @@ class ConfirmModal extends Modal {
 		super(app);
 	}
 
-	onOpen(): void {
+	override onOpen(): void {
 		this.titleEl.setText(this.title);
 		this.contentEl.createEl("p", { text: this.text });
 		const buttons = this.contentEl.createDiv({ cls: "modal-button-container" });
@@ -35,7 +35,7 @@ class ConfirmModal extends Modal {
 		cancel.focus();
 	}
 
-	onClose(): void {
+	override onClose(): void {
 		this.contentEl.empty();
 		this.done(this.confirmed);
 	}

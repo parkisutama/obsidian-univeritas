@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { auditDictionary } from "../src/domain/Audit";
 import { composeNote } from "../src/domain/Compose";
 import { type Dictionary, emptyDictionary } from "../src/domain/Model";
+import { at } from "./helpers/must";
 
 const yaml = { parse: JSON.parse, stringify: JSON.stringify };
 const property = (id: string, storage: "text" | "list" | "number") => ({
@@ -31,9 +32,9 @@ const dictionary: Dictionary = {
 	objects: [object],
 };
 const frontmatter = (markdown: string): Record<string, unknown> =>
-	JSON.parse(markdown.split("\n")[1]);
+	JSON.parse(at(markdown.split("\n"), 1));
 const compose = (template = "", source = dictionary) =>
-	composeNote(source, source.objects[0], template, yaml, () => "template");
+	composeNote(source, at(source.objects, 0), template, yaml, () => "template");
 
 describe("new note frontmatter", () => {
 	it("lists every schema property, empty when it has no default", () => {

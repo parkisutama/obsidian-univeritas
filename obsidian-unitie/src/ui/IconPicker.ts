@@ -26,7 +26,7 @@ class IconSuggestModal extends FuzzySuggestModal<string> {
 		return nameOf(icon);
 	}
 
-	renderSuggestion(match: FuzzyMatch<string>, element: HTMLElement): void {
+	override renderSuggestion(match: FuzzyMatch<string>, element: HTMLElement): void {
 		// The modal is outside .unitie-view, so it needs its own class.
 		element.addClass("unitie-icon-suggestion");
 		renderIcon(element, match.item);

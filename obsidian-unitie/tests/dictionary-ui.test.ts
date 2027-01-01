@@ -6,6 +6,7 @@ import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import { renderDictionary } from "../src/ui/Dictionary";
 import type { PageMemory } from "../src/ui/routes";
 import { fakeContext } from "./helpers/context";
+import { at } from "./helpers/must";
 import { fakeVault } from "./helpers/vault";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
@@ -96,7 +97,7 @@ describe("properties page", () => {
 
 	it("opens a property and remembers the row", () => {
 		const { rows, go, memory } = render();
-		rows()[1].fire("click");
+		at(rows(), 1).fire("click");
 		expect(go).toHaveBeenCalledWith({ page: "property", id: "d" });
 		expect(memory.focus).toBe("d");
 	});
@@ -214,8 +215,7 @@ describe("properties page over the vault", () => {
 		expect(texts).toContain("Unmanaged");
 		expect(texts).toContain("No description");
 		expect(
-			page
-				.rows()[3]
+			at(page.rows(), 3)
 				.all()
 				.find((element) => element.classes.includes("unitie-type-icon"))?.dataset.icon,
 		).toBe("lucide-help-circle");
@@ -277,18 +277,18 @@ describe("properties page over the vault", () => {
 	it("opens an unmanaged property by its key and remembers the row", async () => {
 		const page = open();
 		await page.scanned();
-		page.rows()[2].fire("click");
+		at(page.rows(), 2).fire("click");
 		expect(page.go).toHaveBeenCalledWith({ page: "vaultProperty", key: "rating" });
 		expect(page.memory.focus).toBe("vault:rating");
 	});
 
 	it("keeps a row focused when the scan redraws the list", async () => {
 		const page = open();
-		page.rows()[1].focus();
+		at(page.rows(), 1).focus();
 		const before = page.rows()[1];
 		await page.scanned();
 		expect(page.rows()[1]).not.toBe(before);
-		expect(page.rows()[1].focused).toBe(true);
+		expect(at(page.rows(), 1).focused).toBe(true);
 	});
 
 	it("says when some notes were not read", async () => {

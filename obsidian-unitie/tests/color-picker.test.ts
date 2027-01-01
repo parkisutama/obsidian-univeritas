@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Parkis Utama
 
-// @ts-expect-error The project has no Node types.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderColorPicker } from "../src/ui/ColorPicker";

@@ -6,6 +6,7 @@ import { exportPackage } from "../src/domain/Export";
 import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import { renderExchange } from "../src/ui/Exchange";
 import { ElementStub } from "./helpers/dom";
+import { at } from "./helpers/must";
 
 const local: Dictionary = {
 	...emptyDictionary(),
@@ -13,7 +14,10 @@ const local: Dictionary = {
 		{ id: "s", key: "status", label: "Status", storage: "text", editor: "text", options: [] },
 	],
 };
-const incoming: Dictionary = { ...local, properties: [{ ...local.properties[0], label: "State" }] };
+const incoming: Dictionary = {
+	...local,
+	properties: [{ ...at(local.properties, 0), label: "State" }],
+};
 
 function render() {
 	const root = new ElementStub();
@@ -114,7 +118,7 @@ describe("package page", () => {
 		choice.fire("change");
 		section("Import").button("Apply package").fire("click");
 		await vi.waitFor(() => expect(root.texts()).toContain("Import complete."));
-		expect(commit.mock.calls[0][1].properties[0].label).toBe("State");
+		expect(at(at(commit.mock.calls, 0)[1].properties, 0).label).toBe("State");
 	});
 
 	it("puts Apply package and Cancel import in one button row, Apply first and prominent", () => {
@@ -123,7 +127,7 @@ describe("package page", () => {
 		const row = section("Import").button("Apply package").parentElement!;
 		expect(row.classes).toContain("unitie-buttons");
 		expect(row.children.map((child) => child.text)).toEqual(["Apply package", "Cancel import"]);
-		expect(row.children[0].classes).toContain("mod-cta");
+		expect(at(row.children, 0).classes).toContain("mod-cta");
 	});
 
 	it("drops the review on Cancel import", () => {

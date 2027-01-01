@@ -47,7 +47,7 @@ class Picker<T> extends FuzzySuggestModal<T> {
 		this.setPlaceholder(placeholder);
 	}
 
-	open(): void {
+	override open(): void {
 		openPicker = this;
 		super.open();
 	}
@@ -56,7 +56,7 @@ class Picker<T> extends FuzzySuggestModal<T> {
 	 * Obsidian gives focus back before it reports the item. A focused property is not re-rendered, and
 	 * its blur would then write the old value over the pick. Dismissing still restores focus.
 	 */
-	selectSuggestion(match: FuzzyMatch<T>, event: MouseEvent | KeyboardEvent): void {
+	override selectSuggestion(match: FuzzyMatch<T>, event: MouseEvent | KeyboardEvent): void {
 		(this as unknown as { shouldRestoreSelection: boolean }).shouldRestoreSelection = false;
 		super.selectSuggestion(match, event);
 	}
@@ -69,7 +69,7 @@ class Picker<T> extends FuzzySuggestModal<T> {
 		return this.text(item);
 	}
 
-	renderSuggestion(match: FuzzyMatch<T>, element: HTMLElement): void {
+	override renderSuggestion(match: FuzzyMatch<T>, element: HTMLElement): void {
 		element.addClass("unitie-value-suggestion");
 		this.render(match.item, element);
 	}
@@ -226,9 +226,9 @@ function markPill(pill: HTMLElement, option: ValueOption | undefined): void {
 
 function clear(root: HTMLElement): void {
 	root.querySelectorAll<HTMLElement>(`[${SIGNATURE}]`).forEach(unmark);
-	root
-		.querySelectorAll(".unitie-value-button, .unitie-value-mark")
-		.forEach((element) => element.remove());
+	root.querySelectorAll(".unitie-value-button, .unitie-value-mark").forEach((element) => {
+		element.remove();
+	});
 	clearPresentation(root);
 	root.querySelectorAll<HTMLElement>(".metadata-property").forEach(clearPresentation);
 }
@@ -246,7 +246,7 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 	const watched = new Map<HTMLElement, Watched>();
 	const presentationRows = new WeakSet<HTMLElement>();
 	let dictionary: Dictionary | undefined;
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let timer: number | undefined;
 	let loads = 0;
 	let destroyed = false;
 	let revealHidden = false;
@@ -308,7 +308,7 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 		const property =
 			!fileOf(view) || row.closest(".markdown-embed, .internal-embed, .canvas-node")
 				? undefined
-				: dictionary!.properties.find(
+				: dictionary?.properties.find(
 						(candidate) =>
 							candidate.key.normalize("NFC").toLowerCase() ===
 							(row.getAttribute("data-property-key") ?? "").normalize("NFC").toLowerCase(),
@@ -321,14 +321,12 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 		const text = row.querySelector<HTMLElement>(".metadata-input-longtext");
 		const option = text ? optionFor(property, text.textContent ?? "") : undefined;
 		if (text) mark(text, option);
-		row
-			.querySelectorAll<HTMLElement>(".multi-select-pill")
-			.forEach((pill) =>
-				markPill(
-					pill,
-					optionFor(property, pill.querySelector(".multi-select-pill-content")?.textContent ?? ""),
-				),
+		row.querySelectorAll<HTMLElement>(".multi-select-pill").forEach((pill) => {
+			markPill(
+				pill,
+				optionFor(property, pill.querySelector(".multi-select-pill-content")?.textContent ?? ""),
 			);
+		});
 		if (pickable(property) && property.options.some((candidate) => !candidate.archived))
 			addButton(row, view, property, option);
 		else row.querySelector(".unitie-value-button")?.remove();
@@ -339,16 +337,16 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 		for (const [container, { view, observer }] of watched) {
 			if (!dictionary) clear(container);
 			else
-				container
-					.querySelectorAll<HTMLElement>(".metadata-property")
-					.forEach((row) => decorateRow(row, view));
+				container.querySelectorAll<HTMLElement>(".metadata-property").forEach((row) => {
+					decorateRow(row, view);
+				});
 			observer.takeRecords();
 		}
 	}
 
 	/** At most one pass per 50 ms, however fast the view changes. */
 	function schedule(): void {
-		if (!destroyed) timer ??= setTimeout(decorate, 50);
+		if (!destroyed) timer ??= window.setTimeout(decorate, 50);
 	}
 
 	/** Follow the views that are open now, in every window. */
@@ -404,7 +402,7 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 		destroy(): void {
 			destroyed = true;
 			openPicker?.close();
-			clearTimeout(timer);
+			window.clearTimeout(timer);
 			for (const [container, { observer }] of watched) {
 				observer.disconnect();
 				clear(container);

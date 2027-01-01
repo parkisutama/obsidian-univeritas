@@ -6,6 +6,7 @@ import { type Dictionary, emptyDictionary, type PropertyDefinition } from "../sr
 import { renderPropertyPage } from "../src/ui/PropertyPage";
 import type { PageMemory, Route } from "../src/ui/routes";
 import { fakeContext } from "./helpers/context";
+import { at, must } from "./helpers/must";
 import { Modal } from "./helpers/obsidian";
 import { fakeVault } from "./helpers/vault";
 
@@ -48,10 +49,10 @@ function render(
 	const rows = (caption: string) =>
 		page.root
 			.all()
-			.filter((element) => element.tag === "table" && element.children[0].text === caption)
+			.filter((element) => element.tag === "table" && at(element.children, 0).text === caption)
 			.flatMap((table) => table.all().filter((element) => element.tag === "tbody"))
 			.flatMap((body) =>
-				body.children.map((row) => `${row.children[0].text} · ${row.children[1].text}`),
+				body.children.map((row) => `${at(row.children, 0).text} · ${at(row.children, 1).text}`),
 			);
 	const unlisted = () => rows("Values");
 	const has = (name: string) =>
@@ -107,7 +108,7 @@ describe("property page against the vault", () => {
 		await page.scanned();
 		page.root.button("Apply type to Obsidian").fire("click");
 		await answer("Apply");
-		await vi.waitFor(() => expect(types(page.app).status.widget).toBe(widget));
+		await vi.waitFor(() => expect(must(types(page.app).status).widget).toBe(widget));
 	});
 
 	it("puts a type mismatch in a notice", async () => {
@@ -147,7 +148,7 @@ describe("property page against the vault", () => {
 		expect(page.rows("Values that do not match the type")).toEqual(["doing, 1 · 1"]);
 		page.root.button("Add as option").fire("click");
 		await vi.waitFor(() =>
-			expect(page.payload().properties[0].options.map((option) => option.value)).toEqual([
+			expect(at(page.payload().properties, 0).options.map((option) => option.value)).toEqual([
 				"planned",
 				"1.0",
 				"doing",
@@ -203,7 +204,7 @@ describe("property page against the vault", () => {
 			all.find((element) => element.classes.includes("unitie-values"))!,
 			all.find((element) => element.tag === "form")!,
 		];
-		return parts.map((element) => element.hidden);
+		return parts.map((element) => must(element).hidden);
 	};
 
 	it.each(["number", "date", "datetime", "checkbox"] as const)(
