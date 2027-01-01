@@ -21,6 +21,8 @@ export function renderPropertyPage(
   const form = container.createEl("form");
   const label = form.createEl("label", { text: "Display label" }).createEl("input", { attr: { required: "" } });
   label.value = property.label;
+  const description = form.createEl("label", { text: "Description" }).createEl("textarea");
+  description.value = property.description ?? "";
   const guidance = form.createEl("label", { text: "Guidance" }).createEl("textarea");
   guidance.value = property.guidance ?? "";
   const icon = form.createEl("label", { text: "Icon" }).createEl("input");
@@ -114,7 +116,7 @@ export function renderPropertyPage(
     submit.disabled = true;
     try {
       const candidate = updateProperty(dictionary, {
-        ...property, label: label.value.trim(), guidance: guidance.value, icon: icon.value.trim(),
+        ...property, label: label.value.trim(), description: description.value.trim(), guidance: guidance.value, icon: icon.value.trim(),
         storage: storage.value as PropertyDefinition["storage"], editor: editor.value as PropertyDefinition["editor"], options,
       });
       await commit(candidate);
