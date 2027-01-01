@@ -48,6 +48,15 @@ describe("routes", () => {
     expect(titleOf({ page: "docs" }, d)).toBe("Documentation");
   });
 
+  it("title an unmanaged property by its key, under Properties", () => {
+    const route: Route = { page: "vaultProperty", key: "Rating" };
+    expect(titleOf(route, d)).toBe("Rating");
+    expect(labels(route)).toEqual(["Properties"]);
+    expect(sectionOf(route)).toBe("properties");
+    expect(routeKey(route)).toBe(routeKey({ page: "vaultProperty", key: "rating" }));
+    expect(routeKey(route)).not.toBe(routeKey({ page: "vaultProperty", key: "mood" }));
+  });
+
   it("key a page the same whatever it was opened from", () => {
     expect(routeKey(value)).toBe(routeKey({ page: "value", propertyId: "s", optionId: "h" }));
     expect(routeKey(value)).not.toBe(routeKey({ page: "property", id: "s" }));

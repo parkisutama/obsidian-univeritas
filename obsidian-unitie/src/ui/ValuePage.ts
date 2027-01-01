@@ -3,15 +3,15 @@ import { isUsed, removeOption, valueUsage, type ValueUsage } from "../domain/Del
 import { usedBy } from "../domain/Dictionary";
 import type { Dictionary, ValueOption } from "../domain/Model";
 import { updateProperty } from "../domain/Options";
-import { scanMetadata, type MetadataEntry } from "../platform/MetadataIndex";
+import type { MetadataEntry } from "../platform/MetadataIndex";
 import { colorBorder, renderColorDot, renderColorPicker } from "./ColorPicker";
 import { confirmDelete } from "./Confirm";
 import { renderDraft, saveOnEnter, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import type { PageContext, Route } from "./routes";
+import { PATHS_SHOWN, scanEvery } from "./scanEvery";
 
 const TEXT_FIELDS = ["guidance", "label", "description", "color", "icon"] as const;
-const PATHS_SHOWN = 5;
 
 function usedMessage({ notes, objects, unreadable }: ValueUsage): string {
   const more = notes.length - PATHS_SHOWN;
@@ -137,22 +137,6 @@ export function renderValuePage(
   });
   const removeStatus = container.createDiv({ attr: { role: "status" } });
 
-  /** Every note's properties, or an error: deleting on a partial scan could orphan a note's value. */
-  async function scanAll(): Promise<MetadataEntry[]> {
-    const missed: string[] = [];
-    const invalid: string[] = [];
-    const notes = await scanMetadata(context.app,
-      (done, total) => removeStatus.setText(`Checking ${done} of ${total} notes`),
-      context.signal, (path, isInvalid) => (isInvalid ? invalid : missed).push(path));
-    if (invalid.length) {
-      throw new Error(`Not deleted: these notes have invalid properties: ${invalid.slice(0, PATHS_SHOWN).join(", ")}${invalid.length > PATHS_SHOWN ? ` and ${invalid.length - PATHS_SHOWN} more` : ""}. Fix them and try again.`);
-    }
-    if (missed.length) {
-      throw new Error(`Not deleted: ${missed.length} notes could not be read (${missed.slice(0, PATHS_SHOWN).join(", ")}). Try again once Obsidian has indexed the vault.`);
-    }
-    return notes;
-  }
-
   /** Reports a use and answers true. */
   function blocked(dictionary: Dictionary, notes: readonly MetadataEntry[]): boolean {
     const usage = valueUsage(dictionary, route.propertyId, route.optionId, notes, parseYaml);
@@ -169,13 +153,13 @@ export function renderValuePage(
     busy = true;
     remove.disabled = true;
     try {
-      if (blocked(context.snapshot().payload, await scanAll())) return;
+      if (blocked(context.snapshot().payload, await scanEvery(context.app, removeStatus, context.signal))) return;
       removeStatus.setText("");
       const current = find()!.option;
       if (!await confirmDelete(context.app, `Delete value "${current.label || current.value || "New value"}"?`,
         "No note or schema uses it. It is removed from the dictionary.", context.signal)) return;
       // Notes and the dictionary may have changed while the question was open.
-      const notes = await scanAll();
+      const notes = await scanEvery(context.app, removeStatus, context.signal);
       removeStatus.setText("");
       const deleted = await context.update((latest) => blocked(latest, notes)
         ? undefined : removeOption(latest, route.propertyId, route.optionId));

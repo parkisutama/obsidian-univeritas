@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
 import type { AuditNote } from "../domain/Audit";
-import type { Dictionary, PropertyDefinition } from "../domain/Model";
+import type { Dictionary, PropertyDefinition, StorageType } from "../domain/Model";
 import { scanMetadata } from "./MetadataIndex";
 
 export interface VaultValue {
@@ -52,6 +52,35 @@ export function readPropertyTypes(app: App): Map<string, PropertyType> {
     types.clear();
   }
   return types;
+}
+
+const WIDGETS: Record<StorageType, string> = {
+  text: "text", list: "multitext", tags: "tags", number: "number",
+  date: "date", datetime: "datetime", checkbox: "checkbox",
+};
+
+/** Obsidian fixes the type of these itself. */
+const FIXED_TYPES = ["tags", "aliases", "cssclasses"];
+
+export function widgetForStorage(storage: StorageType): string {
+  return WIDGETS[storage];
+}
+
+export function storageForWidget(widget: string | undefined): StorageType | undefined {
+  if (widget === "aliases") return "list";
+  return (Object.keys(WIDGETS) as StorageType[]).find((storage) => WIDGETS[storage] === widget);
+}
+
+export function canSetPropertyType(app: App, key: string): boolean {
+  return typeof typeManager(app)?.setType === "function" && !FIXED_TYPES.includes(normalizedKey(key));
+}
+
+export async function setPropertyType(app: App, key: string, widget: string): Promise<void> {
+  const manager = typeManager(app);
+  if (typeof manager?.setType !== "function" || !canSetPropertyType(app, key)) {
+    throw new Error("Obsidian's property type cannot be changed here.");
+  }
+  await manager.setType(key, widget);
 }
 
 /** One entry per key from notes, Obsidian and the dictionary: managed first, then by note count. */

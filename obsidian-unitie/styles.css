@@ -327,10 +327,6 @@
   color: var(--text-faint);
 }
 
-.unitie-view div.unitie-row {
-  align-items: center;
-}
-
 .unitie-view .unitie-filters {
   display: flex;
   flex-wrap: wrap;
@@ -341,6 +337,13 @@
 .unitie-view .unitie-filters button[aria-pressed="true"] {
   background: var(--background-modifier-active-hover);
   color: var(--text-accent);
+}
+
+.unitie-view .unitie-body li:has(> .unitie-unlisted-value) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
 }
 
 /* A value or property row and its buttons share a line, and wrap in a narrow pane. */

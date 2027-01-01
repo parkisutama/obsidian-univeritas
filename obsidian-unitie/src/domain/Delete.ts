@@ -16,6 +16,15 @@ function normalized(value: string): string {
   return value.normalize("NFC").toLocaleLowerCase();
 }
 
+/** Whether a note's item is this option value, also where it holds a number or boolean. */
+export function valueMatches(value: string, item: unknown): boolean {
+  const wanted = value.normalize("NFC");
+  if (typeof item === "string") return item.normalize("NFC") === wanted;
+  // Spelled differently, "1.0" and 1 are the same number.
+  if (typeof item === "number") return wanted.trim() !== "" && Number(wanted) === item;
+  return typeof item === "boolean" && wanted.toLocaleLowerCase() === String(item);
+}
+
 /** Where a value is used. Anything that cannot be ruled out counts as a use. */
 export function valueUsage(
   dictionary: Dictionary,
@@ -28,15 +37,8 @@ export function valueUsage(
   const option = property?.options.find((entry) => entry.id === optionId);
   if (!property || !option) throw new Error("This value was not found.");
   const key = normalized(property.key);
-  const wanted = option.value.normalize("NFC");
-  /** Notes may hold a number or boolean where the value is text, spelled differently ("1.0" and 1). */
-  const matches = (item: unknown): boolean => {
-    if (typeof item === "string") return item.normalize("NFC") === wanted;
-    if (typeof item === "number") return wanted.trim() !== "" && Number(wanted) === item;
-    return typeof item === "boolean" && wanted.toLocaleLowerCase() === String(item);
-  };
   /** A scalar or a list item. */
-  const holds = (value: unknown): boolean => (Array.isArray(value) ? value : [value]).some(matches);
+  const holds = (value: unknown): boolean => (Array.isArray(value) ? value : [value]).some((item) => valueMatches(option.value, item));
   const sets = (frontmatter: Record<string, unknown>): boolean => Object.entries(frontmatter)
     .some(([name, value]) => normalized(name) === key && holds(value));
 
@@ -65,6 +67,30 @@ export function valueUsage(
 
 export function isUsed(usage: ValueUsage): boolean {
   return usage.notes.length + usage.objects.length + usage.unreadable.length > 0;
+}
+
+/** Where a property is used: notes having its key, and schemas referring to it. */
+export function propertyUsage(
+  dictionary: Dictionary,
+  propertyId: string,
+  notes: readonly AuditNote[],
+): { readonly notes: readonly string[]; readonly objects: readonly string[] } {
+  const property = dictionary.properties.find((entry) => entry.id === propertyId);
+  if (!property) throw new Error("This property was not found.");
+  const key = normalized(property.key);
+  const refers = (usages: Dictionary["base"]): boolean => usages.some((usage) => usage.ref === propertyId);
+  return {
+    notes: notes.filter((note) => Object.keys(note.frontmatter).some((name) => normalized(name) === key))
+      .map((note) => note.path),
+    objects: [...(refers(dictionary.base) ? ["Base schema"] : []),
+      ...dictionary.objects.filter((object) => refers(object.properties)).map((object) => object.name)],
+  };
+}
+
+/** Remove a property and its values. Check propertyUsage first. */
+export function removeProperty(dictionary: Dictionary, propertyId: string): Dictionary {
+  if (!dictionary.properties.some((entry) => entry.id === propertyId)) throw new Error("This property was not found.");
+  return { ...dictionary, properties: dictionary.properties.filter((entry) => entry.id !== propertyId) };
 }
 
 /** Remove an object and its templates. Properties stay; the base schema is not an object. */

@@ -1,0 +1,91 @@
+import { inferStorage } from "../domain/Audit";
+import { addProperty, findProperty } from "../domain/Dictionary";
+import { buildVaultProperties, normalizedKey, readPropertyTypes, scanVault, storageForWidget, type VaultScan }
+  from "../platform/VaultProperties";
+import type { PageContext, Route } from "./routes";
+
+const VALUES_SHOWN = 50;
+
+/** A key the vault has and the dictionary does not manage. */
+export function renderVaultPropertyPage(
+  container: HTMLElement,
+  context: PageContext,
+  route: Extract<Route, { page: "vaultProperty" }>,
+): void {
+  const managed = findProperty(context.snapshot().payload, route.key);
+  if (managed) {
+    container.createEl("p", { text: "This property is now managed." });
+    container.createEl("button", { text: "Open property", attr: { type: "button" } })
+      .addEventListener("click", () => context.go({ page: "property", id: managed.id }));
+    return;
+  }
+
+  const wanted = normalizedKey(route.key);
+  const status = container.createDiv({ cls: "unitie-hint", attr: { role: "status" } });
+  const addStatus = container.createDiv({ attr: { role: "status" } });
+  const facts = container.createDiv();
+  const type = readPropertyTypes(context.app).get(wanted)?.type;
+  facts.createEl("p", { text: `Obsidian type: ${type ?? "unknown"}` });
+
+  /** Undefined when the vault could not be read. */
+  async function scan(): Promise<VaultScan | undefined> {
+    try {
+      const found = await scanVault(context.app,
+        (done, total) => status.setText(`Scanning ${done} of ${total} notes`), context.signal);
+      if (context.signal.aborted) return undefined;
+      status.setText(found.unread ? `${found.unread} notes could not be read, so counts may be low.` : "");
+      const entry = buildVaultProperties(context.snapshot().payload, found.notes, readPropertyTypes(context.app))
+        .find((candidate) => normalizedKey(candidate.key) === wanted);
+      if (!entry) {
+        facts.createEl("p", { text: "This property was not found." });
+        return found;
+      }
+      facts.createEl("p", { text: `${entry.noteCount} ${entry.noteCount === 1 ? "note" : "notes"}` });
+      facts.createEl("h2", { text: "Values used in notes" });
+      if (!entry.values.length) facts.createEl("p", { text: "No values.", cls: "unitie-hint" });
+      const list = facts.createEl("ul");
+      for (const { value, count } of entry.values.slice(0, VALUES_SHOWN)) {
+        list.createEl("li", { text: `${value} · ${count}` });
+      }
+      if (entry.values.length > VALUES_SHOWN) {
+        facts.createEl("p", { text: `${entry.values.length - VALUES_SHOWN} more not shown.`, cls: "unitie-hint" });
+      }
+      return found;
+    } catch (error) {
+      if (!context.signal.aborted) {
+        status.setText(`Could not scan the vault: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      return undefined;
+    }
+  }
+  const scanned = scan();
+
+  context.action("Manage", async () => {
+    try {
+      let storage = storageForWidget(type);
+      if (!storage) {
+        const found = await scanned;
+        if (context.signal.aborted) return;
+        if (!found) throw new Error("Not added: the vault could not be scanned, so the type is unknown.");
+        const held = found.notes.flatMap((note) => Object.entries(note.frontmatter)
+          .filter(([key]) => normalizedKey(key) === wanted).map(([, value]) => value));
+        if (!held.length && !type) throw new Error("This property was not found.");
+        storage = inferStorage(wanted, held);
+      }
+      let id = "";
+      await context.update((latest) => {
+        const existing = findProperty(latest, route.key);
+        if (existing) {
+          id = existing.id;
+          return undefined;
+        }
+        const candidate = addProperty(latest, route.key, route.key, undefined, storage);
+        id = candidate.properties[candidate.properties.length - 1].id;
+        return candidate;
+      });
+      context.go({ page: "property", id });
+    } catch (error) {
+      addStatus.setText(error instanceof Error ? error.message : String(error));
+    }
+  });
+}

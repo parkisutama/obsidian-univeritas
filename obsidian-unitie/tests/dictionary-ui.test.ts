@@ -198,6 +198,14 @@ describe("properties page over the vault", () => {
     expect(page.rows().map((row) => row.focused)).toEqual([false, false, false, true]);
   });
 
+  it("opens an unmanaged property by its key and remembers the row", async () => {
+    const page = open();
+    await page.scanned();
+    page.rows()[2].fire("click");
+    expect(page.go).toHaveBeenCalledWith({ page: "vaultProperty", key: "rating" });
+    expect(page.memory.focus).toBe("vault:rating");
+  });
+
   it("keeps a row focused when the scan redraws the list", async () => {
     const page = open();
     page.rows()[1].focus();

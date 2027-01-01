@@ -1,15 +1,33 @@
+import { isUsed, propertyUsage, removeProperty, valueMatches } from "../domain/Delete";
 import { usedBy } from "../domain/Dictionary";
-import type { PropertyDefinition, ValueOption } from "../domain/Model";
+import type { Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
 import { moveOption, updateProperty } from "../domain/Options";
+import type { MetadataEntry } from "../platform/MetadataIndex";
+import { buildVaultProperties, canSetPropertyType, normalizedKey, readPropertyTypes, scanVault, setPropertyType,
+  widgetForStorage, type VaultScan } from "../platform/VaultProperties";
 import { renderColorDot } from "./ColorPicker";
+import { confirmDelete } from "./Confirm";
 import { keepForm, renderDraft, saveOnEnter, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext, Route } from "./routes";
+import { PATHS_SHOWN, scanEvery } from "./scanEvery";
 
 const STORAGE_TYPES = ["text", "list", "tags", "number", "date", "datetime", "checkbox"];
 const EDITORS = [...STORAGE_TYPES, "select", "multi-select", "relation", "progress"];
 const TEXT_FIELDS = ["description", "guidance", "icon"] as const;
+const VALUES_SHOWN = 50;
+
+const notesCount = (count: number): string => `${count} ${count === 1 ? "note" : "notes"}`;
+
+function usedMessage({ notes, objects }: ReturnType<typeof propertyUsage>): string {
+  const more = notes.length - PATHS_SHOWN;
+  return [
+    "Not deleted: this property is in use.",
+    notes.length ? `Notes: ${notes.slice(0, PATHS_SHOWN).join(", ")}${more > 0 ? ` and ${more} more` : ""}.` : "",
+    objects.length ? `Objects: ${objects.join(", ")}.` : "",
+  ].filter(Boolean).join(" ");
+}
 
 export function renderPropertyPage(
   container: HTMLElement,
@@ -27,6 +45,9 @@ export function renderPropertyPage(
   const status = container.createDiv({ attr: { role: "status" } });
   const draftHolder = container.createDiv();
   const summary = container.createDiv();
+  const scanStatus = container.createDiv({ cls: "unitie-hint", attr: { role: "status" } });
+  const vaultFacts = container.createDiv();
+  const applyStatus = container.createDiv({ attr: { role: "status", tabindex: "-1" } });
   container.createEl("h2", { text: "Values" });
   const hint = container.createEl("p", { cls: "unitie-hint" });
   const list = container.createEl("ul", { cls: "unitie-rows unitie-values" });
@@ -35,6 +56,8 @@ export function renderPropertyPage(
   addForm.createEl("button", { text: "Add option", attr: { type: "submit" } });
   const addStatus = addForm.createDiv({ attr: { role: "status" } });
   const newValue = keepForm(context.memory(), "new-value", { value }, addForm);
+  const unlistedStatus = container.createDiv({ attr: { role: "status" } });
+  const unlisted = container.createDiv();
 
   const settings = container.createEl("details");
   settings.createEl("summary", { text: "Settings" });
@@ -111,7 +134,88 @@ export function renderPropertyPage(
     context.go({ page: "value", propertyId: route.id, optionId, from: route.from });
   }
 
-  function renderValues(focus?: { id: string; step?: -1 | 1 }): void {
+  /** Set once the vault has been read. */
+  let vault: VaultScan | undefined;
+
+  function renderVaultFacts(): void {
+    vaultFacts.empty();
+    const current = find()!;
+    const id = normalizedKey(current.key);
+    const type = readPropertyTypes(context.app).get(id)?.type;
+    const noteCount = vault?.notes.filter((note) => Object.keys(note.frontmatter)
+      .some((key) => normalizedKey(key) === id)).length;
+    const counted = noteCount === undefined ? undefined
+      : `${vault!.unread ? "at least " : ""}${notesCount(noteCount)}`;
+    if (counted) vaultFacts.createEl("p", { text: `Used in ${counted}.` });
+    vaultFacts.createEl("p", { text: `Obsidian type: ${type ?? "unknown"} · Unitie type: ${current.storage}`, cls: "unitie-hint" });
+    const widget = widgetForStorage(current.storage);
+    if (!counted || !type || type === widget || !canSetPropertyType(context.app, current.key)) return;
+    const apply = vaultFacts.createEl("button", { text: "Apply type to Obsidian", attr: { type: "button" } });
+    apply.addEventListener("click", async () => {
+      if (apply.disabled) return;
+      apply.disabled = true;
+      applyStatus.setText("");
+      try {
+        if (!await confirmDelete(context.app, `Set "${current.key}" to ${widget} in Obsidian?`,
+          `This changes how Obsidian shows the property in ${counted}. Note contents are not changed.`,
+          context.signal, "Apply")) return;
+        await setPropertyType(context.app, current.key, widget);
+        renderVaultFacts();
+        applyStatus.setText(`Obsidian type set to ${widget}.`);
+        // The button is gone.
+        applyStatus.focus();
+      } catch (error) {
+        applyStatus.setText(error instanceof Error ? error.message : String(error));
+      } finally {
+        apply.disabled = false;
+      }
+    });
+  }
+
+  /** Values notes hold that are not among the options. */
+  function renderUnlisted(focus?: number): void {
+    unlisted.empty();
+    if (!vault) return;
+    const current = find()!;
+    const id = normalizedKey(current.key);
+    const values = buildVaultProperties(context.snapshot().payload, vault.notes, new Map())
+      .find((entry) => normalizedKey(entry.key) === id)!.values
+      .filter((held) => !current.options.some((option) => valueMatches(option.value, held.raw)));
+    const choices = current.editor === "select" || current.editor === "multi-select";
+    const buttons: HTMLElement[] = [];
+    if (values.length) {
+      unlisted.createEl("h2", { text: "Values in notes without an option" });
+      if (!choices) {
+        unlisted.createEl("p", { cls: "unitie-hint",
+          text: "To add these as options, choose the select or multi-select editor under Settings." });
+      }
+      const rows = unlisted.createEl("ul");
+      for (const { value: held, count } of values.slice(0, VALUES_SHOWN)) {
+        const item = rows.createEl("li");
+        item.createSpan({ text: `${held} · ${count}`, cls: "unitie-unlisted-value" });
+        if (!choices) continue;
+        const add = item.createEl("button", {
+          text: "Add as option", attr: { type: "button", "aria-label": `Add as option: ${held}` },
+        });
+        const index = buttons.push(add) - 1;
+        add.addEventListener("click", async () => {
+          const added = await save((stored) => {
+            if (stored.options.some((option) => option.value === held)) throw new Error("This value already exists.");
+            return { ...stored, options: [...stored.options, { id: crypto.randomUUID(), value: held }] };
+          }, unlistedStatus);
+          if (added) renderValues(undefined, index);
+        });
+      }
+      if (values.length > VALUES_SHOWN) {
+        unlisted.createEl("p", { text: `${values.length - VALUES_SHOWN} more not shown.`, cls: "unitie-hint" });
+      }
+    }
+    if (focus !== undefined) (buttons[Math.min(focus, buttons.length - 1)] ?? value).focus();
+  }
+
+  function renderValues(focus?: { id: string; step?: -1 | 1 }, unlistedFocus?: number): void {
+    renderVaultFacts();
+    renderUnlisted(unlistedFocus);
     list.empty();
     const current = find()!;
     const choices = current.editor === "select" || current.editor === "multi-select";
@@ -188,9 +292,67 @@ export function renderPropertyPage(
       ? "Settings saved. The new value was not added: press Add option." : "Saved.");
   });
 
+  const remove = container.createEl("button", {
+    text: "Delete property", cls: "mod-warning", attr: { type: "button" },
+  });
+  const removeStatus = container.createDiv({ attr: { role: "status" } });
+
+  /** Reports a use and answers true. */
+  function blocked(dictionary: Dictionary, notes: readonly MetadataEntry[]): boolean {
+    const usage = propertyUsage(dictionary, route.id, notes);
+    const used = isUsed({ ...usage, unreadable: [] });
+    if (used) removeStatus.setText(usedMessage(usage));
+    return used;
+  }
+
+  remove.addEventListener("click", async () => {
+    if (remove.disabled) return;
+    if (busy) {
+      removeStatus.setText("A change is already being saved.");
+      return;
+    }
+    busy = true;
+    remove.disabled = true;
+    try {
+      if (blocked(context.snapshot().payload, await scanEvery(context.app, removeStatus, context.signal))) return;
+      removeStatus.setText("");
+      if (!await confirmDelete(context.app, `Delete property "${find()!.label}"?`,
+        "No note or schema uses it. It and its values are removed from the dictionary.", context.signal)) return;
+      // Notes and the dictionary may have changed while the question was open.
+      const notes = await scanEvery(context.app, removeStatus, context.signal);
+      removeStatus.setText("");
+      const deleted = await context.update((latest) => blocked(latest, notes)
+        ? undefined : removeProperty(latest, route.id));
+      if (!deleted) return;
+      context.forget();
+      context.go(route.from?.page === "object" ? route.from : { page: "properties" });
+    } catch (error) {
+      if (!context.signal.aborted) removeStatus.setText(error instanceof Error ? error.message : String(error));
+    } finally {
+      busy = false;
+      remove.disabled = false;
+      if (!context.signal.aborted) remove.focus();
+    }
+  });
+
   saveOnEnter(label, saveButton);
   renderSummary();
   const remembered = context.memory().focus;
   context.memory().focus = undefined;
   renderValues(remembered ? { id: remembered } : undefined);
+
+  void (async () => {
+    try {
+      const found = await scanVault(context.app,
+        (done, total) => scanStatus.setText(`Scanning ${done} of ${total} notes`), context.signal);
+      if (context.signal.aborted) return;
+      vault = found;
+      scanStatus.setText(found.unread ? `${notesCount(found.unread)} could not be read, so counts may be low.` : "");
+      renderVaultFacts();
+      renderUnlisted();
+    } catch (error) {
+      if (context.signal.aborted) return;
+      scanStatus.setText(`Could not scan the vault: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  })();
 }

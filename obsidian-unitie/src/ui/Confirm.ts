@@ -4,7 +4,7 @@ class ConfirmModal extends Modal {
   private confirmed = false;
 
   constructor(app: App, private readonly title: string, private readonly text: string,
-    private readonly done: (confirmed: boolean) => void) {
+    private readonly verb: string, private readonly done: (confirmed: boolean) => void) {
     super(app);
   }
 
@@ -14,7 +14,7 @@ class ConfirmModal extends Modal {
     const buttons = this.contentEl.createDiv({ cls: "modal-button-container" });
     const cancel = buttons.createEl("button", { text: "Cancel", attr: { type: "button" } });
     // The class rather than ButtonComponent.setDestructive(), which is newer than minAppVersion.
-    const confirm = buttons.createEl("button", { text: "Delete", cls: "mod-warning", attr: { type: "button" } });
+    const confirm = buttons.createEl("button", { text: this.verb, cls: this.verb === "Delete" ? "mod-warning" : "mod-cta", attr: { type: "button" } });
     cancel.addEventListener("click", () => this.close());
     confirm.addEventListener("click", () => {
       this.confirmed = true;
@@ -29,11 +29,12 @@ class ConfirmModal extends Modal {
   }
 }
 
-/** Asks before deleting. Only the Delete button answers true; leaving the page closes the dialog. */
-export function confirmDelete(app: App, title: string, text: string, signal: AbortSignal): Promise<boolean> {
+/** Asks before deleting or changing. Only the named button answers true; leaving the page closes the dialog. */
+export function confirmDelete(app: App, title: string, text: string, signal: AbortSignal,
+  verb = "Delete"): Promise<boolean> {
   return new Promise((resolve) => {
     const cancel = (): void => modal.close();
-    const modal: ConfirmModal = new ConfirmModal(app, title, text, (confirmed) => {
+    const modal: ConfirmModal = new ConfirmModal(app, title, text, verb, (confirmed) => {
       signal.removeEventListener("abort", cancel);
       resolve(confirmed && !signal.aborted);
     });

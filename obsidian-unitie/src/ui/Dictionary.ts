@@ -5,7 +5,7 @@ import { buildVaultProperties, normalizedKey, readPropertyTypes, scanVault, type
 import { keepForm } from "./Draft";
 import { renderIcon } from "./IconPicker";
 import { renderRow } from "./List";
-import type { PageContext } from "./routes";
+import type { PageContext, Route } from "./routes";
 
 const FILTERS = {
   all: { label: "All", keeps: (_: VaultProperty, __: boolean) => true },
@@ -61,9 +61,9 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
       .filter((entry) => entry.definition);
   }
 
-  function open(id: string): void {
+  function open(id: string, route: Route = { page: "property", id }): void {
     context.memory().focus = id;
-    context.go({ page: "property", id });
+    context.go(route);
   }
 
   function renderResults(late = false): void {
@@ -89,7 +89,7 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
         title: property ? `${property.label} (${property.key})` : entry.key,
         description: [facts, ...(property ? meaning(dictionary, property) : [])],
         badge: statusOf(entry), id,
-        onOpen: property ? () => open(property.id) : undefined,
+        onOpen: property ? () => open(id) : () => open(id, { page: "vaultProperty", key: entry.key }),
         mark: (button) => { if (property?.icon) renderIcon(button, property.icon); },
       });
       drawn.add(row);

@@ -5,6 +5,7 @@ import type { Snapshot } from "../platform/Store";
 export type Route =
   | { page: "overview" } | { page: "objects" } | { page: "object"; id: string } // id "" = base schema
   | { page: "properties" } | { page: "property"; id: string; from?: Route }
+  | { page: "vaultProperty"; key: string } // a key the dictionary does not manage
   | { page: "value"; propertyId: string; optionId: string; from?: Route }
   | { page: "quality" } | { page: "create" } | { page: "packages" } | { page: "docs" };
 
@@ -61,7 +62,7 @@ export function sectionOf(route: Route): Route["page"] {
   if (route.page === "property" || route.page === "value") {
     return route.from?.page === "object" ? "objects" : "properties";
   }
-  return route.page;
+  return route.page === "vaultProperty" ? "properties" : route.page;
 }
 
 function objectName(id: string, dictionary: Dictionary): string | undefined {
@@ -80,6 +81,8 @@ export function titleOf(route: Route, dictionary: Dictionary): string {
         ?.options.find((entry) => entry.id === route.optionId);
       return option ? option.label || option.value || "New value" : NOT_FOUND;
     }
+    case "vaultProperty":
+      return route.key;
     default:
       return PAGE_TITLES[route.page];
   }
@@ -91,6 +94,8 @@ export function crumbsOf(route: Route, dictionary: Dictionary): Crumb[] {
   switch (route.page) {
     case "object":
       return [crumb({ page: "objects" })];
+    case "vaultProperty":
+      return [crumb({ page: "properties" })];
     case "property": {
       const from = route.from;
       if (from?.page !== "object") return [crumb({ page: "properties" })];
@@ -117,6 +122,8 @@ export function routeKey(route: Route): string {
       return JSON.stringify([route.page, route.id]);
     case "value":
       return JSON.stringify([route.page, route.propertyId, route.optionId]);
+    case "vaultProperty":
+      return JSON.stringify([route.page, route.key.normalize("NFC").toLocaleLowerCase()]);
     default:
       return JSON.stringify([route.page]);
   }

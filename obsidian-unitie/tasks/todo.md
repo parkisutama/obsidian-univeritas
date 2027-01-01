@@ -77,4 +77,4 @@ Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Imp
 - [x] T35 Hapus objek dan nilai yang tidak dipakai
 - [x] T36 Kekurangan kecil yang ditunda
 - [x] T37 Daftar semua properti vault
-- [ ] T38 Detail properti terhadap Obsidian
+- [x] T38 Detail properti terhadap Obsidian

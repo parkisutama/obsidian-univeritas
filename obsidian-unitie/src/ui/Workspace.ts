@@ -9,6 +9,7 @@ import { renderObjectPage } from "./ObjectPage";
 import { renderDictionary } from "./Dictionary";
 import { renderPropertyPage } from "./PropertyPage";
 import { renderValuePage } from "./ValuePage";
+import { renderVaultPropertyPage } from "./VaultPropertyPage";
 import { renderAuditPage } from "./AuditPage";
 import { renderCreateDialog } from "./CreateDialog";
 import { renderGenerator } from "./Generate";
@@ -154,6 +155,7 @@ export class UnitieWorkspace extends ItemView {
       case "packages": renderExchange(page, snapshot, commit); break;
       case "property": renderPropertyPage(page, context, route); break;
       case "value": renderValuePage(page, context, route); break;
+      case "vaultProperty": renderVaultPropertyPage(page, context, route); break;
       default: renderDictionary(page, context);
     }
   }
