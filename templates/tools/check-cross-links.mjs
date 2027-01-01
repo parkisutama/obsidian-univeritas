@@ -17,7 +17,7 @@ import path from "node:path";
 
 const OWNER = "parkisutama";
 const WORKSPACE = "obsidian-univeritas";
-const PLUGINS = ["obsidian-unimian", "obsidian-unisastra", "obsidian-unistoria"];
+const PLUGINS = ["obsidian-unimian", "obsidian-unisastra", "obsidian-unistoria", "obsidian-unitie"];
 const ref = process.argv[2] ?? "HEAD";
 
 const git = (cwd, ...args) =>

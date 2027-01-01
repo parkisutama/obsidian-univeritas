@@ -9,7 +9,7 @@ owner: Parkis Utama
 
 # Extract and release Unitie
 
-Maintainer procedure. The shared repository still tracks Unitie. Its nested workflows cannot run here.
+Maintainer procedure used to extract Unitie. The standalone repository is [parkisutama/obsidian-unitie](https://github.com/parkisutama/obsidian-unitie); the shared repository no longer tracks it. The workspace switch is done; the first Release PR and native acceptance remain open in [open items](open-items.md).
 
 ## 1. Finish integration
 

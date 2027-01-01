@@ -27,6 +27,23 @@ Nothing here blocks the current phase. Add an item when it appears; close it wit
 | DEP-05 | All | `obsidian@1.14.4` sits in `minimumReleaseAgeExclude`; remove the entry once the release is old enough. | closed 2026-10-10: exclusion removed in all three; installs pass |
 | DEP-06 | All | TypeScript 7 is held back by stable `typescript-eslint` peer support; ESLint 10 is held back by plugins bundled with `eslint-plugin-obsidianmd`. Track [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940). | open; `typescript-eslint` 8.72.2 requires TypeScript `<6.1.0`; on 2026-11-17 `pnpm peers check` showed ESLint 10 conflicts in `eslint-plugin-import`, `eslint-plugin-react`, and `@microsoft/eslint-plugin-sdl` |
 
+## Lint and release template findings
+
+Recorded 2027-01-01 from an audit of the Obsidian lint setup and the shared release template. These are discussion items; nothing was changed yet.
+
+| ID | Plugin | Item | State |
+| --- | --- | --- | --- |
+| LNT-01 | Unimian, Unistoria | `eslint.config.mjs` treats `obsidianmd.configs.recommended` as an object, but it is an array in `eslint-plugin-obsidianmd` 0.4.2 and 0.6.0. The filter produces no rules, so `lint:obsidian` checks only `manifest.json` and `LICENSE`; `eslint --print-config src/main.ts` reports 0 `obsidianmd/*` rules. Fixing the config exposes 7 `no-static-styles-assignment` errors and 54 warnings in Unimian, and 14 warnings in Unistoria. Decide the shared config and how to handle the errors. | open; 2027-01-01 audit |
+| LNT-02 | Unisastra, Unistoria | Tool versions still lag the standard (`eslint-plugin-obsidianmd` 0.4.2, `@eslint/json` 0.14.0, Biome 2.5.15, rumdl 0.2.78) and both use the old `PlainTextParser` deep import. Unisastra's explicit rule list and `ui/sentence-case` severity diverge from the 0.6 recommended config. Decide the upgrade and rule policy. | open; 2027-01-01 audit |
+| LNT-03 | All | `templates/plugin/` has no shared `eslint.config.mjs`, and conformance does not verify that any `obsidianmd/*` rule is active. This let the silent no-op pass CI. Decide whether to ship the shared config and add an `eslint --print-config` assertion. | open; 2027-01-01 audit |
+| LNT-04 | All | Plugin copies of `conformance/standard.test.mjs` have drifted from the template. Local `pnpm run conformance` passes in Unisastra and Unistoria although the template fails 2 and 3 checks, and Unimian's copy lacks the newer release checks. Decide how copies are synced and guarded. | open; 2027-01-01 audit |
+| LNT-05 | Workspace | `.github/workflows/docs.yml` pins `rumdl@0.2.78`, while Unitie/Unimian and conformance use `0.3.x`. With 0.3.11, `docs/unisastra/for-users/install-unisastra.md` reports six `MD076` findings. Decide whether to bump the docs lint and fix the file. | open; 2027-01-01 audit |
+| REL-01 | All | Release workflows drifted from `templates/plugin/.github/workflows/release.yml`. Unimian and Unistoria lack concurrency, the `main` guard, tag checkout and SHA verification; Unisastra uses a custom workflow with a fragile `GITHUB_SHA` check. Only Unitie matches the template. Decide the single standard and whether Unisastra's release-source script stays. | open; 2027-01-01 audit |
+| REL-02 | Unistoria | `.release-please-manifest.json` holds `0.0.0`, but `release-please-config.json` lacks `"initial-version": "0.0.1"`. The next Release PR would propose `1.0.0` instead of `0.0.1`. | open; 2027-01-01 audit |
+| REL-03 | All | Action pins in `templates/plugin/` lag the plugin repositories (`release-please-action` v5.0.0 vs v5.0.4, `pnpm/action-setup` v6.1.0 vs v6.1.1, `actions/setup-node` v7.1.0 vs v7.2.0). Dependabot runs only in plugins, so reapplying the template would downgrade actions. Decide how the master copies stay current. | open; 2027-01-01 audit |
+| REL-04 | Workspace | The standard refers to stale facts: the new-plugin checklist names `obsidian-unistoria` as the conforming example even though it fails template conformance and has inactive lint; it says workflows are identical; it says only the publishing job has `contents: write` although the release-please job also needs it. `docs/implementation-plan.md` still says nothing is applied and describes draft releases. Decide the edits. | open; 2027-01-01 audit |
+| REL-05 | All | Template Dependabot ignores only exact pins. Caret tool lines bounded by conformance (`eslint-plugin-obsidianmd` `^0.6`, `rumdl` `^0.3`, others) can still receive PRs that fail CI. Decide whether to ignore those lines or keep them as prompts to update the standard. | open; 2027-01-01 audit |
+
 ## Working arrangement
 
 | ID | Plugin | Item | State |
@@ -133,7 +150,7 @@ The earlier “All” records cover the three original repositories.
 | ID | Plugin | Item | State |
 | --- | --- | --- | --- |
 | WRK-04 | Unitie | Reconcile strict type and lint findings, source headers and the tracked stylesheet after parallel work merges. Check licensing of development references before publishing history. | open |
-| TMP-09 | Unitie | [Extract the tracked folder](unitie-extraction.md), set the split bootstrap commit, configure GitHub and verify the first Release PR. | open |
+| TMP-09 | Unitie | [Extract the tracked folder](unitie-extraction.md), set the split bootstrap commit, configure GitHub and verify the first Release PR. | open; 2027-01-01: split repository and bootstrap configured (12c9bf3), tracked subtree removed and workspace switched; first Release PR not merged |
 | VER-27 | Unitie | [Native acceptance](native-acceptance-checklists.md#unitie) of the distribution on 1.14.4 including mobile and popout. | open |
 
 ## Temporary states

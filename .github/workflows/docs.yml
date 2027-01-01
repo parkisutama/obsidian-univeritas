@@ -50,4 +50,9 @@ jobs:
           repository: parkisutama/obsidian-unistoria
           path: obsidian-unistoria
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: parkisutama/obsidian-unitie
+          path: obsidian-unitie
+          persist-credentials: false
       - run: node templates/tools/check-cross-links.mjs
