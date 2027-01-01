@@ -130,7 +130,7 @@ export function parseDictionary(value: unknown): Dictionary {
     if (!entity(template) || !text(template.name) || !text(template.objectId)
       || typeof template.markdown !== "string") throw new Error("Invalid Unitie template.");
   }
-  if (!(base as unknown[]).every(usage)) throw new Error("Invalid base schema.");
+  if (!(base as unknown[]).every(usage)) throw new Error("Invalid Note standard.");
 
   const dictionary = value as unknown as Dictionary;
   const byId = new Map(dictionary.properties.map((property) => [property.id, property]));

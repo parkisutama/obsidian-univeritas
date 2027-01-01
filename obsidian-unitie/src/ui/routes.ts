@@ -3,7 +3,8 @@ import type { Dictionary } from "../domain/Model";
 import type { Snapshot } from "../platform/Store";
 
 export type Route =
-  | { page: "overview" } | { page: "objects" } | { page: "object"; id: string } // id "" = base schema
+  | { page: "overview" } | { page: "objects" } | { page: "object"; id: string }
+  | { page: "standard" } // the properties every note gets, dictionary.base
   | { page: "properties" } | { page: "property"; id: string; from?: Route }
   | { page: "vaultProperty"; key: string } // a key the dictionary does not manage
   | { page: "value"; propertyId: string; optionId: string; from?: Route }
@@ -46,10 +47,11 @@ export interface PageContext {
 
 export const PAGE_TITLES = {
   overview: "Overview",
-  objects: "Objects",
   properties: "Properties",
-  quality: "Data quality",
+  standard: "Note standard",
+  objects: "Objects",
   create: "Create note",
+  quality: "Data quality",
   packages: "Packages",
   docs: "Documentation",
 } as const;
@@ -60,13 +62,13 @@ const NOT_FOUND = "Not found";
 export function sectionOf(route: Route): Route["page"] {
   if (route.page === "object") return "objects";
   if (route.page === "property" || route.page === "value") {
-    return route.from?.page === "object" ? "objects" : "properties";
+    return route.from ? sectionOf(route.from) : "properties";
   }
   return route.page === "vaultProperty" ? "properties" : route.page;
 }
 
 function objectName(id: string, dictionary: Dictionary): string | undefined {
-  return id === "" ? "Base schema" : dictionary.objects.find((object) => object.id === id)?.name;
+  return dictionary.objects.find((object) => object.id === id)?.name;
 }
 
 /** A route's title; ids the dictionary no longer has give "Not found". */
@@ -98,6 +100,7 @@ export function crumbsOf(route: Route, dictionary: Dictionary): Crumb[] {
       return [crumb({ page: "properties" })];
     case "property": {
       const from = route.from;
+      if (from?.page === "standard") return [crumb(from)];
       if (from?.page !== "object") return [crumb({ page: "properties" })];
       const root = crumb({ page: "objects" });
       return objectName(from.id, dictionary) === undefined ? [root] : [root, crumb(from)];

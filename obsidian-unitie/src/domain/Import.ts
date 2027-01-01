@@ -20,7 +20,7 @@ export function parsePackage(text: string): Dictionary {
 function validate(dictionary: Dictionary): Dictionary {
   for (const usage of dictionary.base) {
     const property = dictionary.properties.find((entry) => entry.id === usage.ref);
-    if (!property) throw new Error("Unknown base property.");
+    if (!property) throw new Error("Unknown Note standard property.");
     validateDefault(property, usage);
   }
   for (const object of dictionary.objects) effectiveSchema(dictionary, object);
@@ -95,7 +95,7 @@ export function mergePackage(
   }
   const candidate = {
     properties,
-    base: combine(local.base, incoming.base.map(mapUsage), (entry) => entry.ref, "Base usage"),
+    base: combine(local.base, incoming.base.map(mapUsage), (entry) => entry.ref, "Note standard usage"),
     objects: combine(local.objects, incoming.objects.map((entry) => ({ ...entry, properties: entry.properties.map(mapUsage) })), (entry) => entry.id, "Object"),
     templates: combine(local.templates, incoming.templates, (entry) => entry.id, "Template"),
   };

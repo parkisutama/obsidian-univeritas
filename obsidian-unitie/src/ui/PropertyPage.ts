@@ -325,7 +325,7 @@ export function renderPropertyPage(
         ? undefined : removeProperty(latest, route.id));
       if (!deleted) return;
       context.forget();
-      context.go(route.from?.page === "object" ? route.from : { page: "properties" });
+      context.go(route.from ?? { page: "properties" });
     } catch (error) {
       if (!context.signal.aborted) removeStatus.setText(error instanceof Error ? error.message : String(error));
     } finally {

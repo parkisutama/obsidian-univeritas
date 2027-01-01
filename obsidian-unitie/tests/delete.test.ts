@@ -37,13 +37,13 @@ describe("value usage", () => {
     expect(usage(dictionary, [{ topics: [1] }], "t", "x").notes).toEqual(["0.md"]);
   });
 
-  it("finds schema defaults on objects and the base schema", () => {
+  it("finds schema defaults on objects and the Note standard", () => {
     const object = { ...dictionary, objects: [{ ...dictionary.objects[0], properties: [{ ref: "s", defaultOption: "a" }] }] };
     expect(usage(object).objects).toEqual(["Project"]);
     const base = { ...dictionary, base: [{ ref: "t", defaultValue: ["1"] }] };
-    expect(usage(base, [], "t", "x").objects).toEqual(["Base schema"]);
+    expect(usage(base, [], "t", "x").objects).toEqual(["Note standard"]);
     const scalar = { ...dictionary, base: [{ ref: "s", defaultValue: "planned" }] };
-    expect(usage(scalar).objects).toEqual(["Base schema"]);
+    expect(usage(scalar).objects).toEqual(["Note standard"]);
   });
 
   it("finds a template that sets it and names its object", () => {
@@ -74,7 +74,7 @@ describe("removing", () => {
     expect(() => parseDictionary(result)).not.toThrow();
   });
 
-  it("never removes the base schema or an unknown object", () => {
+  it("never removes the Note standard or an unknown object", () => {
     expect(() => removeObject(dictionary, "")).toThrow();
     expect(() => removeObject(dictionary, "gone")).toThrow();
   });

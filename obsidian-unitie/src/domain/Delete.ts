@@ -6,7 +6,7 @@ import { updateProperty } from "./Options";
 export interface ValueUsage {
   /** Paths of the notes holding the value. */
   readonly notes: readonly string[];
-  /** Names of the objects (or "Base schema") whose schema, marker or template sets it. */
+  /** Names of the objects (or "Note standard") whose schema, marker or template sets it. */
   readonly objects: readonly string[];
   /** Objects whose template frontmatter cannot be read, so it may set the value. */
   readonly unreadable: readonly string[];
@@ -43,7 +43,7 @@ export function valueUsage(
     .some(([name, value]) => normalized(name) === key && holds(value));
 
   const objects = new Set<string>();
-  const schemas = [{ name: "Base schema", usages: dictionary.base },
+  const schemas = [{ name: "Note standard", usages: dictionary.base },
     ...dictionary.objects.map((object) => ({ name: object.name, usages: object.properties }))];
   for (const { name, usages } of schemas) {
     if (usages.some((usage) => usage.ref === propertyId && (usage.defaultOption === optionId
@@ -82,7 +82,7 @@ export function propertyUsage(
   return {
     notes: notes.filter((note) => Object.keys(note.frontmatter).some((name) => normalized(name) === key))
       .map((note) => note.path),
-    objects: [...(refers(dictionary.base) ? ["Base schema"] : []),
+    objects: [...(refers(dictionary.base) ? ["Note standard"] : []),
       ...dictionary.objects.filter((object) => refers(object.properties)).map((object) => object.name)],
   };
 }
@@ -93,7 +93,7 @@ export function removeProperty(dictionary: Dictionary, propertyId: string): Dict
   return { ...dictionary, properties: dictionary.properties.filter((entry) => entry.id !== propertyId) };
 }
 
-/** Remove an object and its templates. Properties stay; the base schema is not an object. */
+/** Remove an object and its templates. Properties stay; the Note standard is not an object. */
 export function removeObject(dictionary: Dictionary, objectId: string): Dictionary {
   if (!dictionary.objects.some((object) => object.id === objectId)) throw new Error("This object was not found.");
   return {

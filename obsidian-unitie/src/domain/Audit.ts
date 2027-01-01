@@ -17,7 +17,7 @@ export type AuditFinding =
 export interface PropertyAudit {
   readonly propertyId: string;
   readonly key: string;
-  /** Number of schema usages across the base schema and all objects. */
+  /** Number of schema usages across the Note standard and all objects. */
   readonly schemaCount: number;
   /** Number of scanned notes with this key, regardless of whether it is in their schema. */
   readonly noteCount: number;

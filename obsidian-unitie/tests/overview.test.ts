@@ -55,8 +55,9 @@ describe("overview page", () => {
       return [button.children[0].children[0].text, go.mock.lastCall![0].page];
     });
     expect(opened).toEqual([
-      ["Objects", "objects"], ["Properties", "properties"], ["Missing description", "properties"],
-      ["Data quality", "quality"], ["Create note", "create"], ["Packages", "packages"], ["Documentation", "docs"],
+      ["Properties", "properties"], ["Note standard", "standard"], ["Objects", "objects"],
+      ["Missing description", "properties"], ["Create note", "create"], ["Data quality", "quality"],
+      ["Packages", "packages"], ["Documentation", "docs"],
     ]);
   });
 

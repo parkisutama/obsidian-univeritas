@@ -23,9 +23,10 @@ const dictionary: Dictionary = {
   ],
 };
 
+/** id "" renders the Note standard. */
 function render(id = "p", memory: PageMemory = {}) {
   const page = fakeContext(dictionary, memory);
-  renderObjectPage(page.element, page.context, { page: "object", id });
+  renderObjectPage(page.element, page.context, id ? { page: "object", id } : { page: "standard" });
   const all = () => page.root.all();
   const rows = () => all().filter((element) => element.classes.includes("unitie-row"));
   const order = () => rows().map((row) => row.dataset.rowId);
@@ -175,8 +176,21 @@ describe("object page", () => {
     expect(root.button("Edit object").focused).toBe(true);
   });
 
-  it("shows which objects the base schema affects", () => {
-    const { root, order } = render("");
+  it("marks the properties inherited from the Note standard and opens it", () => {
+    const { root, rows, go } = render();
+    expect(rows().map((row) => row.texts().includes("Note standard"))).toEqual([true, false]);
+    root.button("Open Note standard").fire("click");
+    expect(go).toHaveBeenCalledWith({ page: "standard" });
+  });
+
+  it("says where the Note standard goes and which objects it affects", () => {
+    const { root, order, rows, go } = render("");
+    expect(root.texts()).toContain(
+      "These properties go into every note created with Unitie, on top of each object's own.");
+    expect(rows()[0].texts()).not.toContain("Note standard");
+    expect(root.all().some((element) => element.text === "Open Note standard")).toBe(false);
+    rows()[0].fire("click");
+    expect(go).toHaveBeenCalledWith({ page: "property", id: "s", from: { page: "standard" } });
     expect(root.texts()).toContain("Affects Project, Task.");
     expect(order()).toEqual(["s"]);
     expect(root.all().filter((element) => element.tag === "h2").map((element) => element.text)).toEqual(["Properties"]);
@@ -259,7 +273,7 @@ describe("deleting an object", () => {
     return { ...page, button, answer };
   }
 
-  it("is not offered for the base schema", () => {
+  it("is not offered for the Note standard", () => {
     expect(render("").buttons("Delete object")).toEqual([]);
   });
 
@@ -330,6 +344,15 @@ describe("object page forms", () => {
     page.run("Add property");
     expect(page.root.texts()).toContain("No properties are defined yet.");
     expect(page.root.all().some((element) => element.tag === "select")).toBe(false);
+    page.root.button("Go to Properties").fire("click");
+    expect(page.go).toHaveBeenCalledWith({ page: "properties" });
+  });
+
+  it("points the Note standard to Properties first when none is defined", () => {
+    const page = fakeContext(emptyDictionary());
+    renderObjectPage(page.element, page.context, { page: "standard" });
+    expect(page.root.texts()).toContain("Define properties first.");
+    expect(page.actions.size).toBe(0);
     page.root.button("Go to Properties").fire("click");
     expect(page.go).toHaveBeenCalledWith({ page: "properties" });
   });

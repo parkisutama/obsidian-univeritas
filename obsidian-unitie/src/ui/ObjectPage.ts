@@ -5,24 +5,26 @@ import { confirmDelete } from "./Confirm";
 import { renderDraft } from "./Draft";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
+import { renderPropertiesFirst } from "./PropertiesFirst";
 import type { PageContext, Route } from "./routes";
 import { renderUsageForm, usageFormName } from "./UsageForm";
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 /**
- * One object's schema, or the base schema (id ""). Each part re-renders on its own, so text typed
+ * One object's schema, or the Note standard (dictionary.base). Each part re-renders on its own, so text typed
  * into another part (the template above all) stays in its field.
  */
 export function renderObjectPage(
   container: HTMLElement,
   context: PageContext,
-  route: Extract<Route, { page: "object" }>,
+  route: Extract<Route, { page: "object" | "standard" }>,
 ): void {
+  const isStandard = route.page === "standard";
+  const id = route.page === "object" ? route.id : "";
   const find = (): ObjectDefinition | undefined =>
-    context.snapshot().payload.objects.find((entry) => entry.id === route.id);
-  const isBase = route.id === "";
-  if (!isBase && !find()) {
+    context.snapshot().payload.objects.find((entry) => entry.id === id);
+  if (!isStandard && !find()) {
     container.createEl("p", { text: "This object was not found." });
     return;
   }
@@ -40,29 +42,42 @@ export function renderObjectPage(
   }
 
   const localUsages = (dictionary: Dictionary): readonly PropertyUsage[] =>
-    isBase ? dictionary.base : find()!.properties;
+    isStandard ? dictionary.base : find()!.properties;
   const effective = (): PropertyUsage[] => {
     const dictionary = context.snapshot().payload;
-    return isBase ? [...dictionary.base] : effectiveSchema(dictionary, find()!);
+    return isStandard ? [...dictionary.base] : effectiveSchema(dictionary, find()!);
   };
   const saveUsages = (change: (local: readonly PropertyUsage[]) => readonly PropertyUsage[]): Promise<void> =>
     save((dictionary) => {
       const next = change(localUsages(dictionary));
-      return isBase
+      return isStandard
         ? { ...dictionary, base: next }
         : { ...dictionary, objects: dictionary.objects.map((entry) =>
-          entry.id === route.id ? { ...entry, properties: next } : entry) };
+          entry.id === id ? { ...entry, properties: next } : entry) };
     });
 
   const summary = container.createDiv();
   const editHolder = container.createDiv();
   container.createEl("h2", { text: "Properties" });
-  if (isBase) {
+  if (isStandard) {
+    container.createEl("p", {
+      text: "These properties go into every note created with Unitie, on top of each object's own.",
+      cls: "unitie-hint",
+    });
     const names = context.snapshot().payload.objects.map((entry) => entry.name);
     container.createEl("p", {
       text: names.length ? `Affects ${names.join(", ")}.` : "Applies to future objects.", cls: "unitie-hint",
     });
   }
+  /** The refs an object inherits; none on the Note standard's own page. */
+  const inherited = new Set(isStandard ? [] : context.snapshot().payload.base.map((usage) => usage.ref));
+  if (inherited.size) {
+    container.createEl("p", { text: "Properties marked Note standard go into every note.", cls: "unitie-hint" });
+    container.createEl("button", { text: "Open Note standard", attr: { type: "button" } })
+      .addEventListener("click", () => context.go({ page: "standard" }));
+  }
+  const hasProperties = context.snapshot().payload.properties.length > 0;
+  if (isStandard && !hasProperties) renderPropertiesFirst(container, context);
   const status = container.createDiv({ attr: { role: "status" } });
   const addForm = container.createEl("form");
   addForm.hidden = true;
@@ -96,7 +111,7 @@ export function renderObjectPage(
     list.empty();
     const dictionary = context.snapshot().payload;
     const usages = effective();
-    hint.hidden = usages.length > 0;
+    hint.hidden = usages.length > 0 || (isStandard && !hasProperties);
     for (const [index, usage] of usages.entries()) {
       const definition = dictionary.properties.find((entry) => entry.id === usage.ref);
       if (!definition) continue;
@@ -104,6 +119,7 @@ export function renderObjectPage(
         title: `${definition.label} (${definition.key})`,
         description: definition.description || definition.guidance,
         id: definition.id,
+        ...(inherited.has(usage.ref) ? { badge: "Note standard" } : {}),
         onOpen: () => {
           context.memory().focus = definition.id;
           context.go({ page: "property", id: definition.id, from: route });
@@ -156,7 +172,6 @@ export function renderObjectPage(
     }
   }
 
-  const hasProperties = context.snapshot().payload.properties.length > 0;
   let first: HTMLElement;
   let picker: HTMLSelectElement | undefined;
   let submit: HTMLButtonElement | undefined;
@@ -197,7 +212,8 @@ export function renderObjectPage(
     }
   });
 
-  const addProperty = context.action("Add property", () => {
+  // With nothing to add, the Note standard only points to Properties.
+  const addProperty = isStandard && !hasProperties ? undefined : context.action("Add property", () => {
     addForm.hidden = false;
     first.focus();
   });
@@ -212,7 +228,7 @@ export function renderObjectPage(
   const remembered = context.memory().focus;
   context.memory().focus = undefined;
   renderProperties(remembered ? { ref: remembered } : undefined);
-  if (isBase) return;
+  if (isStandard) return;
 
   container.createEl("h2", { text: "Guidance" });
   const guidance = container.createEl("p");
@@ -244,7 +260,7 @@ export function renderObjectPage(
   if (context.memory().forms?.["edit-object"]) openEdit(edit);
 
   container.createEl("h2", { text: "Template" });
-  const currentTemplate = () => context.snapshot().payload.templates.find((entry) => entry.objectId === route.id);
+  const currentTemplate = () => context.snapshot().payload.templates.find((entry) => entry.objectId === id);
   const templateForm = container.createEl("form");
   const draftHolder = templateForm.createDiv();
   const body = templateForm.createEl("label", { text: "Markdown template" }).createEl("textarea");
@@ -270,7 +286,7 @@ export function renderObjectPage(
     templateStatus.setText("");
     try {
       const template = currentTemplate();
-      const updated = { id: template?.id ?? crypto.randomUUID(), objectId: route.id,
+      const updated = { id: template?.id ?? crypto.randomUUID(), objectId: id,
         name: template?.name ?? find()!.name, markdown: body.value };
       await save((dictionary) => ({ ...dictionary, templates: template
         ? dictionary.templates.map((entry) => entry.id === template.id ? updated : entry)
@@ -300,7 +316,7 @@ export function renderObjectPage(
       if (busy) throw new Error("A change is already being saved.");
       busy = true;
       try {
-        await context.update((latest) => removeObject(latest, route.id));
+        await context.update((latest) => removeObject(latest, id));
       } finally {
         busy = false;
       }

@@ -113,7 +113,7 @@ describe("property page against the vault", () => {
     page.root.button("Delete property").fire("click");
     await vi.waitFor(() => expect(page.text()).toContain("Not deleted: this property is in use."));
     expect(page.text()).toContain("Notes: a.md, b.md, c.md.");
-    expect(page.text()).toContain("Objects: Base schema, Project.");
+    expect(page.text()).toContain("Objects: Note standard, Project.");
     expect(page.save).not.toHaveBeenCalled();
   });
 
@@ -143,7 +143,7 @@ describe("property page against the vault", () => {
     await vi.waitFor(() => expect(Modal.last?.isOpen).toBe(true));
     page.replace({ ...dictionary, base: [{ ref: "s" }] });
     await answer("Delete");
-    await vi.waitFor(() => expect(page.text()).toContain("Objects: Base schema."));
+    await vi.waitFor(() => expect(page.text()).toContain("Objects: Note standard."));
     expect(page.save).not.toHaveBeenCalled();
   });
 

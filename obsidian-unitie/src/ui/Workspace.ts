@@ -148,7 +148,8 @@ export class UnitieWorkspace extends ItemView {
     switch (route.page) {
       case "overview": renderOverviewPage(page, context); break;
       case "objects": renderObjectsPage(page, context); break;
-      case "object": renderObjectPage(page, context, route); break;
+      case "object":
+      case "standard": renderObjectPage(page, context, route); break;
       case "quality": renderAuditPage(page, this.host, snapshot, commit, signal, context.action); break;
       case "create": renderCreateDialog(page, this.host, snapshot.payload, context); break;
       case "docs": renderGenerator(page, this.host, this.directory, snapshot.payload, context.action); break;

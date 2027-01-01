@@ -41,9 +41,16 @@ describe("routes", () => {
     expect(labels({ page: "property", id: "s", from: { page: "object", id: "gone" } })).toEqual(["Objects"]);
   });
 
-  it("title the base schema and the fixed pages", () => {
-    expect(titleOf({ page: "object", id: "" }, d)).toBe("Base schema");
-    expect(labels({ page: "property", id: "s", from: { page: "object", id: "" } })).toEqual(["Objects", "Base schema"]);
+  it("title the Note standard and the fixed pages", () => {
+    expect(titleOf({ page: "standard" }, d)).toBe("Note standard");
+    expect(labels({ page: "standard" })).toEqual([]);
+    expect(sectionOf({ page: "standard" })).toBe("standard");
+    const property: Route = { page: "property", id: "s", from: { page: "standard" } };
+    expect(labels(property)).toEqual(["Note standard"]);
+    expect(sectionOf(property)).toBe("standard");
+    const deeper: Route = { page: "value", propertyId: "s", optionId: "h", from: { page: "standard" } };
+    expect(labels(deeper)).toEqual(["Note standard", "Status"]);
+    expect(sectionOf(deeper)).toBe("standard");
     expect(titleOf({ page: "quality" }, d)).toBe("Data quality");
     expect(titleOf({ page: "docs" }, d)).toBe("Documentation");
   });
@@ -60,6 +67,6 @@ describe("routes", () => {
   it("key a page the same whatever it was opened from", () => {
     expect(routeKey(value)).toBe(routeKey({ page: "value", propertyId: "s", optionId: "h" }));
     expect(routeKey(value)).not.toBe(routeKey({ page: "property", id: "s" }));
-    expect(routeKey({ page: "object", id: "p" })).not.toBe(routeKey({ page: "object", id: "" }));
+    expect(routeKey({ page: "object", id: "p" })).not.toBe(routeKey({ page: "standard" }));
   });
 });

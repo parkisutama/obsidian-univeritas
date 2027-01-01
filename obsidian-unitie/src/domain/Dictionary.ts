@@ -49,7 +49,7 @@ export function searchProperties(dictionary: Dictionary, query: string): readonl
   return searchByName(dictionary.properties, query);
 }
 
-/** Names of the objects whose schema, including the base schema, contains the property. */
+/** Names of the objects whose schema, including the Note standard, contains the property. */
 export function usedBy(dictionary: Dictionary, propertyId: string): readonly string[] {
   return dictionary.objects.filter((object) => [...dictionary.base, ...object.properties]
     .some((usage) => usage.ref === propertyId)).map((object) => object.name);

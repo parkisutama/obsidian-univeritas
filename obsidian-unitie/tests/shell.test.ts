@@ -23,7 +23,8 @@ function setup() {
   return { root, go, shell, sidebar, heading, current };
 }
 
-const sections = ["Overview", "Objects", "Properties", "Data quality", "Create note", "Packages", "Documentation"];
+const sections = ["Overview", "Properties", "Note standard", "Objects", "Create note", "Data quality",
+  "Packages", "Documentation"];
 
 describe("workspace shell", () => {
   it("offers the same sections as sidebar buttons and as a dropdown", () => {

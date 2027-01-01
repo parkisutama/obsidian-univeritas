@@ -45,12 +45,14 @@ Ketika anggota baru bertanya kapan memakai *On hold*, ia membuka nilai itu dari 
 
 ID stabil menghubungkan definisi di dalam paket. Kunci dan nilai tersimpan menghubungkan kamus dengan frontmatter. Mengubah label **Status** menjadi **Tahap pekerjaan** hanya memperbarui tampilan. Mengganti kunci `status` atau nilai tersimpan `Done` memerlukan migrasi data terpisah.
 
-### Skema bersama dan skema objek
+### Note standard dan skema objek
 
-- Vault dapat memiliki satu skema dasar opsional untuk seluruh catatan yang dibuat melalui Unitie. Pengguna memilih properti bersama, misalnya `type`, `owner`, dan `tags`.
-- Skema objek menambahkan referensi properti. Jika properti dasar dipilih lagi, editor membuka pemakaian yang sudah ada. Hasil akhir hanya memuat satu kunci.
-- Urutan awal mengikuti skema dasar lalu skema objek. Setiap objek dapat menyimpan urutan dan nilai awal sendiri. Nilai awal harus sesuai dengan tipe dan pilihan global.
-- Perubahan skema dasar menampilkan daftar objek terdampak sebelum disimpan. Catatan lama tetap utuh.
+Unitie meningkatkan pengalaman Obsidian, bukan membuat sistem skema baru. Unitie menyediakan dan mengelola properti. Objek menstandarkan cara catatan dari satu jenis dibuat. Urutannya: properti didefinisikan dulu, objek kemudian. Pengisian otomatis stempel waktu dan judul adalah tugas plugin Linter, sehingga Unitie tidak menambah isian otomatis, preset, atau pembuat frontmatter.
+
+- **Note standard** adalah standar metadata untuk semua catatan, misalnya `created`, `modified`, dan `tags`. Ia bukan objek setingkat Project atau Task, punya halaman sendiri, dan propertinya masuk ke setiap catatan yang dibuat melalui Unitie, ditambah properti milik objeknya. Format data tersimpannya tetap `base`.
+- Skema objek menambahkan referensi properti. Halaman objek menandai properti warisan dari Note standard dan menyediakan jalan membukanya. Jika properti warisan dipilih lagi, editor membuka pemakaian yang sudah ada. Hasil akhir hanya memuat satu kunci.
+- Urutan awal mengikuti Note standard lalu skema objek. Setiap objek dapat menyimpan urutan dan nilai awal sendiri. Nilai awal harus sesuai dengan tipe dan pilihan global.
+- Halaman Note standard menampilkan daftar objek terdampak. Catatan lama tetap utuh.
 - Penanda jenis dapat dikonfigurasi. Contoh awal memakai `type: project`. Jika jenis tidak dikenali, kamus global tetap tersedia. Unitie tidak menebak jenis dari nama file.
 
 ### Batas definisi global
@@ -66,13 +68,16 @@ Unitie dibuka sebagai tab Obsidian. Pengaturan plugin memuat preferensi umum. Se
 | Halaman | Pertanyaan utama | Tindakan utama |
 | --- | --- | --- |
 | Ringkasan | Apa saja yang sudah didefinisikan dan perlu ditinjau? | Buka kamus |
-| Objek | Jenis catatan apa yang tersedia? | Buat jenis objek |
-| Detail objek | Properti dan templat apa yang digunakan? | Tambah properti |
 | Properti | Apakah definisi yang saya perlukan sudah ada? | Cari atau buat properti |
 | Detail properti | Apa artinya dan siapa yang terdampak jika diubah? | Kelola pilihan |
 | Detail nilai | Kapan nilai ini digunakan? | Edit panduan dan tampilan |
+| Note standard | Properti apa yang masuk ke setiap catatan? | Tambah properti |
+| Objek | Jenis catatan apa yang tersedia? | Buat jenis objek |
+| Detail objek | Properti dan templat apa yang digunakan, dan mana yang diwarisi? | Tambah properti |
 | Kualitas data | Apa yang belum konsisten? | Bandingkan temuan |
 | Impor dan ekspor | Apa yang akan dipindahkan atau berubah? | Tinjau paket |
+
+Urutan menu dan daftar bagian: Ringkasan, Properti, Note standard, Objek, Buat catatan, Kualitas data, Paket, Dokumentasi. Selama kamus belum punya properti, halaman Note standard dan Objek mengarahkan ke Properti lebih dulu.
 
 ### Contoh halaman fokus
 

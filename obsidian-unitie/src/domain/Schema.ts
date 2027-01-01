@@ -1,6 +1,6 @@
 import type { Dictionary, ObjectDefinition, PropertyDefinition, PropertyUsage, PropertyValue } from "./Model";
 
-/** Return the base schema followed by object-only properties, once per property ID. */
+/** Return the Note standard (base) followed by object-only properties, once per property ID. */
 export function effectiveSchema(dictionary: Dictionary, object: ObjectDefinition): PropertyUsage[] {
   const properties = new Map(dictionary.properties.map((property) => [property.id, property]));
   const usages = new Map<string, PropertyUsage>();

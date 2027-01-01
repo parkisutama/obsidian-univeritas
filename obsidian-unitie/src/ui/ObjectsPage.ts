@@ -2,6 +2,7 @@ import type { ObjectDefinition } from "../domain/Model";
 import { effectiveSchema } from "../domain/Schema";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
+import { renderPropertiesFirst } from "./PropertiesFirst";
 import type { PageContext } from "./routes";
 
 export function renderObjectsPage(container: HTMLElement, context: PageContext): void {
@@ -12,6 +13,7 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
   const holder = container.createDiv();
   // Typing kept from before the page was left reopens the form.
   holder.hidden = !context.memory().forms?.["new-object"];
+  if (!dictionary.properties.length) renderPropertiesFirst(container, context);
   const list = container.createEl("ul", { cls: "unitie-rows" });
 
   function row(id: string, title: string, description: string, count: number): void {
@@ -24,7 +26,6 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
     });
     if (remembered === id) button.focus({ preventScroll: true });
   }
-  row("", "Base schema", "Properties every object inherits.", dictionary.base.length);
   for (const object of dictionary.objects) {
     row(object.id, object.name, `${object.marker.key}: ${object.marker.value}`, effectiveSchema(dictionary, object).length);
   }

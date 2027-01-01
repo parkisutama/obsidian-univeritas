@@ -23,21 +23,27 @@ function render(memory: PageMemory = {}) {
 }
 
 describe("objects page", () => {
-  it("lists the base schema and then each object with its marker and property count", () => {
-    const { rows, go, memory } = render();
-    expect(rows().map((row) => row.dataset.rowId)).toEqual(["", "p"]);
-    expect(rows()[0].texts()).toEqual(expect.arrayContaining(["Base schema", "1 property"]));
-    expect(rows()[1].texts()).toEqual(expect.arrayContaining(["Project", "type: project", "2 properties"]));
+  it("lists only objects, each with its marker and property count", () => {
+    const { rows, go, memory, root } = render();
+    expect(rows().map((row) => row.dataset.rowId)).toEqual(["p"]);
+    expect(rows()[0].texts()).toEqual(expect.arrayContaining(["Project", "type: project", "2 properties"]));
+    expect(root.texts()).not.toContain("Note standard");
+    expect(root.all().some((element) => element.text === "Go to Properties")).toBe(false);
     rows()[0].fire("click");
-    expect(go).toHaveBeenLastCalledWith({ page: "object", id: "" });
-    rows()[1].fire("click");
     expect(go).toHaveBeenLastCalledWith({ page: "object", id: "p" });
     expect(memory.focus).toBe("p");
   });
 
-  it("focuses the remembered row, including the base schema", () => {
-    expect(render({ focus: "" }).rows().map((row) => row.focused)).toEqual([true, false]);
-    expect(render({ focus: "p" }).rows().map((row) => row.focused)).toEqual([false, true]);
+  it("focuses the remembered row", () => {
+    expect(render({ focus: "p" }).rows().map((row) => row.focused)).toEqual([true]);
+  });
+
+  it("points to Properties first when none is defined", () => {
+    const page = fakeContext(emptyDictionary());
+    renderObjectsPage(page.element, page.context);
+    expect(page.root.texts()).toContain("Define properties first.");
+    page.root.button("Go to Properties").fire("click");
+    expect(page.go).toHaveBeenCalledWith({ page: "properties" });
   });
 
   it("reveals the object form and opens the created object", async () => {
@@ -81,6 +87,6 @@ describe("objects page", () => {
   it("uses the remembered row focus once", () => {
     const memory: PageMemory = { focus: "p" };
     render(memory);
-    expect(render(memory).rows().map((row) => row.focused)).toEqual([false, false]);
+    expect(render(memory).rows().map((row) => row.focused)).toEqual([false]);
   });
 });

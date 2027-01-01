@@ -4,10 +4,11 @@ import { crumbsOf, PAGE_TITLES, sectionOf, titleOf, type Route } from "./routes"
 
 const SECTIONS = [
   { page: "overview", icon: "layout-dashboard" },
-  { page: "objects", icon: "boxes" },
   { page: "properties", icon: "list" },
-  { page: "quality", icon: "shield-check" },
+  { page: "standard", icon: "file-check" },
+  { page: "objects", icon: "boxes" },
   { page: "create", icon: "file-plus" },
+  { page: "quality", icon: "shield-check" },
   { page: "packages", icon: "package" },
   { page: "docs", icon: "book-open" },
 ] as const;
