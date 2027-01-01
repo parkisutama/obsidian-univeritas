@@ -159,6 +159,19 @@ describe("property page", () => {
 		expect(root.field("Value display").parentElement!.hidden).toBe(true);
 	});
 
+	it("offers the icon editor", () => {
+		const { root } = render({
+			...dictionary,
+			properties: [{ ...status, editor: "text", options: [] }],
+		});
+		const editor = root.field("Editor");
+		expect(editor.children.map((option) => option.value)).toContain("icon");
+		expect(root.field("Value display").parentElement!.hidden).toBe(false);
+		editor.value = "icon";
+		editor.fire("change");
+		expect(root.field("Value display").parentElement!.hidden).toBe(true);
+	});
+
 	it("shows a rejected save and keeps what was typed", async () => {
 		const { root, run, save } = render();
 		save.mockRejectedValueOnce(new Error("Storage changed."));

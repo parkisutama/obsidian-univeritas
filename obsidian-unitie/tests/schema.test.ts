@@ -66,6 +66,14 @@ describe("object schema", () => {
 		]);
 	});
 
+	it("accepts an icon name as a default", () => {
+		const icon = property("icon", "text", "icon");
+		expect(() => validateDefault(icon, { ref: icon.id, defaultValue: "coffee" })).not.toThrow();
+		expect(() => validateDefault(icon, { ref: icon.id, defaultValue: ["coffee"] })).toThrow(
+			"Default value does not match the icon editor and text storage.",
+		);
+	});
+
 	it("lets an object replace the inherited default kind", () => {
 		const status = property("status", "text", "select", [{ id: "planned", value: "planned" }]);
 		const dictionary = {

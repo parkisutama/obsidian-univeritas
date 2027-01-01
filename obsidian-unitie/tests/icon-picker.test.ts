@@ -3,12 +3,16 @@
 
 import type { App } from "obsidian";
 import { describe, expect, it, vi } from "vitest";
-import { renderIconPicker } from "../src/ui/IconPicker";
+import { iconValue, renderIconPicker } from "../src/ui/IconPicker";
 import { ElementStub } from "./helpers/dom";
 import { must } from "./helpers/must";
 import { FuzzySuggestModal } from "./helpers/obsidian";
 
-vi.mock("obsidian", () => import("./helpers/obsidian"));
+const { getIcon } = vi.hoisted(() => ({ getIcon: vi.fn() }));
+vi.mock("obsidian", async () => {
+	const obsidian = await import("./helpers/obsidian");
+	return { ...obsidian, getIcon: getIcon.mockImplementation(obsidian.getIcon) };
+});
 
 const app = {} as App;
 
@@ -27,6 +31,16 @@ function render(current = "") {
 }
 
 describe("icon picker", () => {
+	it("stores Obsidian icons without their prefix", () => {
+		expect(iconValue("lucide-clock")).toBe("clock");
+		expect(iconValue("custom-mark")).toBe("custom-mark");
+	});
+
+	it("keeps a prefix that is needed", () => {
+		getIcon.mockReturnValueOnce(null);
+		expect(iconValue("lucide-clock")).toBe("lucide-clock");
+	});
+
 	it("asks to choose when there is no icon", () => {
 		const { choose, remove, picker } = render();
 		expect(must(choose()).texts()).toEqual(["Choose icon"]);

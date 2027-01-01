@@ -108,6 +108,7 @@ function matchesEditor(property: PropertyDefinition, value: PropertyValue): bool
 		case "relation":
 			return typeof value === "string" || Array.isArray(value);
 		case "text":
+		case "icon":
 		case "date":
 		case "datetime":
 			return typeof value === "string";
