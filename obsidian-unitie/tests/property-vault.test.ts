@@ -117,6 +117,69 @@ describe("property page against the vault", () => {
     expect(page.save).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["a type marker", { objects: [{ id: "p", name: "Project", marker: { key: "Status", value: "p" }, properties: [] }] },
+      "Objects: Project."],
+    ["template frontmatter", { templates: [{ id: "t", objectId: "p", name: "Report", markdown: '---\n{"STATUS":""}\n---\n' }] },
+      "Objects: Report."],
+    ["a template that cannot be read", { templates: [{ id: "t", objectId: "p", name: "Report", markdown: "---\n{\n---\n" }] },
+      "The template of Report cannot be read, so it may use this property."],
+  ])("does not delete a property used by %s", async (_, extra, said) => {
+    const page = render({ app: fakeVault({}), payload: { ...dictionary, ...extra } });
+    page.root.button("Delete property").fire("click");
+    await vi.waitFor(() => expect(page.text()).toContain(said));
+    expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing for a type Obsidian has locked", async () => {
+    const app = fakeVault(notes, { status: "multitext" });
+    const isTypeLocked = vi.fn(() => true);
+    Object.assign(app.metadataTypeManager!, { isTypeLocked });
+    const page = render({ app });
+    await page.scanned();
+    expect(isTypeLocked).toHaveBeenCalledWith("status");
+    expect(page.has("Apply type to Obsidian")).toBe(false);
+  });
+
+  it("reports failure when Obsidian keeps the old type", async () => {
+    const app = fakeVault(notes, { status: "multitext" });
+    app.metadataTypeManager!.setType = async () => {};
+    const page = render({ app });
+    await page.scanned();
+    page.root.button("Apply type to Obsidian").fire("click");
+    await answer("Apply");
+    await vi.waitFor(() => expect(page.text()).toContain("Obsidian did not change the property type."));
+    expect(page.text()).not.toContain("Obsidian type set to");
+  });
+
+  it("uses setUserType rather than the deprecated setType", async () => {
+    const app = fakeVault(notes, { status: "multitext" });
+    const assigned: Record<string, string> = {};
+    const setUserType = vi.fn(async (name: string, widget: string) => { assigned[name] = widget; });
+    Object.assign(app.metadataTypeManager!, { setUserType, getAssignedWidget: (name: string) => assigned[name] ?? null });
+    const setType = vi.spyOn(app.metadataTypeManager!, "setType");
+    const page = render({ app });
+    await page.scanned();
+    page.root.button("Apply type to Obsidian").fire("click");
+    await vi.waitFor(() => expect(Modal.last?.isOpen).toBe(true));
+    expect(Modal.last!.contentEl.texts().join(" ")).toContain("The type is currently automatic and becomes fixed.");
+    await answer("Apply");
+    await vi.waitFor(() => expect(page.text()).toContain("Obsidian type set to text."));
+    expect(setUserType).toHaveBeenCalledWith("status", "text");
+    expect(setType).not.toHaveBeenCalled();
+  });
+
+  it("does not call an assigned type automatic", async () => {
+    const app = fakeVault(notes, { status: "multitext" });
+    Object.assign(app.metadataTypeManager!, { getUserAssignedWidget: () => "multitext" });
+    const page = render({ app });
+    await page.scanned();
+    page.root.button("Apply type to Obsidian").fire("click");
+    await vi.waitFor(() => expect(Modal.last?.isOpen).toBe(true));
+    expect(Modal.last!.contentEl.texts().join(" ")).not.toContain("automatic");
+    await answer("Cancel");
+  });
+
   it("deletes an unused property after confirming", async () => {
     const page = render({ app: fakeVault({ "a.md": { other: 1 } }) });
     page.root.button("Delete property").fire("click");

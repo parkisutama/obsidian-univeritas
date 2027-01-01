@@ -1,8 +1,9 @@
+import { parseYaml } from "obsidian";
 import { isUsed, propertyUsage, removeProperty, valueMatches } from "../domain/Delete";
 import type { Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
 import { moveOption, updateProperty } from "../domain/Options";
 import type { MetadataEntry } from "../platform/MetadataIndex";
-import { buildVaultProperties, canSetPropertyType, normalizedKey, readPropertyTypes, scanVault, setPropertyType,
+import { assignedWidget, buildVaultProperties, canSetPropertyType, normalizedKey, readPropertyTypes, scanVault, setPropertyType,
   widgetForStorage, type VaultScan } from "../platform/VaultProperties";
 import { renderColorDot } from "./ColorPicker";
 import { confirmDelete } from "./Confirm";
@@ -20,12 +21,13 @@ const VALUES_SHOWN = 50;
 
 const notesCount = (count: number): string => `${count} ${count === 1 ? "note" : "notes"}`;
 
-function usedMessage({ notes, objects }: ReturnType<typeof propertyUsage>): string {
+function usedMessage({ notes, objects, unreadable }: ReturnType<typeof propertyUsage>): string {
   const more = notes.length - PATHS_SHOWN;
   return [
     "Not deleted: this property is in use.",
     notes.length ? `Notes: ${notes.slice(0, PATHS_SHOWN).join(", ")}${more > 0 ? ` and ${more} more` : ""}.` : "",
     objects.length ? `Objects: ${objects.join(", ")}.` : "",
+    unreadable.length ? `The template of ${unreadable.join(", ")} cannot be read, so it may use this property.` : "",
   ].filter(Boolean).join(" ");
 }
 
@@ -156,7 +158,8 @@ export function renderPropertyPage(
       applyStatus.setText("");
       try {
         if (!await confirmDelete(context.app, `Set "${current.key}" to ${widget} in Obsidian?`,
-          `This changes how Obsidian shows the property in ${counted}. Note contents are not changed.`,
+          `This changes how Obsidian shows the property in ${counted}. Note contents are not changed.${
+            assignedWidget(context.app, current.key) === null ? " The type is currently automatic and becomes fixed." : ""}`,
           context.signal, "Apply")) return;
         await setPropertyType(context.app, current.key, widget);
         renderVaultFacts();
@@ -298,8 +301,8 @@ export function renderPropertyPage(
 
   /** Reports a use and answers true. */
   function blocked(dictionary: Dictionary, notes: readonly MetadataEntry[]): boolean {
-    const usage = propertyUsage(dictionary, route.id, notes);
-    const used = isUsed({ ...usage, unreadable: [] });
+    const usage = propertyUsage(dictionary, route.id, notes, parseYaml);
+    const used = isUsed(usage);
     if (used) removeStatus.setText(usedMessage(usage));
     return used;
   }

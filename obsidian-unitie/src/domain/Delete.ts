@@ -25,6 +25,25 @@ export function valueMatches(value: string, item: unknown): boolean {
   return typeof item === "boolean" && wanted.toLocaleLowerCase() === String(item);
 }
 
+/** Objects whose template frontmatter passes sets(), and those whose frontmatter cannot be read. */
+function templateUses(
+  dictionary: Dictionary,
+  sets: (frontmatter: Record<string, unknown>) => boolean,
+  parseYaml: (text: string) => unknown,
+): { readonly objects: string[]; readonly unreadable: string[] } {
+  const objects: string[] = [];
+  const unreadable: string[] = [];
+  for (const template of dictionary.templates) {
+    const name = dictionary.objects.find((object) => object.id === template.objectId)?.name ?? template.name;
+    try {
+      if (sets(templateFrontmatter(template.markdown, parseYaml).frontmatter)) objects.push(name);
+    } catch {
+      unreadable.push(name);
+    }
+  }
+  return { objects, unreadable };
+}
+
 /** Where a value is used. Anything that cannot be ruled out counts as a use. */
 export function valueUsage(
   dictionary: Dictionary,
@@ -53,15 +72,9 @@ export function valueUsage(
   for (const object of dictionary.objects) {
     if (sets({ [object.marker.key]: object.marker.value })) objects.add(object.name);
   }
-  const unreadable: string[] = [];
-  for (const template of dictionary.templates) {
-    const name = dictionary.objects.find((object) => object.id === template.objectId)?.name ?? template.name;
-    try {
-      if (sets(templateFrontmatter(template.markdown, parseYaml).frontmatter)) objects.add(name);
-    } catch {
-      unreadable.push(name);
-    }
-  }
+  const inTemplates = templateUses(dictionary, sets, parseYaml);
+  for (const name of inTemplates.objects) objects.add(name);
+  const { unreadable } = inTemplates;
   return { notes: notes.filter((note) => sets(note.frontmatter)).map((note) => note.path), objects: [...objects], unreadable };
 }
 
@@ -69,21 +82,30 @@ export function isUsed(usage: ValueUsage): boolean {
   return usage.notes.length + usage.objects.length + usage.unreadable.length > 0;
 }
 
-/** Where a property is used: notes having its key, and schemas referring to it. */
+/** Where a property is used, by its key or a schema referring to it. Doubt counts as a use. */
 export function propertyUsage(
   dictionary: Dictionary,
   propertyId: string,
   notes: readonly AuditNote[],
-): { readonly notes: readonly string[]; readonly objects: readonly string[] } {
+  parseYaml: (text: string) => unknown,
+): ValueUsage {
   const property = dictionary.properties.find((entry) => entry.id === propertyId);
   if (!property) throw new Error("This property was not found.");
   const key = normalized(property.key);
+  const sets = (frontmatter: Record<string, unknown>): boolean =>
+    Object.keys(frontmatter).some((name) => normalized(name) === key);
   const refers = (usages: Dictionary["base"]): boolean => usages.some((usage) => usage.ref === propertyId);
+  const inTemplates = templateUses(dictionary, sets, parseYaml);
   return {
-    notes: notes.filter((note) => Object.keys(note.frontmatter).some((name) => normalized(name) === key))
-      .map((note) => note.path),
-    objects: [...(refers(dictionary.base) ? ["Note standard"] : []),
-      ...dictionary.objects.filter((object) => refers(object.properties)).map((object) => object.name)],
+    notes: notes.filter((note) => sets(note.frontmatter)).map((note) => note.path),
+    objects: [...new Set([
+      ...(refers(dictionary.base) ? ["Note standard"] : []),
+      // A marker is written into every note of its object.
+      ...dictionary.objects.filter((object) => refers(object.properties) || normalized(object.marker.key) === key)
+        .map((object) => object.name),
+      ...inTemplates.objects,
+    ])],
+    unreadable: inTemplates.unreadable,
   };
 }
 

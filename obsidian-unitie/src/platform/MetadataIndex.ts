@@ -6,7 +6,7 @@ export interface MetadataEntry {
 }
 
 /** A properties block holding nothing but blank lines and comments. */
-const EMPTY_BLOCK = /^\uFEFF?---[ \t]*\r?\n(?:[ \t]*(?:#[^\n]*)?\r?\n)*---[ \t]*(?:\r?\n|$)/;
+const EMPTY_BLOCK = /^\uFEFF?---[ \t]*\r?\n(?:[ \t]*(?:#[^\r\n]*)?\r?\n)*---[ \t]*(?:\r?\n|$)/;
 
 export async function scanMetadata(
   app: App,

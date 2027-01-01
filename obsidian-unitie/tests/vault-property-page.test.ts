@@ -63,6 +63,18 @@ describe("unmanaged property page", () => {
       expect(page.payload().properties[0].storage).toBe("date");
     });
 
+  it.each([
+    ["infers from all values when the type is only guessed", null, "date"],
+    ["keeps the type that was assigned", "text", "text"],
+  ])("%s", async (_, assigned, storage) => {
+    const app = fakeVault(notes, { seen: "text" });
+    Object.assign(app.metadataTypeManager!, { getAssignedWidget: () => assigned });
+    const page = render("seen", app);
+    page.run("Manage");
+    await vi.waitFor(() => expect(page.go).toHaveBeenCalled());
+    expect(page.payload().properties[0].storage).toBe(storage);
+  });
+
   it("opens the property another writer added instead of adding it twice", async () => {
     const page = render("rating");
     page.replace({ ...emptyDictionary(), properties: [

@@ -112,6 +112,12 @@ describe("scanMetadata with unreadable properties", () => {
     expect(await scan({ sections: [{ type: "paragraph" }] }, "Body")).toEqual([]);
   });
 
+  it("rejects a long run of CRLF comment lines quickly", async () => {
+    const started = performance.now();
+    expect(await scan(yaml, `---\r\n${"# note\r\n".repeat(24)}status: [\r\n---\r\n`)).toEqual([["a.md", true]]);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
   it("reports a note that is not indexed", async () => {
     expect(await scan(null, "")).toEqual([["a.md", false]]);
   });

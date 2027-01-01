@@ -27,10 +27,32 @@ export function normalizedKey(key: string): string {
   return key.normalize("NFC").toLocaleLowerCase();
 }
 
+interface TypeManager {
+  getAllProperties?: unknown;
+  setType?: unknown;
+  setUserType?: unknown;
+  isTypeLocked?: unknown;
+  getAssignedWidget?: unknown;
+  getUserAssignedWidget?: unknown;
+}
+
 /** Obsidian's type manager is not in the public typings, so it is only reached from here. */
-function typeManager(app: App): { getAllProperties?: unknown; setType?: unknown } | undefined {
-  return (app as unknown as { metadataTypeManager?: { getAllProperties?: unknown; setType?: unknown } })
-    .metadataTypeManager;
+function typeManager(app: App): TypeManager | undefined {
+  return (app as unknown as { metadataTypeManager?: TypeManager }).metadataTypeManager;
+}
+
+/** The type assigned to a key; null when Obsidian only guesses it, undefined when it cannot tell. */
+export function assignedWidget(app: App, key: string): string | null | undefined {
+  try {
+    const manager = typeManager(app);
+    const read = [manager?.getAssignedWidget, manager?.getUserAssignedWidget]
+      .find((method) => typeof method === "function");
+    if (!read) return undefined;
+    const widget: unknown = (read as (name: string) => unknown).call(manager, key);
+    return typeof widget === "string" && widget ? widget : null;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Obsidian's type per normalized key; empty when it cannot tell. */
@@ -71,16 +93,35 @@ export function storageForWidget(widget: string | undefined): StorageType | unde
   return (Object.keys(WIDGETS) as StorageType[]).find((storage) => WIDGETS[storage] === widget);
 }
 
+/** setType is deprecated since Obsidian 1.16.2, so it is only the fallback. */
+function typeSetter(manager: TypeManager | undefined): ((key: string, widget: string) => unknown) | undefined {
+  const method = [manager?.setUserType, manager?.setType].find((entry) => typeof entry === "function");
+  return method ? (method as (key: string, widget: string) => unknown).bind(manager) : undefined;
+}
+
+function typeLocked(manager: TypeManager | undefined, key: string): boolean {
+  if (typeof manager?.isTypeLocked !== "function") return false;
+  try {
+    return !!(manager.isTypeLocked as (name: string) => unknown).call(manager, key);
+  } catch {
+    return true;
+  }
+}
+
 export function canSetPropertyType(app: App, key: string): boolean {
-  return typeof typeManager(app)?.setType === "function" && !FIXED_TYPES.includes(normalizedKey(key));
+  const manager = typeManager(app);
+  return !!typeSetter(manager) && !FIXED_TYPES.includes(normalizedKey(key)) && !typeLocked(manager, key);
 }
 
 export async function setPropertyType(app: App, key: string, widget: string): Promise<void> {
-  const manager = typeManager(app);
-  if (typeof manager?.setType !== "function" || !canSetPropertyType(app, key)) {
+  const set = typeSetter(typeManager(app));
+  if (!set || !canSetPropertyType(app, key)) {
     throw new Error("Obsidian's property type cannot be changed here.");
   }
-  await manager.setType(key, widget);
+  await set(key, widget);
+  const assigned = assignedWidget(app, key);
+  const now = assigned === undefined ? readPropertyTypes(app).get(normalizedKey(key))?.type : assigned;
+  if (now !== widget) throw new Error("Obsidian did not change the property type.");
 }
 
 /** One entry per key from notes, Obsidian and the dictionary: managed first, then by note count. */

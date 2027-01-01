@@ -1,6 +1,6 @@
 import { inferStorage } from "../domain/Audit";
 import { addProperty, findProperty } from "../domain/Dictionary";
-import { buildVaultProperties, normalizedKey, readPropertyTypes, scanVault, storageForWidget, type VaultScan }
+import { assignedWidget, buildVaultProperties, normalizedKey, readPropertyTypes, scanVault, storageForWidget, type VaultScan }
   from "../platform/VaultProperties";
 import type { PageContext, Route } from "./routes";
 
@@ -62,7 +62,9 @@ export function renderVaultPropertyPage(
 
   context.action("Manage", async () => {
     try {
-      let storage = storageForWidget(type);
+      // A guessed type describes some values only; Unitie then infers from all of them.
+      const assigned = assignedWidget(context.app, route.key);
+      let storage = storageForWidget(assigned === undefined ? type : assigned ?? undefined);
       if (!storage) {
         const found = await scanned;
         if (context.signal.aborted) return;
