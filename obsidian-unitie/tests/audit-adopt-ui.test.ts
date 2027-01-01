@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("obsidian", () => ({}));
+vi.mock("obsidian", () => ({ setIcon: () => {} }));
 vi.mock("../src/platform/MetadataIndex", () => ({
   scanMetadata: vi.fn(async () => [{ path: "a.md", frontmatter: { due: "2027-01-01" } }]),
 }));
@@ -15,13 +15,15 @@ class ElementStub {
   disabled = false;
   hidden = false;
   value = "";
+  attrs: Record<string, string> = {};
   constructor(readonly tag = "div", public text = "") {}
-  createEl(tag: string, options?: { text?: string }): ElementStub {
+  createEl(tag: string, options?: { text?: string; attr?: Record<string, string> }): ElementStub {
     const element = new ElementStub(tag, options?.text ?? "");
+    element.attrs = options?.attr ?? {};
     this.children.push(element);
     return element;
   }
-  createDiv(): ElementStub { return this.createEl("div"); }
+  createDiv(options?: { text?: string }): ElementStub { return this.createEl("div", options); }
   empty(): void { this.children = []; }
   setText(text: string): void { this.text = text; }
   addEventListener(type: string, listener: () => unknown): void { this.listeners.set(type, listener); }
@@ -73,6 +75,27 @@ describe("audit page", () => {
 });
 
 describe("audit page layout", () => {
+  it("explains the scan before one has run", () => {
+    const { root } = render({}, vi.fn());
+    expect(root.all().map((item) => item.text))
+      .toContain("Scan the vault to check notes against the dictionary. Notes are not changed.");
+  });
+
+  it("puts the usage table last, in a closed Property usage disclosure", async () => {
+    const dictionary = { ...emptyDictionary(), properties: [
+      { id: "d", key: "due", label: "Due", storage: "date", editor: "date", options: [] }] };
+    const root = new ElementStub();
+    let scan!: () => unknown;
+    renderAuditPage(root as unknown as HTMLElement, {} as never, { revision: "1", payload: dictionary } as never,
+      vi.fn() as never, new AbortController().signal, (_, run) => { scan = run; return undefined; });
+    await scan();
+    const results = root.children[1];
+    const usage = results.children.at(-1)!;
+    expect(usage.tag).toBe("details");
+    expect(usage.children[0].text).toBe("Property usage");
+    expect(usage.all().some((item) => item.tag === "table")).toBe(true);
+  });
+
   async function scanned() {
     const open = vi.fn();
     const { root, scan } = render({ workspace: { openLinkText: open } }, vi.fn());
@@ -106,5 +129,39 @@ describe("audit page layout", () => {
     search.listeners.get("input")!();
 
     expect(root.all().find((item) => item.tag === "section")!.hidden).toBe(true);
+  });
+});
+
+describe("audit findings without notes", () => {
+  const dictionary = { ...emptyDictionary(),
+    properties: [{ id: "d", key: "due", label: "Due", storage: "date", editor: "date", options: [] }],
+    objects: [{ id: "p", name: "Project", marker: { key: "type", value: "project" }, properties: [] }] };
+
+  async function scanned() {
+    vi.mocked(scanMetadata).mockResolvedValueOnce([{ path: "a.md", frontmatter: { topic: "x" } }]);
+    const root = new ElementStub();
+    const go = vi.fn();
+    let scan!: () => unknown;
+    renderAuditPage(root as unknown as HTMLElement, {} as never, { revision: "1", payload: dictionary } as never,
+      vi.fn() as never, new AbortController().signal, (_, run) => { scan = run; return undefined; }, undefined, go);
+    await scan();
+    const open = (name: string) => root.all().find((item) => item.attrs["aria-label"] === `Open ${name}`);
+    return { root, go, open };
+  }
+
+  it("are plain rows, not a list repeating their name", async () => {
+    const { root } = await scanned();
+    const summaries = root.all().filter((item) => item.tag === "summary").map((item) => item.text);
+    expect(summaries).toEqual(["topic · 1 note", "Property usage"]);
+    expect(root.all().filter((item) => item.tag === "li")).toHaveLength(1);
+  });
+
+  it("open the property or object they are about, keeping the way back", async () => {
+    const { go, open } = await scanned();
+    open("due")!.listeners.get("click")!();
+    expect(go).toHaveBeenLastCalledWith({ page: "property", id: "d", from: { page: "quality" } });
+    open("Project")!.listeners.get("click")!();
+    expect(go).toHaveBeenLastCalledWith({ page: "object", id: "p", from: { page: "quality" } });
+    expect(open("topic")).toBeUndefined();
   });
 });

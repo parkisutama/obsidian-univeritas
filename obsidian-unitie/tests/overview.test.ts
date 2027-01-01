@@ -4,6 +4,8 @@ import { renderOverviewPage } from "../src/ui/OverviewPage";
 import type { PageContext, Route } from "../src/ui/routes";
 import { ElementStub } from "./helpers/dom";
 
+vi.mock("obsidian", () => import("./helpers/obsidian"));
+
 const property = (id: string, extra: { description?: string; guidance?: string }) => ({
   id, key: id, label: id, storage: "text" as const, editor: "text" as const, options: [], ...extra,
 });
@@ -39,26 +41,41 @@ describe("overview page", () => {
     expect(row("Missing description").texts()).toContain("2");
   });
 
-  it("offers Open dictionary as the header action", () => {
-    const { action, go } = setup(filled);
+  it.each([
+    [emptyDictionary(), "Add a property", "properties"],
+    [{ ...filled, objects: [] }, "Add an object", "objects"],
+    [filled, "Create note", "create"],
+  ])("offers the next step as the header action: %#", (dictionary, label, page) => {
+    const { action, go } = setup(dictionary);
     expect(action).toHaveBeenCalledOnce();
     const [text, run] = action.mock.calls[0];
-    expect(text).toBe("Open dictionary");
+    expect(text).toBe(label);
     run();
-    expect(go).toHaveBeenCalledWith({ page: "properties" });
+    expect(go).toHaveBeenCalledWith({ page });
   });
 
   it("opens each row's page", () => {
     const { go, rows } = setup(filled);
     const opened = rows.map((button) => {
       button.fire("click");
-      return [button.children[0].children[0].text, go.mock.lastCall![0].page];
+      return [button.all().find((element) => element.classes.includes("unitie-row-title"))!.text, go.mock.lastCall![0].page];
     });
     expect(opened).toEqual([
       ["Properties", "properties"], ["Note standard", "standard"], ["Objects", "objects"],
       ["Missing description", "properties"], ["Create note", "create"], ["Data quality", "quality"],
       ["Packages", "packages"], ["Docs", "docs"],
     ]);
+  });
+
+  it("presets the Properties filter when properties lack a description", () => {
+    const { go, row } = setup(filled);
+    row("Missing description").fire("click");
+    expect(go).toHaveBeenCalledWith({ page: "properties", filter: "undescribed" });
+  });
+
+  it("groups the shortcuts under Tools", () => {
+    const { root } = setup(filled);
+    expect(root.all().find((element) => element.tag === "h3")?.text).toBe("Tools");
   });
 
   it("sends Missing description to objects when only objects lack one", () => {
@@ -70,7 +87,8 @@ describe("overview page", () => {
   it("puts rows in list items as buttons with a hidden chevron", () => {
     const { root, rows } = setup(filled);
     expect(root.all().filter((element) => element.tag === "li").map((item) => item.children[0])).toEqual(rows);
-    const chevron = rows[0].all().find((element) => element.text === "›")!;
+    const chevron = rows[0].all().find((element) => element.classes.includes("unitie-row-chevron"))!;
+    expect(chevron.dataset.icon).toBe("lucide-chevron-right");
     expect(chevron.attrs["aria-hidden"]).toBe("true");
     expect(rows[0].attrs.type).toBe("button");
     expect(rows[0].dataset).toEqual({});

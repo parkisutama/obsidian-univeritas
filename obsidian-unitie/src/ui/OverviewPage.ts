@@ -1,6 +1,6 @@
 import type { Dictionary } from "../domain/Model";
 import { renderRow } from "./List";
-import { PAGE_TITLES, type PageContext } from "./routes";
+import { PAGE_TITLES, type PageContext, type Route } from "./routes";
 
 const SHORTCUTS = [
   { page: "create", description: "Start a note from an object." },
@@ -15,29 +15,28 @@ function undescribed(entries: Dictionary["properties"] | Dictionary["objects"]):
 
 export function renderOverviewPage(container: HTMLElement, context: PageContext): void {
   const { properties, objects, base } = context.snapshot().payload;
-  context.action("Open dictionary", () => context.go({ page: "properties" }));
+  const [next, route]: [string, Route] = !properties.length ? ["Add a property", { page: "properties" }]
+    : !objects.length ? ["Add an object", { page: "objects" }] : ["Create note", { page: "create" }];
+  context.action(next, () => context.go(route));
   if (!properties.length) container.createEl("p", { text: "Start by adding a property.", cls: "unitie-hint" });
-  const list = container.createEl("ul", { cls: "unitie-rows" });
+
+  const stats = container.createEl("ul", { cls: "unitie-rows unitie-grid" });
+  function stat(title: string, description: string, count: number, target: Route): void {
+    renderRow(stats, {
+      title, description, onOpen: () => context.go(target),
+      mark: (button) => button.createSpan({ text: String(count), cls: "unitie-stat-number" }),
+    });
+  }
   const missingProperties = undescribed(properties);
-  const missingObjects = undescribed(objects);
-  renderRow(list, {
-    title: PAGE_TITLES.properties, description: "Meanings and allowed values.",
-    badge: String(properties.length), onOpen: () => context.go({ page: "properties" }),
-  });
-  renderRow(list, {
-    title: PAGE_TITLES.standard, description: "Properties every note gets.",
-    badge: String(base.length), onOpen: () => context.go({ page: "standard" }),
-  });
-  renderRow(list, {
-    title: PAGE_TITLES.objects, description: "Note types and their properties.",
-    badge: String(objects.length), onOpen: () => context.go({ page: "objects" }),
-  });
-  renderRow(list, {
-    title: "Missing description", description: "Definitions with neither a description nor guidance.",
-    badge: String(missingProperties + missingObjects),
-    onOpen: () => context.go({ page: !missingProperties && missingObjects ? "objects" : "properties" }),
-  });
+  stat(PAGE_TITLES.properties, "Meanings and allowed values.", properties.length, { page: "properties" });
+  stat(PAGE_TITLES.standard, "Properties every note gets.", base.length, { page: "standard" });
+  stat(PAGE_TITLES.objects, "Note types and their properties.", objects.length, { page: "objects" });
+  stat("Missing description", "No description or guidance.", missingProperties + undescribed(objects),
+    missingProperties ? { page: "properties", filter: "undescribed" } : { page: "objects" });
+
+  container.createEl("h3", { text: "Tools" });
+  const tools = container.createEl("ul", { cls: "unitie-rows unitie-grid" });
   for (const { page, description } of SHORTCUTS) {
-    renderRow(list, { title: PAGE_TITLES[page], description, onOpen: () => context.go({ page }) });
+    renderRow(tools, { title: PAGE_TITLES[page], description, onOpen: () => context.go({ page }) });
   }
 }

@@ -32,25 +32,29 @@ function render(payload = dictionary, memory: PageMemory = {}) {
 }
 
 describe("properties page", () => {
-  it("shows meaning, example values and the objects that use a property", () => {
-    const texts = render().root.texts();
-    expect(texts).toContain("Status (status)");
-    expect(texts).toContain("Stage of the work.");
-    expect(texts).toContain("Values: Planned, On hold, Doing, …");
-    expect(texts).toContain("Used by: Project, Task");
+  const classed = (root: { all(): any[] }, name: string) =>
+    root.all().filter((element) => element.classes.includes(name)).map((element) => element.text);
+
+  it("keeps a card to its label, key when different, type and description", () => {
+    const { root } = render({ ...emptyDictionary(), objects: dictionary.objects,
+      properties: [{ ...status, key: "state" }, due] });
+    const texts = root.texts();
+    expect(classed(root, "unitie-row-title")).toEqual(["Status", "Due"]);
+    expect(classed(root, "unitie-row-key")).toEqual(["state"]);
+    expect(classed(root, "unitie-row-description")).toEqual(["Stage of the work."]);
+    expect(classed(root, "unitie-row-meta")).toEqual(["text", "date"]);
+    expect(texts.some((text) => /^(Values|Used by):/.test(text))).toBe(false);
   });
 
-  it("says when a property has no meaning or users yet", () => {
-    const texts = render({ ...emptyDictionary(), properties: [due] }).root.texts();
-    expect(texts).toContain("No description yet.");
-    expect(texts).toContain("No objects use this property.");
-    expect(texts.some((text) => text.startsWith("Values:"))).toBe(false);
+  it("badges only the exceptions", () => {
+    expect(classed(render().root, "unitie-row-badge")).toEqual(["No description"]);
   });
 
-  it("shows a property's icon in its row", () => {
+  it("shows the property's icon, else a muted icon for its type", () => {
     const { rows } = render({ ...emptyDictionary(), properties: [{ ...due, icon: "clock" }, { ...status, options: [] }] });
-    expect(rows().map((row) => row.all().find((element) => element.classes.includes("unitie-icon"))?.dataset.icon))
-      .toEqual(["clock", undefined]);
+    const icons = rows().map((row) => row.all().find((element) => element.classes.includes("unitie-icon"))!);
+    expect(icons.map((icon) => icon.dataset.icon)).toEqual(["clock", "lucide-text"]);
+    expect(icons.map((icon) => icon.classes.includes("unitie-type-icon"))).toEqual([false, true]);
   });
 
   it("opens a property and remembers the row", () => {
@@ -144,25 +148,27 @@ describe("properties page over the vault", () => {
 
   it("shows the dictionary at once and adds the vault's properties after the scan", async () => {
     const page = open();
-    expect(page.titles()).toEqual(["Status (status)", "Due (due)"]);
+    expect(page.titles()).toEqual(["Status", "Due"]);
     await page.scanned();
-    expect(page.titles()).toEqual(["Status (status)", "Due (due)", "rating", "mood"]);
+    expect(page.titles()).toEqual(["Status", "Due", "rating", "mood"]);
     expect(page.root.texts()).toContain("4 properties in 3 notes.");
     const texts = page.root.texts();
-    expect(texts).toContain("Type: text · 2 notes");
-    expect(texts).toContain("Type: number · 3 notes");
-    expect(texts).toContain("documented");
-    expect(texts).toContain("no description");
-    expect(texts).toContain("unmanaged");
-    expect(texts).toContain("Used by: Project, Task");
-    expect(texts).toContain("Values: Planned, On hold, Doing, …");
+    expect(texts).toContain("text · 2 notes");
+    expect(texts).toContain("number · 3 notes");
+    expect(texts).toContain("date · 0 notes");
+    expect(texts).toContain("1 note");
+    expect(texts).toContain("Unmanaged");
+    expect(texts).toContain("No description");
+    expect(page.rows()[3].all().find((element) => element.classes.includes("unitie-type-icon"))?.dataset.icon)
+      .toBe("lucide-help-circle");
   });
 
   it.each([
-    ["All", ["Status (status)", "Due (due)", "rating", "mood"]],
-    ["Managed", ["Status (status)", "Due (due)"]],
+    ["All", ["Status", "Due", "rating", "mood"]],
+    ["Managed", ["Status", "Due"]],
     ["Unmanaged", ["rating", "mood"]],
-    ["Unused", ["Due (due)"]],
+    ["Unused", ["Due"]],
+    ["No description", ["Due"]],
   ])("filters by %s and remembers it", async (name, expected) => {
     const page = open();
     await page.scanned();
@@ -172,6 +178,15 @@ describe("properties page over the vault", () => {
     const again = open(page.memory);
     await again.scanned();
     expect(again.titles()).toEqual(expected);
+  });
+
+  it("counts each filter, adding scan counts after the scan and ignoring the search", async () => {
+    const page = open({ query: "status" });
+    const counts = () => page.root.all().find((element) => element.classes.includes("unitie-filters"))!
+      .children.map((button) => button.textContent);
+    expect(counts()).toEqual(["All", "Managed 2", "Unmanaged", "Unused", "No description 1"]);
+    await page.scanned();
+    expect(counts()).toEqual(["All 4", "Managed 2", "Unmanaged 2", "Unused 1", "No description 1"]);
   });
 
   it("combines the filter with search and its shared-word suggestion", async () => {
@@ -189,7 +204,7 @@ describe("properties page over the vault", () => {
     const page = open({ filter: "unused" });
     expect(page.titles()).toEqual([]);
     await page.scanned();
-    expect(page.titles()).toEqual(["Due (due)"]);
+    expect(page.titles()).toEqual(["Due"]);
   });
 
   it("focuses a remembered vault row once the scan has drawn it", async () => {
@@ -227,14 +242,14 @@ describe("properties page over the vault", () => {
     const page = open({}, { vault: { getMarkdownFiles: () => { throw new Error("Vault is busy."); } } });
     await vi.waitFor(() => expect(page.root.texts())
       .toContain("Could not scan the vault: Vault is busy. Only the dictionary is shown."));
-    expect(page.titles()).toEqual(["Status (status)", "Due (due)"]);
+    expect(page.titles()).toEqual(["Status", "Due"]);
   });
 
   it("draws no scan result once the page is left", async () => {
     const page = open();
     page.leave();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(page.titles()).toEqual(["Status (status)", "Due (due)"]);
+    expect(page.titles()).toEqual(["Status", "Due"]);
     expect(page.root.texts().join("\n")).not.toMatch(/in 3 notes/);
   });
 });

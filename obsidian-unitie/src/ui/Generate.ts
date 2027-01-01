@@ -7,6 +7,9 @@ import type { PageContext } from "./routes";
 
 export function renderGenerator(container: HTMLElement, app: App, directory: string | undefined, dictionary: Dictionary,
   { action, signal }: Pick<PageContext, "action" | "signal">): void {
+  container.createEl("p", {
+    text: "Generate writes Markdown pages describing your properties and objects into this folder.", cls: "unitie-hint",
+  });
   const folder = container.createEl("label", { text: "Documentation folder" }).createEl("input", { attr: { type: "text" } });
   folder.value = "Unitie Documentation";
   suggestFolders(app, folder, signal);

@@ -22,12 +22,13 @@ export function renderCreateDialog(
   const form = container.createEl("form");
   const object = form.createEl("label", { text: "Object" }).createEl("select", { cls: "dropdown" });
   for (const item of dictionary.objects) object.createEl("option", { text: item.name, value: item.id });
-  const folderLabel = form.createEl("label", { text: "Folder" });
+  const grid = form.createDiv({ cls: "unitie-grid" });
+  const noteName = grid.createEl("label", { text: "Note name" }).createEl("input", { attr: { type: "text", required: "" } });
+  const folderLabel = grid.createEl("label", { text: "Folder" });
   const folder = folderLabel.createEl("input", { attr: { type: "text", autocomplete: "off" } });
   folderLabel.createEl("small", { text: "Optional. Empty means Obsidian's default location for new notes. "
     + "A Templater template may move the note itself (tp.file.move), and it is left where the template puts it." });
   suggestFolders(app, folder, context.signal);
-  const noteName = form.createEl("label", { text: "Note name" }).createEl("input", { attr: { type: "text", required: "" } });
 
   /** The checked path of the note the two fields name; "/" is the vault root. */
   function chosenPath(): string {
@@ -40,7 +41,7 @@ export function renderCreateDialog(
   }
   const notice = form.createDiv({ attr: { role: "status" } });
   const templateField = form.createEl("label", { text: "Markdown template" });
-  const template = templateField.createEl("textarea");
+  const template = templateField.createEl("textarea", { attr: { rows: "8" } });
 
   /** How the chosen object's note is made: its Templater file, or the built-in template and why. */
   function source(definition: ObjectDefinition | undefined): { file?: string; problem?: string } {
@@ -91,7 +92,7 @@ export function renderCreateDialog(
     for (const { key, initial } of ensuredProperties(dictionary, definition)) {
       list.createEl("li", { text: `${key}: ${initial === undefined ? "empty" : JSON.stringify(initial)}` });
     }
-    const create = confirm.createEl("button", { text: "Create note", attr: { type: "button" } });
+    const create = confirm.createEl("button", { text: "Create note", cls: "mod-cta", attr: { type: "button" } });
     confirm.scrollIntoView({ block: "nearest" });
     create.addEventListener("click", async () => {
       create.disabled = true;
@@ -167,9 +168,12 @@ export function renderCreateDialog(
         ? `Recommended but empty: ${missing.join(", ")}. You can still create the note.` : "");
       warn(first.missing);
       for (const conflict of first.conflicts) {
-        const row = confirm.createEl("p", { text: `${conflict.key}: schema ${JSON.stringify(conflict.schemaValue)}, template ${JSON.stringify(conflict.templateValue)}` });
+        const row = confirm.createDiv({ cls: "unitie-conflict" });
+        row.createEl("strong", { text: conflict.key });
+        row.createDiv({ text: `Schema: ${JSON.stringify(conflict.schemaValue)}` });
+        row.createDiv({ text: `Template: ${JSON.stringify(conflict.templateValue)}` });
         if (conflict.key === definition.marker.key) {
-          row.appendText(" · Object marker uses the schema value.");
+          row.createDiv({ text: "Object marker uses the schema value.", cls: "unitie-hint" });
           continue;
         }
         const select = row.createEl("select", { cls: "dropdown", attr: { "aria-label": `Choose value for ${conflict.key}` } });
@@ -187,7 +191,7 @@ export function renderCreateDialog(
         });
       }
       const resolved = () => first.conflicts.every((conflict) => conflict.key === definition.marker.key || chosen.has(conflict.key));
-      const create = confirm.createEl("button", { text: "Create note", attr: { type: "button" } });
+      const create = confirm.createEl("button", { text: "Create note", cls: "mod-cta", attr: { type: "button" } });
       create.disabled = !resolved();
       confirm.scrollIntoView({ block: "nearest" });
       create.addEventListener("click", async () => {
@@ -229,6 +233,8 @@ export function openObjectCreateDialog(
         this.detachLifecycle = () => lifecycle.removeEventListener("abort", close);
       }
       this.titleEl.setText(`Create ${object.name}`);
+      // The shared layout classes are scoped to .unitie-view.
+      this.contentEl.addClass("unitie-view");
       this.controller = new AbortController();
       renderCreateDialog(this.contentEl, app, dictionary, {
         action: () => undefined,

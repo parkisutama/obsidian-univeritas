@@ -16,8 +16,9 @@ export function renderObjectForm(
   const form = container.createEl("form");
   const initial = existing;
 
-  function field(labelText: string, name: string, value: string, hint?: string): HTMLInputElement {
-    const label = form.createEl("label", { text: labelText });
+  const fields = form.createDiv({ cls: "unitie-grid" });
+  function field(labelText: string, name: string, value: string, hint?: string, cls?: string): HTMLInputElement {
+    const label = fields.createEl("label", { text: labelText, cls });
     const input = label.createEl("input", {
       attr: { type: "text", name, required: "", autocomplete: "off" },
     });
@@ -26,8 +27,8 @@ export function renderObjectForm(
     return input;
   }
 
-  const name = field("Object name", "name", initial?.name ?? "");
-  const guidanceLabel = form.createEl("label", { text: "Guidance" });
+  const name = field("Object name", "name", initial?.name ?? "", undefined, "unitie-wide");
+  const guidanceLabel = fields.createEl("label", { text: "Guidance", cls: "unitie-wide" });
   const guidance = guidanceLabel.createEl("textarea", { attr: { name: "guidance", rows: "3" } });
   guidance.value = initial?.guidance ?? "";
   guidanceLabel.createEl("small", { text: "Optional instructions shown when this object is used." });
@@ -35,7 +36,7 @@ export function renderObjectForm(
     "The frontmatter property that identifies this object.");
   const markerValue = field("Type marker value", "marker-value", initial?.marker.value ?? "");
 
-  const actions = form.createDiv();
+  const actions = form.createDiv({ cls: "unitie-buttons" });
   const submit = actions.createEl("button", {
     text: initial ? "Save object" : "Create object",
     attr: { type: "submit" },

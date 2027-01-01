@@ -1,36 +1,37 @@
-import { addProperty, searchByName, usedBy } from "../domain/Dictionary";
-import type { Dictionary, PropertyDefinition } from "../domain/Model";
-import { buildVaultProperties, normalizedKey, readPropertyTypes, scanVault, type VaultProperty }
+import { setIcon } from "obsidian";
+import { addProperty, searchByName } from "../domain/Dictionary";
+import { buildVaultProperties, normalizedKey, readPropertyTypes, scanVault, storageForWidget, type VaultProperty }
   from "../platform/VaultProperties";
 import { keepForm } from "./Draft";
 import { renderIcon } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext, Route } from "./routes";
 
+const described = ({ definition }: VaultProperty): boolean =>
+  !!(definition?.description?.trim() || definition?.guidance?.trim());
+
 const FILTERS = {
-  all: { label: "All", keeps: (_: VaultProperty, __: boolean) => true },
-  managed: { label: "Managed", keeps: (entry: VaultProperty) => !!entry.definition },
-  unmanaged: { label: "Unmanaged", keeps: (entry: VaultProperty) => !entry.definition },
+  all: { label: "All", needsScan: true, keeps: (_: VaultProperty, __: boolean) => true },
+  managed: { label: "Managed", needsScan: false, keeps: (entry: VaultProperty) => !!entry.definition },
+  unmanaged: { label: "Unmanaged", needsScan: true, keeps: (entry: VaultProperty) => !entry.definition },
   // Only a finished scan can show that no note has a key.
-  unused: { label: "Unused", keeps: (entry: VaultProperty, scanned: boolean) => scanned && !!entry.definition && !entry.noteCount },
+  unused: { label: "Unused", needsScan: true,
+    keeps: (entry: VaultProperty, scanned: boolean) => scanned && !!entry.definition && !entry.noteCount },
+  undescribed: { label: "No description", needsScan: false,
+    keeps: (entry: VaultProperty) => !!entry.definition && !described(entry) },
 };
 type Filter = keyof typeof FILTERS;
 
 const count = (number: number, one: string, many = `${one}s`): string => `${number} ${number === 1 ? one : many}`;
 
-function meaning(dictionary: Dictionary, property: PropertyDefinition): string[] {
-  const values = property.options.filter((option) => !option.archived).map((option) => option.label || option.value);
-  const users = usedBy(dictionary, property.id);
-  return [
-    property.description || property.guidance || "No description yet.",
-    ...(values.length ? [`Values: ${values.slice(0, 3).join(", ")}${values.length > 3 ? ", …" : ""}`] : []),
-    users.length ? `Used by: ${users.join(", ")}` : "No objects use this property.",
-  ];
-}
+const TYPE_ICONS: Record<string, string> = {
+  text: "lucide-text", list: "lucide-list", tags: "lucide-tags", number: "lucide-hash",
+  date: "lucide-calendar", datetime: "lucide-clock", checkbox: "lucide-check-square",
+};
 
-function statusOf({ definition }: VaultProperty): string {
-  if (!definition) return "unmanaged";
-  return definition.description || definition.guidance ? "documented" : "no description";
+/** The Obsidian type, else what the dictionary stores. */
+function typeOf({ obsidianType, definition }: VaultProperty): string | undefined {
+  return storageForWidget(obsidianType) ?? obsidianType ?? definition?.storage;
 }
 
 export function renderDictionary(container: HTMLElement, context: PageContext): void {
@@ -44,7 +45,7 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
   search.value = memory.query ?? "";
   const filters = container.createDiv({ cls: "unitie-filters" });
   const progress = container.createDiv({ cls: "unitie-hint unitie-scan-status", attr: { role: "status" } });
-  const empty = container.createEl("p", { cls: "unitie-hint" });
+  const empty = container.createEl("p", { cls: "unitie-empty" });
   const list = container.createEl("ul", { cls: "unitie-rows" });
 
   // Restored once, when the row exists; typing or filtering gives it up.
@@ -66,13 +67,25 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
     context.go(route);
   }
 
+  /** Counts cover every property, whatever is searched for. */
+  function showCounts(): void {
+    for (const { name, button } of buttons) {
+      const { label, needsScan, keeps } = FILTERS[name];
+      button.setText(label);
+      if (needsScan && !scanned) continue;
+      button.createSpan({
+        text: ` ${entries.filter((entry) => keeps(entry, scanned)).length}`, cls: "unitie-filter-count",
+      });
+    }
+  }
+
   function renderResults(late = false): void {
+    showCounts();
     // Redrawing removes the focused row, so put focus back on it.
     const focused = list.ownerDocument?.activeElement as HTMLElement | null | undefined;
     const active = focused && drawn.has(focused) ? focused.dataset.rowId : undefined;
     drawn.clear();
     list.empty();
-    const dictionary = context.snapshot().payload;
     const found = searchByName(entries.filter((entry) => FILTERS[filter].keeps(entry, scanned))
       .map((entry) => ({ entry, key: entry.key, label: entry.definition?.label ?? entry.key })), search.value);
     empty.hidden = found.length > 0;
@@ -81,16 +94,21 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
     for (const { entry } of found) {
       const property = entry.definition;
       const id = property?.id ?? `vault:${normalizedKey(entry.key)}`;
-      const facts = [
-        entry.obsidianType ? `Type: ${entry.obsidianType}` : "",
-        scanned ? count(entry.noteCount, "note") : "",
-      ].filter(Boolean).join(" · ");
+      const type = typeOf(entry);
       const row = renderRow(list, {
-        title: property ? `${property.label} (${property.key})` : entry.key,
-        description: [facts, ...(property ? meaning(dictionary, property) : [])],
-        badge: statusOf(entry), id,
+        title: property?.label ?? entry.key,
+        key: property && property.key.toLocaleLowerCase() !== property.label.toLocaleLowerCase()
+          ? property.key : undefined,
+        description: property?.description?.trim() || property?.guidance?.trim(),
+        meta: [type, scanned ? count(entry.noteCount, "note") : ""].filter(Boolean).join(" · "),
+        badge: !property ? "Unmanaged" : described(entry) ? undefined : "No description",
+        id,
         onOpen: property ? () => open(id) : () => open(id, { page: "vaultProperty", key: entry.key }),
-        mark: (button) => { if (property?.icon) renderIcon(button, property.icon); },
+        mark: (button) => {
+          if (property?.icon) renderIcon(button, property.icon);
+          else setIcon(button.createSpan({ cls: "unitie-icon unitie-type-icon", attr: { "aria-hidden": "true" } }),
+            TYPE_ICONS[type ?? ""] ?? "lucide-help-circle");
+        },
       });
       drawn.add(row);
       if (restore === id) {
@@ -144,12 +162,15 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
   }
   void scan();
 
-  const key = form.createEl("label", { text: "Property key" }).createEl("input", {
+  const fields = form.createDiv({ cls: "unitie-grid" });
+  const key = fields.createEl("label", { text: "Property key" }).createEl("input", {
     attr: { type: "text", required: "", autocomplete: "off" },
   });
-  const label = form.createEl("label", { text: "Display label" }).createEl("input", { attr: { type: "text", required: "" } });
-  const submit = form.createEl("button", { text: "Add property", attr: { type: "submit" } });
-  const cancel = form.createEl("button", { text: "Cancel", attr: { type: "button" } });
+  const label = fields.createEl("label", { text: "Display label" })
+    .createEl("input", { attr: { type: "text", required: "" } });
+  const buttonRow = form.createDiv({ cls: "unitie-buttons" });
+  const submit = buttonRow.createEl("button", { text: "Add property", attr: { type: "submit" } });
+  const cancel = buttonRow.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status" } });
   const kept = keepForm(memory, "new-property", { key, label }, form);
   form.addEventListener("submit", async (event) => {

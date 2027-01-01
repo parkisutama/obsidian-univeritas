@@ -5,7 +5,8 @@ import type { Snapshot } from "../platform/Store";
 export type Route =
   | { page: "overview" } | { page: "objects" } | { page: "object"; id: string; from?: Route }
   | { page: "standard"; from?: Route } // the properties every note gets, dictionary.base
-  | { page: "properties" } | { page: "property"; id: string; from?: Route }
+  /** filter presets the list's filter on arrival; it is not part of routeKey. */
+  | { page: "properties"; filter?: string } | { page: "property"; id: string; from?: Route }
   | { page: "vaultProperty"; key: string } // a key the dictionary does not manage
   | { page: "value"; propertyId: string; optionId: string; from?: Route }
   | { page: "quality" } | { page: "create" } | { page: "packages" } | { page: "docs" };

@@ -304,6 +304,26 @@ describe("deleting a value", () => {
   });
 });
 
+describe("value page layout", () => {
+  it("shows the preview before the fields", () => {
+    const { root } = render();
+    const all = root.all();
+    const at = (cls: string) => all.findIndex((element) => element.classes.includes(cls));
+    expect(at("unitie-option-preview")).toBeLessThan(at("unitie-fields"));
+    expect(all.find((element) => element.classes.includes("unitie-grid"))!.children.map((label) => label.text))
+      .toEqual(["Label", "Stored value"]);
+  });
+
+  it("puts Delete value in the header when the page has one", () => {
+    const page = fakeContext(dictionary);
+    const secondary = vi.fn((text: string) => page.header.createEl("button", { text }) as unknown as HTMLButtonElement);
+    page.context.secondaryAction = secondary;
+    renderValuePage(page.element, page.context, { page: "value", propertyId: "s", optionId: "a" });
+    expect(secondary).toHaveBeenCalledWith("Delete value", expect.any(Function));
+    expect(page.root.all().some((element) => element.text === "Delete value")).toBe(false);
+  });
+});
+
 describe("Enter on the value page", () => {
   it("saves like the header button, but not while composing text", async () => {
     const page = render();

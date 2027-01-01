@@ -4,6 +4,8 @@ import type { PageMemory } from "../src/ui/routes";
 import { renderObjectsPage } from "../src/ui/ObjectsPage";
 import { fakeContext } from "./helpers/context";
 
+vi.mock("obsidian", () => import("./helpers/obsidian"));
+
 const dictionary: Dictionary = {
   ...emptyDictionary(),
   properties: [
@@ -32,6 +34,19 @@ describe("objects page", () => {
     rows()[0].fire("click");
     expect(go).toHaveBeenLastCalledWith({ page: "object", id: "p" });
     expect(memory.focus).toBe("p");
+  });
+
+  it("shows the property count as meta and the editor trigger under its own heading", () => {
+    const { rows, root } = render();
+    expect(rows()[0].all().find((element) => element.classes.includes("unitie-row-meta"))?.text).toBe("2 properties");
+    expect(root.all().find((element) => element.tag === "h3")?.text).toBe("Editor trigger");
+    expect(root.texts()).not.toContain("No objects yet.");
+  });
+
+  it("says when there are properties but no objects", () => {
+    const page = fakeContext({ ...dictionary, objects: [] });
+    renderObjectsPage(page.element, page.context);
+    expect(page.root.texts()).toContain("No objects yet.");
   });
 
   it("focuses the remembered row", () => {

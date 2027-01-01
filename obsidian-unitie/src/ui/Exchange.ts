@@ -11,23 +11,26 @@ export function renderExchange(
   let snapshot = initial;
   const exporting = container.createEl("section");
   exporting.createEl("h3", { text: "Export" });
-  const selection = exporting.createEl("select", { cls: "dropdown", attr: { "aria-label": "Export scope" } });
+  exporting.createEl("p", { text: "A package is a JSON copy of definitions to share or back up.", cls: "unitie-hint" });
+  const exportRow = exporting.createDiv({ cls: "unitie-inline-form" });
+  const selection = exportRow.createEl("label", { text: "Export scope" }).createEl("select", { cls: "dropdown" });
   selection.createEl("option", { text: "Entire dictionary", value: "" });
   for (const item of snapshot.payload.objects) selection.createEl("option", { text: item.name, value: item.id });
-  const exportButton = exporting.createEl("button", { text: "Export package" });
-  const exported = exporting.createDiv();
+  const exportButton = exportRow.createEl("button", { text: "Export package" });
+  const exported = exporting.createDiv({ cls: "unitie-stack" });
   exported.hidden = true;
   const packageText = exported.createEl("label", { text: "Exported package" }).createEl("textarea");
-  packageText.rows = 12;
+  packageText.rows = 8;
   packageText.readOnly = true;
   const copyButton = exported.createEl("button", { text: "Copy" });
   const exportStatus = exporting.createDiv({ attr: { role: "status" } });
   const importing = container.createEl("section");
   importing.createEl("h3", { text: "Import" });
+  importing.createEl("p", { text: "Paste a package and review it before anything changes.", cls: "unitie-hint" });
   const output = importing.createEl("label", { text: "Unitie package JSON" }).createEl("textarea");
-  output.rows = 12;
+  output.rows = 8;
   const reviewButton = importing.createEl("button", { text: "Review import" });
-  const review = importing.createDiv();
+  const review = importing.createDiv({ cls: "unitie-review" });
   const status = importing.createDiv({ attr: { role: "status" } });
   output.addEventListener("input", () => {
     review.empty();
@@ -73,8 +76,9 @@ export function renderExchange(
         choice.addEventListener("change", selectResolution);
         newKey.addEventListener("input", selectResolution);
       }
-      const apply = review.createEl("button", { text: "Apply package" });
-      review.createEl("button", { text: "Cancel import" }).addEventListener("click", () => review.empty());
+      const buttons = review.createDiv({ cls: "unitie-buttons" });
+      const apply = buttons.createEl("button", { text: "Apply package", cls: "mod-cta" });
+      buttons.createEl("button", { text: "Cancel import" }).addEventListener("click", () => review.empty());
       const current = review.createEl("details");
       current.createEl("summary", { text: "Current dictionary" });
       current.createEl("pre", { text: exportPackage(snapshot.payload) });

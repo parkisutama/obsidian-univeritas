@@ -10,10 +10,10 @@ export function renderUsedBy(container: HTMLElement, context: PageContext, route
       .map((object): [string, Route] => [object.name, { page: "object", id: object.id }]),
   ];
   if (!uses.length) {
-    container.createEl("p", { text: "No objects use this property.", cls: "unitie-hint" });
+    container.createSpan({ text: "No objects use this property." });
     return;
   }
-  const line = container.createEl("p", { text: "Used by:", cls: "unitie-hint unitie-used-by" });
+  const line = container.createSpan({ text: "Used by:", cls: "unitie-used-by" });
   for (const [name, target] of uses) {
     line.createEl("button", { text: name, cls: "unitie-link", attr: { type: "button" } })
       .addEventListener("click", () => context.go(linkTo(route, target, context.snapshot().payload)));

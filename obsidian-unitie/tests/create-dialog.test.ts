@@ -99,6 +99,19 @@ describe("editor object creation", () => {
   });
 });
 
+describe("create note layout", () => {
+  it("pairs name and folder, and makes the final button the primary one", () => {
+    const { root, preview } = render();
+    const grid = root.all().find((element) => element.classes.includes("unitie-grid"))!;
+    expect(grid.children.map((label) => label.text)).toEqual(["Note name", "Folder"]);
+    expect(root.field("Markdown template").attrs.rows).toBe("8");
+    preview();
+    expect(root.button("Create note").classes).toContain("mod-cta");
+    const conflict = root.all().find((element) => element.classes.includes("unitie-conflict"))!;
+    expect(conflict.texts()).toEqual(expect.arrayContaining(["status", 'Schema: "open"', 'Template: "draft"']));
+  });
+});
+
 describe("create note preview", () => {
   it("scrolls into view", () => {
     const { root, preview } = render();

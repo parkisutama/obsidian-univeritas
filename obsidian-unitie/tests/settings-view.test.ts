@@ -58,7 +58,7 @@ describe("settings panel", () => {
   it("starts on the overview", async () => {
     await show();
     expect(heading().text).toBe("Overview");
-    expect(actions().map((button) => button.text)).toEqual(["Open dictionary"]);
+    expect(actions().map((button) => button.text)).toEqual(["Add a property"]);
   });
 
   it("removes the left page's action while the next page loads", async () => {
@@ -73,6 +73,27 @@ describe("settings panel", () => {
     actions()[0].fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(heading().focused).toBe(true);
+  });
+
+  it("opens Properties with the filter Missing description asks for", async () => {
+    load.mockResolvedValue(withValue);
+    await show();
+    choose("properties");
+    await vi.waitFor(() => expect(heading().text).toBe("Properties"));
+    const search = () => root.all().find((element) => element.attrs.type === "search")!;
+    search().value = "zzz";
+    search().fire("input");
+    choose("overview");
+    await vi.waitFor(() => expect(heading().text).toBe("Overview"));
+    root.button("Missing description").fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Properties"));
+    expect(root.button("No description").attrs["aria-pressed"]).toBe("true");
+    expect(search().value).toBe("");
+    // The preset applies once; a later choice stays.
+    root.button("All").fire("click");
+    view.hide();
+    await show();
+    await vi.waitFor(() => expect(root.button("All").attrs["aria-pressed"]).toBe("true"));
   });
 
   it("goes back from a detail page to its parent, with the new title focused", async () => {
@@ -160,25 +181,25 @@ describe("settings panel", () => {
     search().value = "stat";
     search().fire("input");
     root.scrollTop = 120;
-    root.button("Status (status)").fire("click");
+    root.button("Status").fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Status"));
     expect(root.scrollTop).toBe(0);
     choose("properties");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(search().value).toBe("stat");
     expect(root.scrollTop).toBe(0);
-    root.button("Status (status)").fire("click");
+    root.button("Status").fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Status"));
     // Returning by the back button is what restores the scroll.
     back().fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     root.scrollTop = 120;
-    root.button("Status (status)").fire("click");
+    root.button("Status").fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Status"));
     back().fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(root.scrollTop).toBe(120);
-    expect(root.button("Status (status)").focused).toBe(true);
+    expect(root.button("Status").focused).toBe(true);
   });
 
   it("keeps the scroll when a page reloads itself", async () => {

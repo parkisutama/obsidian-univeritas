@@ -19,7 +19,8 @@ function render(payload = dictionary, memory: PageMemory = {}, id = "s") {
   renderPropertyPage(page.element, page.context, { page: "property", id, from });
   const rows = () => page.root.all().filter((element) => element.classes.includes("unitie-row"));
   const addForm = () => page.root.all().find((element) => element.tag === "form")!;
-  const moves = (text: string) => page.root.all().filter((element) => element.tag === "button" && element.text === text);
+  const moves = (text: string) => page.root.all()
+    .filter((element) => element.tag === "button" && !!element.attrs["aria-label"]?.startsWith(`${text}: `));
   return { ...page, rows, addForm, moves };
 }
 
@@ -306,6 +307,24 @@ describe("property page", () => {
     const memory: PageMemory = { focus: "b" };
     render(dictionary, memory);
     expect(render(dictionary, memory).rows().map((row) => row.focused)).toEqual([false, false]);
+  });
+});
+
+describe("property page layout", () => {
+  it("shows the key in a facts line, then Definition, Values and Appearance", () => {
+    const { root } = render();
+    expect(root.all().filter((element) => element.tag === "h3").map((element) => element.text))
+      .toEqual(["Definition", "Values", "Appearance"]);
+    expect(root.all().find((element) => element.classes.includes("unitie-facts"))!.texts()).toContain("Key: status");
+  });
+
+  it("offers moves as icon buttons and adds values in an inline form", () => {
+    const { moves, addForm } = render();
+    const [up, down] = [moves("Move up")[1], moves("Move down")[1]];
+    expect([up.attrs["aria-label"], up.dataset.icon, down.dataset.icon])
+      .toEqual(["Move up: Done", "lucide-arrow-up", "lucide-arrow-down"]);
+    expect(up.classes).toEqual(["clickable-icon", "unitie-icon-action"]);
+    expect(addForm().classes).toContain("unitie-inline-form");
   });
 });
 

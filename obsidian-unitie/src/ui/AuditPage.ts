@@ -1,6 +1,6 @@
-import type { App } from "obsidian";
+import { setIcon, type App } from "obsidian";
 import { auditDictionary, inferStorage, type AuditFinding, type AuditNote } from "../domain/Audit";
-import { addProperty } from "../domain/Dictionary";
+import { addProperty, findProperty } from "../domain/Dictionary";
 import type { Snapshot } from "../platform/Store";
 import type { Dictionary } from "../domain/Model";
 import type { PageContext } from "./routes";
@@ -22,17 +22,21 @@ const SHOWN = 50;
 export interface FindingGroup {
   readonly kind: Kind;
   readonly subject: string;
+  /** Set when the findings are about an object rather than a property. */
+  readonly objectId?: string;
   readonly title: string;
   readonly lines: { readonly text: string; readonly path?: string }[];
 }
 
 /** One group per problem and property, largest first, so a large vault stays readable. */
 export function groupFindings(findings: readonly AuditFinding[]): FindingGroup[] {
-  const groups = new Map<string, { kind: Kind; subject: string; lines: { text: string; path?: string }[] }>();
+  const groups = new Map<string, Omit<FindingGroup, "title">>();
   for (const finding of findings) {
     const subject = "key" in finding ? finding.key : finding.name;
-    const id = JSON.stringify([finding.kind, subject]);
-    const group = groups.get(id) ?? { kind: finding.kind, subject, lines: [] };
+    // An object may share its name with a property key, or with another object.
+    const objectId = finding.kind === "missing-documentation" && finding.scope === "object" ? finding.id : undefined;
+    const id = JSON.stringify([finding.kind, objectId ?? subject]);
+    const group = groups.get(id) ?? { kind: finding.kind, subject, objectId, lines: [] };
     const detail = finding.kind === "unknown-value" ? String(finding.value)
       : finding.kind === "type-mismatch" ? `${finding.actual} instead of ${finding.expected}` : "";
     group.lines.push("path" in finding
@@ -58,13 +62,15 @@ export function renderAuditPage(
   signal: AbortSignal,
   action: PageContext["action"],
   closeSettings?: PageContext["closeSettings"],
+  go?: PageContext["go"],
 ): void {
   let snapshot = initial;
   let notes: readonly AuditNote[] = [];
   let adding = false;
   let scanning = false;
-  const status = container.createDiv({ attr: { role: "status" } });
+  const status = container.createDiv({ cls: "unitie-scan-status", attr: { role: "status" } });
   const results = container.createDiv();
+  results.createDiv({ cls: "unitie-empty", text: "Scan the vault to check notes against the dictionary. Notes are not changed." });
 
   async function adopt(key: string): Promise<void> {
     if (adding) return;
@@ -99,17 +105,6 @@ export function renderAuditPage(
     addButtons = [];
     const report = auditDictionary(snapshot.payload, notes, true);
     status.setText(`Scanned ${report.scannedNoteCount} notes · ${report.findings.length} findings.`);
-    if (report.properties.length) {
-      const table = results.createEl("table", { cls: "unitie-usage" });
-      const head = table.createEl("thead").createEl("tr");
-      for (const title of ["Property", "Schema uses", "Notes"]) head.createEl("th", { text: title });
-      const body = table.createEl("tbody");
-      for (const property of report.properties) {
-        const row = body.createEl("tr");
-        for (const cell of [property.key, property.schemaCount, property.noteCount]) row.createEl("td", { text: String(cell) });
-      }
-    }
-
     const groups = groupFindings(report.findings);
     const search = results.createEl("input", { attr: { type: "search", placeholder: "Filter by property or object" } });
     search.value = query;
@@ -133,10 +128,45 @@ export function renderAuditPage(
     };
     search.addEventListener("input", filter);
     filter();
+    if (report.properties.length) {
+      const usage = results.createEl("details");
+      usage.createEl("summary", { text: "Property usage" });
+      const table = usage.createEl("table", { cls: "unitie-usage" });
+      const head = table.createEl("thead").createEl("tr");
+      for (const title of ["Property", "Schema uses", "Notes"]) head.createEl("th", { text: title });
+      const body = table.createEl("tbody");
+      for (const property of report.properties) {
+        const row = body.createEl("tr");
+        for (const cell of [property.key, property.schemaCount, property.noteCount]) row.createEl("td", { text: String(cell) });
+      }
+    }
   }
 
   function renderGroup(section: HTMLElement, group: FindingGroup): HTMLElement {
     const row = section.createDiv({ cls: "unitie-finding" });
+    // Without notes there is nothing to expand but the name itself.
+    if (group.lines.every((line) => line.path === undefined)) row.createEl("span", { text: group.title });
+    else renderNotes(row, group);
+    if (group.kind === "unknown-key") {
+      const add = row.createEl("button", { text: "Add to dictionary" });
+      add.addEventListener("click", () => adopt(group.subject));
+      addButtons.push(add);
+      return row;
+    }
+    const property = group.objectId ? undefined : findProperty(snapshot.payload, group.subject);
+    const target = group.objectId ? { page: "object" as const, id: group.objectId }
+      : property ? { page: "property" as const, id: property.id } : undefined;
+    if (target) {
+      const open = row.createEl("button", {
+        cls: "clickable-icon unitie-icon-action", attr: { type: "button", "aria-label": `Open ${group.subject}` },
+      });
+      setIcon(open, "lucide-arrow-right");
+      open.addEventListener("click", () => go?.({ ...target, from: { page: "quality" } }));
+    }
+    return row;
+  }
+
+  function renderNotes(row: HTMLElement, group: FindingGroup): void {
     const details = row.createEl("details");
     details.createEl("summary", { text: group.title });
     const list = details.createEl("ul");
@@ -151,12 +181,6 @@ export function renderAuditPage(
         });
     }
     if (group.lines.length > SHOWN) details.createEl("p", { text: `${group.lines.length - SHOWN} more not shown.` });
-    if (group.kind === "unknown-key") {
-      const add = row.createEl("button", { text: "Add to dictionary" });
-      add.addEventListener("click", () => adopt(group.subject));
-      addButtons.push(add);
-    }
-    return row;
   }
 
   action("Scan vault", async () => {

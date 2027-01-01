@@ -264,7 +264,7 @@ describe("choosing the Templater file on the object page", () => {
     renderObjectPage(page.element, page.context, { page: "object", id: "p" });
     const select = () => page.root.field("Templater template");
     const save = () => page.root.all().find((element) => element.tag === "form"
-      && element.children.some((child) => child.text === "Save template file"))!.fire("submit");
+      && element.children.some((child) => child.attrs["aria-label"] === "Save template file"))!.fire("submit");
     return { ...page, select, save_: save };
   }
 

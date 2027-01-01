@@ -177,3 +177,14 @@ Diperiksa di Obsidian 1.16.2, vault sintetis terisolasi, pada tema terang dan ge
 - Delapan tab muat satu baris pada 1169 px dan menjadi tiga baris pada 560 px. Tidak ada elemen yang meluber.
 - Tombol kembali hanya muncul di halaman rincian. Fokus pindah ke judul saat membuka rincian dan kembali ke baris asal saat kembali.
 - Dialog konflik Create note, hasil pindai Data quality, dan tinjauan impor tidak dibuka dalam pemeriksaan tampilan ini.
+
+## Perombakan UI/UX Settings (T61)
+
+Diperiksa di Obsidian 1.16.2 pada vault sintetis terisolasi: tema terang selebar 1169 px dan tema gelap selebar 560 px. Halaman: Overview, Properties, Note standard, Objects, Create note dengan konflik, Data quality sebelum dan sesudah pindai, Packages dengan tinjauan impor, Docs, properti belum terkelola, properti dengan tipe tidak cocok, nilai, dan objek dengan formulir pemakaian terbuka.
+
+- Tidak ada elemen yang meluber, termasuk dengan deskripsi dan nilai yang sangat panjang.
+- Baris judul dengan Save tetap terlihat saat halaman digulir.
+- Missing description membuka Properties dengan saringan No description.
+- Temuan Data quality membuka halaman properti atau objek, dan tombol kembali menuju Data quality. Hasil pindai tidak disimpan, jadi pemindaian perlu diulang.
+- Mengurutkan nilai mempertahankan fokus. Draf muncul saat isian berubah, dan Save menyimpannya.
+- Belum diperiksa: ponsel, pembaca layar, tema komunitas, dan modal pembuatan catatan dari editor.

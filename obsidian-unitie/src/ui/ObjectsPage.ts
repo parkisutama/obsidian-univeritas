@@ -14,11 +14,12 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
   // Typing kept from before the page was left reopens the form.
   holder.hidden = !context.memory().forms?.["new-object"];
   if (!dictionary.properties.length) renderPropertiesFirst(container, context);
+  else if (!dictionary.objects.length) container.createEl("p", { text: "No objects yet.", cls: "unitie-empty" });
   const list = container.createEl("ul", { cls: "unitie-rows" });
 
   function row(id: string, title: string, description: string, count: number): void {
     const button = renderRow(list, {
-      title, description, id, badge: `${count} ${count === 1 ? "property" : "properties"}`,
+      title, description, id, meta: `${count} ${count === 1 ? "property" : "properties"}`,
       onOpen: () => {
         context.memory().focus = id;
         context.go({ page: "object", id });
@@ -45,14 +46,19 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
   });
 
   const trigger = dictionary.objectTrigger ?? DEFAULT_OBJECT_TRIGGER;
-  const form = container.createEl("form", { cls: "unitie-object-trigger" });
+  container.createEl("h3", { text: "Editor trigger" });
+  container.createEl("p", {
+    text: "Type the trigger symbol in a note to pick an object and link it.", cls: "unitie-hint",
+  });
+  const form = container.createEl("form");
   const enabled = form.createEl("label", { text: "Enable object triggers in the editor" })
     .createEl("input", { attr: { type: "checkbox" } });
   enabled.checked = trigger.enabled;
-  const symbol = form.createEl("label", { text: "Trigger symbol" })
+  const line = form.createDiv({ cls: "unitie-inline-form" });
+  const symbol = line.createEl("label", { text: "Trigger symbol", cls: "unitie-short" })
     .createEl("input", { attr: { type: "text", maxlength: "1" } });
   symbol.value = trigger.symbol;
-  const save = form.createEl("button", { text: "Save object trigger", attr: { type: "submit" } });
+  const save = line.createEl("button", { text: "Save object trigger", attr: { type: "submit" } });
   const status = form.createDiv({ attr: { role: "status" } });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

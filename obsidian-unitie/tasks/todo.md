@@ -119,3 +119,6 @@ Lihat [handover dan kriteria penerimaan](handoff-T53.md). [Bukti dan keterbatasa
 - [x] T59 · Verifikasi interaksi native, performa, cleanup, dan keutuhan data.
 - [x] T60 · Ganti breadcrumb Settings dengan tombol kembali dan judul halaman, lalu rapikan lebar, kotak isian, dropdown, dan jarak.
   - 486 tes lulus. Dua belas halaman diperiksa di tema terang, gelap, dan jendela 560 px ([QA](../docs/qa.md)).
+- [x] T61 · Rombak UI/UX Settings: kartu Properties ringkas, saringan berjumlah, baris judul lekat, halaman detail bersusun, dan Data quality yang dapat dibuka.
+  - 510 tes lulus. Semua halaman dilihat di Obsidian ([rancangan](handoff-T61.md), [QA](../docs/qa.md)).
+- [ ] T62 · Adopsi standar rekayasa dan jalur rilis release-please ([serah terima](handoff-T62.md)).

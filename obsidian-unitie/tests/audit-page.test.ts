@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("obsidian", () => ({}));
+vi.mock("obsidian", () => ({ setIcon: () => {} }));
 
 import type { AuditFinding } from "../src/domain/Audit";
 import { groupFindings } from "../src/ui/AuditPage";

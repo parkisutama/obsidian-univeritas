@@ -43,24 +43,27 @@ export function renderValuePage(
 
   const status = container.createDiv({ attr: { role: "status" } });
   const draftHolder = container.createDiv();
+  const preview = container.createEl("p").createSpan({ cls: "unitie-option-preview" });
+  renderUsedBy(container.createDiv({ cls: "unitie-facts" }), context, route, property.id);
+  const removeStatus = container.createDiv({ attr: { role: "status" } });
   const fields = container.createDiv({ cls: "unitie-fields" });
-  function field(title: string, tag: "input" | "textarea", value: string | undefined) {
-    const element = fields.createEl("label", { text: title }).createEl(tag, tag === "input" ? { attr: { type: "text" } } : {});
+  function field(title: string, tag: "input" | "textarea", value: string | undefined, parent = fields) {
+    const element = parent.createEl("label", { text: title }).createEl(tag, tag === "input" ? { attr: { type: "text" } } : {});
     element.value = value ?? "";
     return element;
   }
-  const guidance = field("When to use this value", "textarea", option.guidance);
-  const stored = field("Stored value", "input", option.value) as HTMLInputElement;
+  const grid = fields.createDiv({ cls: "unitie-grid" });
+  const label = field("Label", "input", option.label, grid);
+  const stored = field("Stored value", "input", option.value, grid) as HTMLInputElement;
   stored.readOnly = true;
-  const label = field("Label", "input", option.label);
   const description = field("Description", "textarea", option.description);
+  const guidance = field("When to use this value", "textarea", option.guidance);
   const draft = context.memory().draft;
   const color = renderColorPicker(fields, draft?.color ?? option.color ?? "", () => picked());
   const icon = renderIconPicker(fields, context.app, draft?.icon ?? option.icon ?? "", () => picked());
   const archived = fields.createEl("label", { text: "Archived" }).createEl("input", { attr: { type: "checkbox" } });
   archived.checked = option.archived ?? false;
 
-  const preview = container.createEl("p").createSpan({ cls: "unitie-option-preview" });
   function renderPreview(): void {
     preview.empty();
     if (color.value) renderColorDot(preview, color.value);
@@ -89,8 +92,6 @@ export function renderValuePage(
 
   label.addEventListener("input", renderPreview);
   renderPreview();
-
-  renderUsedBy(container, context, route, property.id);
 
   let busy = false;
   const saveButton = context.action("Save", async () => {
@@ -131,11 +132,6 @@ export function renderValuePage(
 
   saveOnEnter(label, saveButton);
 
-  const remove = container.createEl("button", {
-    text: "Delete value", cls: "mod-warning", attr: { type: "button" },
-  });
-  const removeStatus = container.createDiv({ attr: { role: "status" } });
-
   /** Reports a use and answers true. */
   function blocked(dictionary: Dictionary, notes: readonly MetadataEntry[]): boolean {
     const usage = valueUsage(dictionary, route.propertyId, route.optionId, notes, parseYaml);
@@ -143,8 +139,8 @@ export function renderValuePage(
     return isUsed(usage);
   }
 
-  remove.addEventListener("click", async () => {
-    if (remove.disabled) return;
+  const deleteValue = async (): Promise<void> => {
+    if (!remove || remove.disabled) return;
     if (busy) {
       removeStatus.setText("A change is already being saved.");
       return;
@@ -172,5 +168,11 @@ export function renderValuePage(
       remove.disabled = false;
       if (!context.signal.aborted) remove.focus();
     }
-  });
+  };
+
+  let remove = context.secondaryAction?.("Delete value", deleteValue);
+  if (!remove) {
+    remove = container.createEl("button", { text: "Delete value", cls: "mod-warning", attr: { type: "button" } });
+    remove.addEventListener("click", () => { void deleteValue(); });
+  }
 }

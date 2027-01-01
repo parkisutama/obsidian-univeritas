@@ -23,7 +23,7 @@ function render(options: {
   (page.context as { app: unknown }).app = app;
   renderPropertyPage(page.element, page.context, { page: "property", id: "s", from: options.from });
   const text = () => page.root.texts().join("\n");
-  const scanned = () => vi.waitFor(() => expect(text()).toMatch(/(Used in|Used in at least) \d+ notes?\./));
+  const scanned = () => vi.waitFor(() => expect(text()).toMatch(/^Used in (at least )?\d+ notes?$/m));
   /** "value · notes" per body row of the table with this caption. */
   const rows = (caption: string) => page.root.all()
     .filter((element) => element.tag === "table" && element.children[0].text === caption)
@@ -45,7 +45,7 @@ describe("property page against the vault", () => {
   it("shows the note count and both types", async () => {
     const page = render();
     await page.scanned();
-    expect(page.text()).toContain("Used in 3 notes.");
+    expect(page.text()).toContain("Used in 3 notes");
     expect(page.text()).toContain("Obsidian type: multitext · Unitie type: text");
   });
 
@@ -79,9 +79,18 @@ describe("property page against the vault", () => {
     await vi.waitFor(() => expect(types(page.app).status.widget).toBe(widget));
   });
 
+  it("puts a type mismatch in a notice", async () => {
+    const page = render();
+    await page.scanned();
+    const notice = page.root.all().find((element) => element.classes.includes("unitie-notice"))!;
+    expect(notice.texts()).toContain("Apply type to Obsidian");
+  });
+
   it("offers nothing when the types agree", async () => {
     const page = render({ app: fakeVault(notes, { status: "text" }) });
     await page.scanned();
+    expect(page.root.all().some((element) => element.classes.includes("unitie-notice"))).toBe(false);
+    expect(page.text()).not.toContain("Obsidian type:");
     expect(page.has("Apply type to Obsidian")).toBe(false);
   });
 

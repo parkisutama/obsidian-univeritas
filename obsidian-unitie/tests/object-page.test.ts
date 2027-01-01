@@ -30,9 +30,11 @@ function render(id = "p", memory: PageMemory = {}) {
   const all = () => page.root.all();
   const rows = () => all().filter((element) => element.classes.includes("unitie-row"));
   const order = () => rows().map((row) => row.dataset.rowId);
-  const buttons = (text: string) => all().filter((element) => element.tag === "button" && element.text === text);
+  // Icon actions carry their name in aria-label, as "Move up: Status".
+  const buttons = (text: string) => all().filter((element) => element.tag === "button"
+    && (element.text === text || !!element.attrs["aria-label"]?.startsWith(`${text}: `)));
   const formWith = (button: string) => all().find((element) => element.tag === "form"
-    && element.children.some((child) => child.tag === "button" && child.text === button))!;
+    && element.all().some((child) => child.tag === "button" && child.text === button))!;
   const template = () => page.root.field("Markdown template");
   const add = (ref: string) => {
     page.root.field("Property to add").value = ref;
@@ -42,10 +44,10 @@ function render(id = "p", memory: PageMemory = {}) {
 }
 
 describe("object page", () => {
-  it("shows properties, then guidance and template", () => {
+  it("shows guidance, then properties and new note settings", () => {
     const { root, order, buttons } = render();
     expect(root.all().filter((element) => element.tag === "h3").map((element) => element.text))
-      .toEqual(["Properties", "Guidance", "Template"]);
+      .toEqual(["Properties", "New notes"]);
     expect(root.texts()).toEqual(expect.arrayContaining(["type: project", "One per outcome."]));
     expect(order()).toEqual(["s", "d"]);
     for (const text of ["Move up", "Move down", "Edit usage"]) expect(buttons(text)).toHaveLength(2);
@@ -125,6 +127,14 @@ describe("object page", () => {
     expect(template().value).toBe("# Draft");
   });
 
+  it("puts Save usage and Cancel in one button row", () => {
+    const { root, buttons } = render();
+    buttons("Edit usage")[1].fire("click");
+    const row = root.button("Save usage").parentElement!;
+    expect(row.classes).toContain("unitie-buttons");
+    expect(row.children.map((child) => child.text)).toEqual(["Save usage", "Cancel"]);
+  });
+
   it("keeps an open usage form and its typing through a reorder", async () => {
     const { root, buttons, order } = render();
     buttons("Edit usage")[1].fire("click");
@@ -179,7 +189,10 @@ describe("object page", () => {
   it("marks the properties inherited from the Note standard and opens it", () => {
     const { root, rows, go } = render();
     expect(rows().map((row) => row.texts().includes("Note standard"))).toEqual([true, false]);
-    root.button("Open Note standard").fire("click");
+    const link = root.button("Open Note standard");
+    expect(link.classes).toContain("unitie-link");
+    expect(link.parentElement!.text).toBe("Properties marked Note standard go into every note.");
+    link.fire("click");
     expect(go).toHaveBeenCalledWith({ page: "standard" });
   });
 
@@ -254,11 +267,52 @@ describe("object page", () => {
   it("groups each row's actions so a narrow pane can put them on their own line", () => {
     const { root } = render();
     const groups = root.all().filter((element) => element.classes.includes("unitie-row-actions"));
-    expect(groups.map((group) => group.children.map((button) => button.text)))
-      .toEqual([["Move up", "Move down", "Edit usage"], ["Move up", "Move down", "Edit usage"]]);
+    expect(groups.map((group) => group.children.map((button) => button.attrs["aria-label"])))
+      .toEqual([["Move up: Status", "Move down: Status", "Edit usage: Status"],
+        ["Move up: Due", "Move down: Due", "Edit usage: Due"]]);
+    for (const button of groups.flatMap((group) => group.children)) {
+      expect(button.classes).toEqual(["clickable-icon", "unitie-icon-action"]);
+      expect(button.text).toBe("");
+      expect(button.attrs.type).toBe("button");
+    }
+    expect(groups[0].children.map((button) => button.dataset.icon))
+      .toEqual(["lucide-arrow-up", "lucide-arrow-down", "lucide-pencil"]);
     const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     const narrow = css.slice(css.indexOf("@container (max-width: 600px)"), css.indexOf(".unitie-view li {"));
     expect(narrow).toMatch(/\.unitie-row-actions \{\s*flex-basis: 100%;/);
+  });
+});
+
+describe("object page layout", () => {
+  it("omits guidance when the object has none", () => {
+    const { root } = render("t");
+    expect(root.texts()).not.toContain("No guidance yet.");
+    const facts = root.all().find((element) => element.classes.includes("unitie-facts"))!;
+    expect(facts.texts()).toEqual(["type: task", "Edit object"]);
+  });
+
+  it("saves the default folder from an inline form with a named Save button", () => {
+    const { root } = render();
+    const forms = root.all().filter((element) => element.classes.includes("unitie-inline-form"));
+    expect(forms.map((form) => form.children.find((child) => child.tag === "button")!.attrs["aria-label"]))
+      .toEqual(["Save default folder", "Save template file"]);
+    for (const form of forms) expect(form.button("Save")).toBeDefined();
+    expect(root.field("Markdown template").attrs.rows).toBe("8");
+  });
+
+  it("puts Delete object in the header when the page has one", async () => {
+    const page = fakeContext(dictionary);
+    page.context.secondaryAction = (text, run) => {
+      const button = page.header.createEl("button", { text });
+      button.addEventListener("click", run);
+      return button as unknown as HTMLButtonElement;
+    };
+    renderObjectPage(page.element, page.context, { page: "object", id: "p" });
+    expect(page.root.all().some((element) => element.text === "Delete object")).toBe(false);
+    Modal.last = undefined;
+    page.header.button("Delete object").fire("click");
+    Modal.last!.contentEl.button("Delete").fire("click");
+    await vi.waitFor(() => expect(page.go).toHaveBeenCalledWith({ page: "objects" }));
   });
 });
 
@@ -431,7 +485,7 @@ describe("usage form after review", () => {
       return page;
     };
     const first = open(select(["x", "y"]));
-    first.root.all().filter((element) => element.text === "Edit usage")[1].fire("click");
+    first.root.all().filter((element) => element.attrs["aria-label"]?.startsWith("Edit usage: "))[1].fire("click");
     first.root.field("Default value").value = "y";
     first.root.field("Default value").fire("change");
     const back = open(select(["x"]));

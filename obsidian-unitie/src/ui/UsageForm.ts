@@ -34,8 +34,9 @@ export function renderUsageForm(
     input.value = Array.isArray(value) ? value.join(", ") : String(value ?? "");
     if (property.storage === "list" || property.storage === "tags") input.placeholder = "Comma-separated values";
   }
-  const button = form.createEl("button", { text: "Save usage", attr: { type: "submit" } });
-  const cancel = form.createEl("button", { text: "Cancel", attr: { type: "button" } });
+  const buttons = form.createDiv({ cls: "unitie-buttons" });
+  const button = buttons.createEl("button", { text: "Save usage", attr: { type: "submit" } });
+  const cancel = buttons.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status" } });
   const kept = keepForm(memory, usageFormName(property),
     { recommended, default: (pick ?? input)! }, form);

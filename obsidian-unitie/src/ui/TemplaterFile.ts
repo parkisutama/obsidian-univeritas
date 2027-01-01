@@ -8,7 +8,7 @@ export function renderTemplaterFile(
   stored: string | undefined,
   save: (path: string) => Promise<void>,
 ): void {
-  const form = container.createEl("form");
+  const form = container.createEl("form", { cls: "unitie-inline-form" });
   const select = form.createEl("label", { text: "Templater template" }).createEl("select", { cls: "dropdown" });
   select.createEl("option", { text: "None (use the Markdown template)", value: "" });
   const folder = templaterFolder(app);
@@ -18,10 +18,12 @@ export function renderTemplaterFile(
   for (const path of paths) select.createEl("option", { text: path, value: path });
   if (stored && !paths.includes(stored)) select.createEl("option", { text: `${stored} (not found)`, value: stored });
   select.value = stored ?? "";
+  const button = form.createEl("button", {
+    text: "Save", attr: { type: "submit", "aria-label": "Save template file" },
+  });
   if (!templaterAvailable(app)) {
     form.createEl("p", { text: "Templater is not available, so the Markdown template is used.", cls: "unitie-hint" });
   }
-  const button = form.createEl("button", { text: "Save template file", attr: { type: "submit" } });
   const status = form.createDiv({ attr: { role: "status" } });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

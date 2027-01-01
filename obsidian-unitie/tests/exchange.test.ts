@@ -31,7 +31,8 @@ describe("package page", () => {
     const exported = section("Export").all();
     expect(exported.filter((element) => element.tag === "button").map((element) => element.text)).toEqual(["Export package", "Copy"]);
     expect(exported.some((element) => element.tag === "select")).toBe(true);
-    expect(section("Import").field("Unitie package JSON").rows).toBe(12);
+    expect(section("Import").field("Unitie package JSON").rows).toBe(8);
+    expect(root.all().find((element) => element.classes.includes("unitie-inline-form"))!.button("Export package")).toBeDefined();
     expect(section("Import").button("Review import")).toBeDefined();
     expect(root.all().some((element) => element.classes.includes("mod-cta"))).toBe(false);
   });
@@ -85,6 +86,15 @@ describe("package page", () => {
     section("Import").button("Apply package").fire("click");
     await vi.waitFor(() => expect(root.texts()).toContain("Import complete."));
     expect(commit.mock.calls[0][1].properties[0].label).toBe("State");
+  });
+
+  it("puts Apply package and Cancel import in one button row, Apply first and prominent", () => {
+    const { section, review } = render();
+    review(exportPackage(incoming));
+    const row = section("Import").button("Apply package").parentElement!;
+    expect(row.classes).toContain("unitie-buttons");
+    expect(row.children.map((child) => child.text)).toEqual(["Apply package", "Cancel import"]);
+    expect(row.children[0].classes).toContain("mod-cta");
   });
 
   it("drops the review on Cancel import", () => {

@@ -1,4 +1,4 @@
-import { TFolder } from "obsidian";
+import { setIcon, TFolder } from "obsidian";
 import { withoutTemplaterFile, type Dictionary, type ObjectDefinition, type PropertyDefinition, type PropertyUsage }
   from "../domain/Model";
 import { removeObject } from "../domain/Delete";
@@ -60,8 +60,11 @@ export function renderObjectPage(
           entry.id === id ? { ...entry, properties: next } : entry) };
     });
 
-  const summary = container.createDiv();
+  const summary = container.createDiv(isStandard ? {} : { cls: "unitie-facts" });
+  const guidance = container.createEl("p");
+  guidance.hidden = true;
   const editHolder = container.createDiv();
+  const removeStatus = container.createDiv({ attr: { role: "status" } });
   container.createEl("h3", { text: "Properties" });
   if (isStandard) {
     container.createEl("p", {
@@ -76,8 +79,10 @@ export function renderObjectPage(
   /** The refs an object inherits; none on the Note standard's own page. */
   const inherited = new Set(isStandard ? [] : context.snapshot().payload.base.map((usage) => usage.ref));
   if (inherited.size) {
-    container.createEl("p", { text: "Properties marked Note standard go into every note.", cls: "unitie-hint" });
-    container.createEl("button", { text: "Open Note standard", attr: { type: "button" } })
+    const note = container.createEl("p", {
+      text: "Properties marked Note standard go into every note.", cls: "unitie-hint unitie-standard-note",
+    });
+    note.createEl("button", { text: "Open Note standard", cls: "unitie-link", attr: { type: "button" } })
       .addEventListener("click", () => context.go({ page: "standard" }));
   }
   const hasProperties = context.snapshot().payload.properties.length > 0;
@@ -120,7 +125,8 @@ export function renderObjectPage(
       const definition = dictionary.properties.find((entry) => entry.id === usage.ref);
       if (!definition) continue;
       const row = renderRow(list, {
-        title: `${definition.label} (${definition.key})`,
+        title: definition.label,
+        ...(definition.key.toLowerCase() === definition.label.toLowerCase() ? {} : { key: definition.key }),
         description: definition.description || definition.guidance,
         id: definition.id,
         ...(inherited.has(usage.ref) ? { badge: "Note standard" } : {}),
@@ -131,16 +137,20 @@ export function renderObjectPage(
       });
       const item = row.parentElement!;
       const actions = item.createDiv({ cls: "unitie-row-actions" });
-      const control = (text: string): HTMLButtonElement => actions.createEl("button", {
-        text, attr: { type: "button", "aria-label": `${text}: ${definition.label}` },
-      });
+      const control = (text: string, icon: string): HTMLButtonElement => {
+        const button = actions.createEl("button", {
+          cls: "clickable-icon unitie-icon-action", attr: { type: "button", "aria-label": `${text}: ${definition.label}` },
+        });
+        setIcon(button, icon);
+        return button;
+      };
       const moves = ([-1, 1] as const).map((step) => {
-        const button = control(step === -1 ? "Move up" : "Move down");
+        const button = step === -1 ? control("Move up", "lucide-arrow-up") : control("Move down", "lucide-arrow-down");
         button.disabled = index + step < 0 || index + step >= usages.length;
         button.addEventListener("click", () => void move(usage.ref, step));
         return button;
       });
-      const edit = control("Edit usage");
+      const edit = control("Edit usage", "lucide-pencil");
       let draft = drafts.get(usage.ref);
       // Typing kept from before the page was left reopens its form.
       if (draft) item.appendChild(draft);
@@ -234,13 +244,12 @@ export function renderObjectPage(
   renderProperties(remembered ? { ref: remembered } : undefined);
   if (isStandard) return;
 
-  container.createEl("h3", { text: "Guidance" });
-  const guidance = container.createEl("p");
   function renderSummary(): HTMLButtonElement {
     const object = find()!;
     summary.empty();
-    summary.createEl("p", { text: `${object.marker.key}: ${object.marker.value}`, cls: "unitie-hint" });
-    guidance.setText(object.guidance || "No guidance yet.");
+    summary.createSpan({ text: `${object.marker.key}: ${object.marker.value}` });
+    guidance.setText(object.guidance ?? "");
+    guidance.hidden = !object.guidance;
     const edit = summary.createEl("button", { text: "Edit object", attr: { type: "button" } });
     edit.addEventListener("click", () => openEdit(edit).focus());
     return edit;
@@ -265,12 +274,15 @@ export function renderObjectPage(
   const edit = renderSummary();
   if (context.memory().forms?.["edit-object"]) openEdit(edit);
 
-  const folderForm = container.createEl("form");
+  container.createEl("h3", { text: "New notes" });
+  const folderForm = container.createEl("form", { cls: "unitie-inline-form" });
   const outputFolder = folderForm.createEl("label", { text: "Default folder for new notes" })
     .createEl("input", { attr: { type: "text", placeholder: "Obsidian default" } });
   outputFolder.value = find()?.outputFolder ?? "";
+  const saveFolder = folderForm.createEl("button", {
+    text: "Save", attr: { type: "submit", "aria-label": "Save default folder" },
+  });
   const folderStatus = folderForm.createDiv({ attr: { role: "status" } });
-  const saveFolder = folderForm.createEl("button", { text: "Save default folder", attr: { type: "submit" } });
   const folderDraft = keepForm(context.memory(), "object-folder", { outputFolder }, folderForm);
   suggestFolders(context.app, outputFolder, context.signal);
   folderForm.addEventListener("submit", async (event) => {
@@ -300,7 +312,6 @@ export function renderObjectPage(
     }
   });
 
-  container.createEl("h3", { text: "Template" });
   renderTemplaterFile(container, context.app, find()!.templaterFile, async (templaterFile) => {
     await save((dictionary) => ({ ...dictionary, objects: dictionary.objects.map((entry) => entry.id !== id ? entry
       : { ...withoutTemplaterFile(entry), ...(templaterFile ? { templaterFile } : {}) }) }));
@@ -308,7 +319,7 @@ export function renderObjectPage(
   const currentTemplate = () => context.snapshot().payload.templates.find((entry) => entry.objectId === id);
   const templateForm = container.createEl("form");
   const draftHolder = templateForm.createDiv();
-  const body = templateForm.createEl("label", { text: "Markdown template" }).createEl("textarea");
+  const body = templateForm.createEl("label", { text: "Markdown template" }).createEl("textarea", { attr: { rows: "8" } });
   body.value = currentTemplate()?.markdown ?? "";
   const storedTemplate = body.value;
   const draft = context.memory().draft?.template;
@@ -345,12 +356,8 @@ export function renderObjectPage(
     }
   });
 
-  const remove = container.createEl("button", {
-    text: "Delete object", cls: "mod-warning", attr: { type: "button" },
-  });
-  const removeStatus = container.createDiv({ attr: { role: "status" } });
-  remove.addEventListener("click", async () => {
-    if (remove.disabled) return;
+  const deleteObject = async (): Promise<void> => {
+    if (!remove || remove.disabled) return;
     remove.disabled = true;
     removeStatus.setText("");
     try {
@@ -373,5 +380,11 @@ export function renderObjectPage(
       remove.disabled = false;
       if (!context.signal.aborted) remove.focus();
     }
-  });
+  };
+
+  let remove = context.secondaryAction?.("Delete object", deleteObject);
+  if (!remove) {
+    remove = container.createEl("button", { text: "Delete object", cls: "mod-warning", attr: { type: "button" } });
+    remove.addEventListener("click", () => { void deleteObject(); });
+  }
 }

@@ -60,6 +60,11 @@ export class UnitieSettings extends PluginSettingTab {
 
   /** Scroll is restored by the back button, or when a page renders itself again (the same route object). */
   private async show(route: Route, restoreScroll = route === this.route): Promise<void> {
+    if (route.page === "properties" && route.filter) {
+      // Applied once, over what was searched or chosen before; later choices stay.
+      Object.assign(this.memoryOf(route), { filter: route.filter, query: undefined, focus: undefined });
+      route = { page: "properties" };
+    }
     this.route = route;
     const shell = this.shell;
     if (!shell) return;
@@ -150,7 +155,7 @@ export class UnitieSettings extends PluginSettingTab {
       case "objects": renderObjectsPage(page, context); break;
       case "object":
       case "standard": renderObjectPage(page, context, route); break;
-      case "quality": renderAuditPage(page, this.app, snapshot, commit, signal, context.action, context.closeSettings); break;
+      case "quality": renderAuditPage(page, this.app, snapshot, commit, signal, context.action, context.closeSettings, context.go); break;
       case "create": renderCreateDialog(page, this.app, snapshot.payload, context); break;
       case "docs": renderGenerator(page, this.app, this.plugin.manifest.dir, snapshot.payload, context); break;
       case "packages": renderExchange(page, snapshot, commit); break;

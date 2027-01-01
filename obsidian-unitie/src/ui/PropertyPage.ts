@@ -1,4 +1,4 @@
-import { parseYaml } from "obsidian";
+import { parseYaml, setIcon } from "obsidian";
 import { isUsed, propertyUsage, removeProperty, valueMatches } from "../domain/Delete";
 import type { BasesValueStyle, BasesViewType, Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
 import { summarizeNoteValues } from "../domain/NoteValues";
@@ -49,9 +49,18 @@ export function renderPropertyPage(
     return;
   }
 
+  const facts = container.createDiv({ cls: "unitie-facts" });
+  facts.createSpan({ text: `Key: ${property.key}` });
+  const countFact = facts.createSpan();
+  countFact.hidden = true;
+  const usedBy = facts.createSpan();
   const draftHolder = container.createDiv();
   const status = container.createDiv({ attr: { role: "status" } });
   const removeStatus = container.createDiv({ attr: { role: "status" } });
+  const scanStatus = container.createDiv({ cls: "unitie-hint", attr: { role: "status" } });
+  const typeNotice = container.createDiv();
+  const applyStatus = container.createDiv({ attr: { role: "status", tabindex: "-1" } });
+  container.createEl("h3", { text: "Definition" });
   const fields = container.createDiv({ cls: "unitie-fields unitie-property-fields" });
   const label = fields.createEl("label", { text: "Display label" }).createEl("input", { attr: { type: "text" } });
   label.value = property.label;
@@ -65,15 +74,29 @@ export function renderPropertyPage(
   description.value = property.description ?? "";
   const guidance = fields.createEl("label", { text: "Guidance" }).createEl("textarea", { attr: { rows: "2" } });
   guidance.value = property.guidance ?? "";
-  const dateFormatField = fields.createEl("label", { text: "Date display" });
+  const heading = container.createEl("h3", { text: "Values" });
+  const hint = container.createEl("p", { cls: "unitie-hint unitie-values-hint" });
+  const list = container.createEl("ul", { cls: "unitie-rows unitie-values" });
+  const addForm = container.createEl("form", { cls: "unitie-inline-form" });
+  const value = addForm.createEl("label", { text: "New value" }).createEl("input", { attr: { type: "text", autocomplete: "off" } });
+  addForm.createEl("button", { text: "Add option", attr: { type: "submit" } });
+  const addStatus = addForm.createDiv({ attr: { role: "status" } });
+  const newValue = keepForm(context.memory(), "new-value", { value }, addForm);
+  const unlistedStatus = container.createDiv({ attr: { role: "status" } });
+  const unlisted = container.createDiv();
+  container.createEl("h3", { text: "Appearance" });
+  const appearance = container.createDiv({ cls: "unitie-fields unitie-property-fields" });
+  const draft = context.memory().draft;
+  const icon = renderIconPicker(appearance, context.app, draft?.icon ?? property.icon ?? "", () => changes.update());
+  const dateFormatField = appearance.createEl("label", { text: "Date display" });
   const dateFormat = dateFormatField.createEl("select", { cls: "dropdown" });
   for (const format of DATE_FORMATS) dateFormat.createEl("option", { value: format, text: format });
   dateFormat.value = property.presentation?.dateFormat ?? "native";
-  const visibility = fields.createEl("label", { text: "Visibility" }).createEl("select", { cls: "dropdown" });
+  const visibility = appearance.createEl("label", { text: "Visibility" }).createEl("select", { cls: "dropdown" });
   for (const option of VISIBILITIES) visibility.createEl("option", { value: option,
     text: option === "always" ? "Always show" : option === "hide-empty" ? "Hide when empty" : "Hidden until revealed" });
   visibility.value = property.presentation?.visibility ?? "always";
-  const bases = fields.createEl("fieldset", { cls: "unitie-bases-fields" });
+  const bases = appearance.createEl("fieldset", { cls: "unitie-bases-fields" });
   bases.createEl("legend", { text: "Show styling in Bases" });
   const basesViews = BASES_VIEWS.map(([view, text]) => {
     const input = bases.createEl("label", { text }).createEl("input", { attr: { type: "checkbox" } });
@@ -89,23 +112,6 @@ export function renderPropertyPage(
     dateFormatField.hidden = !["date", "datetime"].includes(storage.value);
     basesStyleField.hidden = !["text", "list", "tags"].includes(storage.value) || editor.value === "progress";
   };
-  const draft = context.memory().draft;
-  const icon = renderIconPicker(fields, context.app, draft?.icon ?? property.icon ?? "", () => changes.update());
-  const summary = container.createDiv();
-  const scanStatus = container.createDiv({ cls: "unitie-hint", attr: { role: "status" } });
-  const vaultFacts = container.createDiv();
-  const applyStatus = container.createDiv({ attr: { role: "status", tabindex: "-1" } });
-  const heading = container.createEl("h3", { text: "Values" });
-  const hint = container.createEl("p", { cls: "unitie-hint unitie-values-hint" });
-  const list = container.createEl("ul", { cls: "unitie-rows unitie-values" });
-  const addForm = container.createEl("form");
-  const value = addForm.createEl("label", { text: "New value" }).createEl("input", { attr: { type: "text", autocomplete: "off" } });
-  addForm.createEl("button", { text: "Add option", attr: { type: "submit" } });
-  const addStatus = addForm.createDiv({ attr: { role: "status" } });
-  const newValue = keepForm(context.memory(), "new-value", { value }, addForm);
-  const unlistedStatus = container.createDiv({ attr: { role: "status" } });
-  const unlisted = container.createDiv();
-
   const inputs = { label, description, guidance, storage, editor, dateFormat, visibility, basesStyle };
   const read = (): DraftValues => ({
     label: label.value, description: description.value, guidance: guidance.value,
@@ -155,10 +161,8 @@ export function renderPropertyPage(
   }
 
   function renderSummary(): void {
-    summary.empty();
-    const current = find()!;
-    summary.createEl("p", { text: `Key: ${current.key}`, cls: "unitie-hint" });
-    renderUsedBy(summary, context, route, current.id);
+    usedBy.empty();
+    renderUsedBy(usedBy, context, route, property!.id);
   }
 
   function open(optionId: string): void {
@@ -170,7 +174,7 @@ export function renderPropertyPage(
   let vault: VaultScan | undefined;
 
   function renderVaultFacts(): void {
-    vaultFacts.empty();
+    typeNotice.empty();
     const current = find()!;
     const id = normalizedKey(current.key);
     const type = readPropertyTypes(context.app).get(id)?.type;
@@ -178,11 +182,14 @@ export function renderPropertyPage(
       .some((key) => normalizedKey(key) === id)).length;
     const counted = noteCount === undefined ? undefined
       : `${vault!.unread ? "at least " : ""}${notesCount(noteCount)}`;
-    if (counted) vaultFacts.createEl("p", { text: `Used in ${counted}.` });
-    vaultFacts.createEl("p", { text: `Obsidian type: ${type ?? "unknown"} · Unitie type: ${current.storage}`, cls: "unitie-hint" });
+    countFact.setText(counted ? `Used in ${counted}` : "");
+    countFact.hidden = !counted;
     const widget = widgetForStorage(current.storage);
-    if (!counted || !type || type === widget || !canSetPropertyType(context.app, current.key)) return;
-    const apply = vaultFacts.createEl("button", { text: "Apply type to Obsidian", attr: { type: "button" } });
+    if (!type || type === widget) return;
+    const notice = typeNotice.createDiv({ cls: "unitie-notice" });
+    notice.createEl("p", { text: `Obsidian type: ${type} · Unitie type: ${current.storage}` });
+    if (!counted || !canSetPropertyType(context.app, current.key)) return;
+    const apply = notice.createEl("button", { text: "Apply type to Obsidian", attr: { type: "button" } });
     apply.addEventListener("click", async () => {
       if (apply.disabled) return;
       apply.disabled = true;
@@ -267,7 +274,10 @@ export function renderPropertyPage(
       });
       const moves = ([-1, 1] as const).map((step) => {
         const text = step === -1 ? "Move up" : "Move down";
-        const button = row.parentElement!.createEl("button", { text, attr: { type: "button", "aria-label": `${text}: ${name}` } });
+        const button = row.parentElement!.createEl("button", {
+          cls: "clickable-icon unitie-icon-action", attr: { type: "button", "aria-label": `${text}: ${name}` },
+        });
+        setIcon(button, step === -1 ? "lucide-arrow-up" : "lucide-arrow-down");
         button.disabled = index + step < 0 || index + step >= current.options.length;
         button.addEventListener("click", async () => {
           if (await save((stored) => moveOption(stored, option.id, step))) renderValues({ id: option.id, step });
