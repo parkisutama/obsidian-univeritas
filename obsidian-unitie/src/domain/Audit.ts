@@ -115,6 +115,7 @@ export function auditDictionary(
       }
       noteCounts.set(property.id, (noteCounts.get(property.id) ?? 0) + 1);
       const value = note.frontmatter[key];
+      if (value === null || value === "") continue;
       if (!matchesType(property, value)) {
         typeMismatches.set(property.id, (typeMismatches.get(property.id) ?? 0) + 1);
         findings.push({ kind: "type-mismatch", path: note.path, key, expected: property.storage, actual: actualType(value) });

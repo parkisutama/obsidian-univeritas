@@ -39,6 +39,10 @@ export function composeNote(
     const option = property.options.find((entry) => entry.id === usage.defaultOption);
     const initial = option?.value ?? usage.defaultValue;
     if (initial !== undefined) merge(property.key, initial);
+    // No default: list the property anyway so it can be filled in; a template value stays.
+    else if (!entries.has(property.key)) {
+      entries.set(property.key, property.storage === "list" || property.storage === "tags" ? [] : null);
+    }
   }
   merge(object.marker.key, object.marker.value);
   const body = hasFrontmatter ? template.slice(split[0].length) : template;
