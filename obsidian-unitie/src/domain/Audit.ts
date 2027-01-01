@@ -67,6 +67,19 @@ function empty(value: unknown): boolean {
   return value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
 }
 
+/** Guess the storage type from the values found in notes; mixed or blank values stay text. */
+export function inferStorage(key: string, values: readonly unknown[]): PropertyDefinition["storage"] {
+  const present = values.filter((value) => !empty(value));
+  const every = (test: (value: unknown) => boolean) => present.length > 0 && present.every(test);
+  if (key === "tags") return "tags";
+  if (values.some(Array.isArray) && values.every((value) => value === null || Array.isArray(value))) return "list";
+  if (every((value) => typeof value === "boolean")) return "checkbox";
+  if (every((value) => typeof value === "number")) return "number";
+  if (every((value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value))) return "date";
+  if (every((value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value))) return "datetime";
+  return "text";
+}
+
 function usagesFor(dictionary: Dictionary, frontmatter: Record<string, unknown>): readonly PropertyUsage[] {
   const normalizedFields = new Map(Object.keys(frontmatter).map((key) => [normalized(key), frontmatter[key]]));
   const object = dictionary.objects.find(({ marker }) => normalizedFields.get(normalized(marker.key)) === marker.value);

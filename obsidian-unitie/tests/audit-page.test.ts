@@ -16,7 +16,7 @@ describe("audit findings", () => {
     ];
 
     expect(groupFindings(findings)).toEqual([
-      { title: "Property not in the dictionary: topic (2)", lines: ["a.md", "b.md"] },
+      { title: "Property not in the dictionary: topic (2)", lines: ["a.md", "b.md"], unknownKey: "topic" },
       { title: "Property not used by any schema: owner (1)", lines: ["owner"] },
       { title: "Unlisted value: status (1)", lines: ["draft · a.md"] },
       { title: "Missing description: Project (1)", lines: ["Project"] },

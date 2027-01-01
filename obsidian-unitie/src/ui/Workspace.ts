@@ -55,7 +55,7 @@ export class UnitieWorkspace extends ItemView {
         switch (sections[index]) {
           case "Properties": renderDictionary(page, snapshot, commit, target); break;
           case "Objects": renderObjectPage(page, snapshot, commit); break;
-          case "Data quality": renderAuditPage(page, this.host, snapshot.payload, controller.signal); break;
+          case "Data quality": renderAuditPage(page, this.host, snapshot, commit, controller.signal); break;
           case "Create note": renderCreateDialog(page, this.host, snapshot.payload); break;
           case "Documentation": renderGenerator(page, this.host, this.directory, snapshot.payload); break;
           case "Packages": renderExchange(page, snapshot, commit); break;

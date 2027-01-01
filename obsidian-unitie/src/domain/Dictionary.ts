@@ -4,12 +4,13 @@ function normalized(value: string): string {
   return value.normalize("NFC").toLocaleLowerCase();
 }
 
-/** Add a text property while preserving its entered key and label. */
+/** Add a property (text by default) while preserving its entered key and label. */
 export function addProperty(
   dictionary: Dictionary,
   key: string,
   label: string,
   newId: () => string = () => crypto.randomUUID(),
+  storage: PropertyDefinition["storage"] = "text",
 ): Dictionary {
   const cleanKey = key.trim();
   const cleanLabel = label.trim();
@@ -22,8 +23,8 @@ export function addProperty(
     id: newId(),
     key: cleanKey,
     label: cleanLabel,
-    storage: "text",
-    editor: "text",
+    storage,
+    editor: storage,
     options: [],
   };
   if (!property.id.trim()) throw new Error("Property ID is required.");
