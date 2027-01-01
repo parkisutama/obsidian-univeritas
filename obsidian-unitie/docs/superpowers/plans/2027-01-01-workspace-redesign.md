@@ -163,3 +163,19 @@ export function renderIconPicker(container: HTMLElement, app: App, current: stri
 - Opening a page afresh starts at the top; scroll is restored only when returning by breadcrumb.
 - Custom colour: black can be picked; swatches stay visible in forced-colours mode.
 - Drafts survive closing the Unitie tab (kept on the plugin instance for the session) and also cover the object form, new-property form, usage form and `New value` box.
+
+### Task 9: Vault-wide property list (T37)
+
+The vault is the source of properties; the Unitie dictionary is a layer on top. Notes are never modified.
+
+- `src/platform/VaultProperties.ts`: build one entry per property key (case-insensitive) from the union of note frontmatter (via `scanMetadata`), Obsidian's `app.metadataTypeManager.getAllProperties()` and the dictionary: `{ key, obsidianType?, noteCount, values: {value, count}[], definition? }`. `metadataTypeManager` is not in the public typings: access it through one guarded adapter; if absent or shaped differently, types are simply unknown.
+- `Properties` page lists all entries: key/label, Obsidian type, note count, status (`documented`, `no description`, `unmanaged`). Filter buttons `All`, `Managed`, `Unmanaged`, `Unused` (in dictionary, zero notes) combine with search (keep the shared-word suggestion). Default `All`; remember filter and search. Managed rows keep meaning, example values and using objects. Managed first, then by note count.
+- Show the dictionary immediately and fill vault data when the scan finishes, with a progress/status line; abort on leaving; on scan failure the dictionary list still works and says why.
+- `New property` stays.
+
+### Task 10: Property detail against Obsidian (T38)
+
+- Unmanaged rows open route `{ page: "vaultProperty"; key }`: Obsidian type, note count, values used in notes with counts (top 50), and header action `Manage`, which adds it to the dictionary with storage mapped from the Obsidian type (fallback `inferStorage`) and opens the property page.
+- Managed property page adds: note count; Obsidian type beside Unitie's; when they differ, a button `Apply type to Obsidian` (confirm, naming the type and note count) calling `metadataTypeManager.setType`. Mapping text→text, list→multitext, tags→tags, number→number, date→date, datetime→datetime, checkbox→checkbox. Nothing is applied automatically; never offered for `tags`, `aliases`, `cssclasses`.
+- Values used in notes but not registered are listed with counts and `Add as option` (select/multi-select; otherwise say which editor is needed).
+- `Delete property` only when no note has the key and no base/object schema references it (confirm; rescan and recheck the latest snapshot at delete time; failed or incomplete scan deletes nothing). Otherwise say where it is used.

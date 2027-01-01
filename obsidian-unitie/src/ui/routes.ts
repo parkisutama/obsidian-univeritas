@@ -11,7 +11,7 @@ export type Route =
 export interface Crumb { readonly label: string; readonly route: Route }
 
 export interface PageMemory {
-  query?: string; focus?: string; scroll?: number;
+  query?: string; filter?: string; focus?: string; scroll?: number;
   /** Unsaved field values (see Draft.ts). */
   draft?: Record<string, string>;
   draftOwner?: symbol;

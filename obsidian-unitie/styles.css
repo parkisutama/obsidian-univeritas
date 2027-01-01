@@ -281,7 +281,7 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.unitie-view button.unitie-row {
+.unitie-view .unitie-row {
   display: flex;
   justify-content: flex-start;
   gap: var(--size-4-3);
@@ -325,6 +325,22 @@
 
 .unitie-view .unitie-row-chevron {
   color: var(--text-faint);
+}
+
+.unitie-view div.unitie-row {
+  align-items: center;
+}
+
+.unitie-view .unitie-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+}
+
+.unitie-view .unitie-filters button[aria-pressed="true"] {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-accent);
 }
 
 /* A value or property row and its buttons share a line, and wrap in a narrow pane. */

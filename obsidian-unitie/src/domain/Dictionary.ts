@@ -34,14 +34,19 @@ export function addProperty(
   return { ...dictionary, properties: [...dictionary.properties, property] };
 }
 
-/** Find properties by key or label substring, else suggest ones sharing a word (`status_task` → `status`). */
-export function searchProperties(dictionary: Dictionary, query: string): readonly PropertyDefinition[] {
+/** Find entries by key or label substring, else suggest ones sharing a word (`status_task` → `status`). */
+export function searchByName<T extends { readonly key: string; readonly label: string }>(
+  entries: readonly T[], query: string): readonly T[] {
   const needle = normalized(query.trim());
-  if (!needle) return dictionary.properties;
-  const matching = (terms: readonly string[]) => dictionary.properties.filter((property) =>
-    terms.some((term) => normalized(property.key).includes(term) || normalized(property.label).includes(term)));
+  if (!needle) return entries;
+  const matching = (terms: readonly string[]) => entries.filter((entry) =>
+    terms.some((term) => normalized(entry.key).includes(term) || normalized(entry.label).includes(term)));
   const direct = matching([needle]);
   return direct.length ? direct : matching(needle.split(/[\s_-]+/).filter((word) => word.length >= 3));
+}
+
+export function searchProperties(dictionary: Dictionary, query: string): readonly PropertyDefinition[] {
+  return searchByName(dictionary.properties, query);
 }
 
 /** Names of the objects whose schema, including the base schema, contains the property. */

@@ -3,6 +3,7 @@ import { emptyDictionary, type Dictionary } from "../src/domain/Model";
 import type { PageMemory } from "../src/ui/routes";
 import { renderDictionary } from "../src/ui/Dictionary";
 import { fakeContext } from "./helpers/context";
+import { fakeVault } from "./helpers/vault";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
 
@@ -119,5 +120,113 @@ describe("properties page", () => {
     form().fire("submit");
     await vi.waitFor(() => expect(go).toHaveBeenCalled());
     expect(memory.query).toBeUndefined();
+  });
+});
+
+describe("properties page over the vault", () => {
+  const vault = () => fakeVault({
+    "a.md": { status: "planned", rating: 3 },
+    "b.md": { status: "done", rating: 4, mood: "ok" },
+    "c.md": { rating: 5 },
+  }, { rating: "number", status: "text" });
+
+  function open(memory: PageMemory = {}, app: unknown = vault(), payload = dictionary) {
+    const page = fakeContext(payload, memory);
+    (page.context as { app: unknown }).app = app;
+    renderDictionary(page.element, page.context);
+    const rows = () => page.root.all().filter((element) => element.classes.includes("unitie-row"));
+    const titles = () => rows().map((row) => row.all()
+      .find((element) => element.classes.includes("unitie-row-title"))!.text);
+    const search = () => page.root.all().find((element) => element.attrs.type === "search")!;
+    const scanned = () => vi.waitFor(() => expect(page.root.texts().join("\n")).toMatch(/in 3 notes/));
+    return { ...page, rows, titles, search, scanned };
+  }
+
+  it("shows the dictionary at once and adds the vault's properties after the scan", async () => {
+    const page = open();
+    expect(page.titles()).toEqual(["Status (status)", "Due (due)"]);
+    await page.scanned();
+    expect(page.titles()).toEqual(["Status (status)", "Due (due)", "rating", "mood"]);
+    expect(page.root.texts()).toContain("4 properties in 3 notes.");
+    const texts = page.root.texts();
+    expect(texts).toContain("Type: text · 2 notes");
+    expect(texts).toContain("Type: number · 3 notes");
+    expect(texts).toContain("documented");
+    expect(texts).toContain("no description");
+    expect(texts).toContain("unmanaged");
+    expect(texts).toContain("Used by: Project, Task");
+    expect(texts).toContain("Values: Planned, On hold, Doing, …");
+  });
+
+  it.each([
+    ["All", ["Status (status)", "Due (due)", "rating", "mood"]],
+    ["Managed", ["Status (status)", "Due (due)"]],
+    ["Unmanaged", ["rating", "mood"]],
+    ["Unused", ["Due (due)"]],
+  ])("filters by %s and remembers it", async (name, expected) => {
+    const page = open();
+    await page.scanned();
+    page.root.button(name).fire("click");
+    expect(page.titles()).toEqual(expected);
+    expect(page.root.button(name).attrs["aria-pressed"]).toBe("true");
+    const again = open(page.memory);
+    await again.scanned();
+    expect(again.titles()).toEqual(expected);
+  });
+
+  it("combines the filter with search and its shared-word suggestion", async () => {
+    const page = open();
+    await page.scanned();
+    page.search().value = "rating_old";
+    page.search().fire("input");
+    expect(page.titles()).toEqual(["rating"]);
+    page.root.button("Managed").fire("click");
+    expect(page.titles()).toEqual([]);
+    expect(page.root.texts()).toContain("No properties match.");
+  });
+
+  it("calls nothing unused before the scan finishes", async () => {
+    const page = open({ filter: "unused" });
+    expect(page.titles()).toEqual([]);
+    await page.scanned();
+    expect(page.titles()).toEqual(["Due (due)"]);
+  });
+
+  it("focuses a remembered vault row once the scan has drawn it", async () => {
+    const page = open({ focus: "vault:mood" });
+    await page.scanned();
+    expect(page.rows().map((row) => row.focused)).toEqual([false, false, false, true]);
+  });
+
+  it("keeps a row focused when the scan redraws the list", async () => {
+    const page = open();
+    page.rows()[1].focus();
+    const before = page.rows()[1];
+    await page.scanned();
+    expect(page.rows()[1]).not.toBe(before);
+    expect(page.rows()[1].focused).toBe(true);
+  });
+
+  it("says when some notes were not read", async () => {
+    const app = vault();
+    app.unread.add("c.md");
+    const page = open({}, app);
+    await vi.waitFor(() => expect(page.root.texts().join("\n"))
+      .toContain("1 note could not be read, so counts may be low."));
+  });
+
+  it("keeps the dictionary list and says why when the scan fails", async () => {
+    const page = open({}, { vault: { getMarkdownFiles: () => { throw new Error("Vault is busy."); } } });
+    await vi.waitFor(() => expect(page.root.texts())
+      .toContain("Could not scan the vault: Vault is busy. Only the dictionary is shown."));
+    expect(page.titles()).toEqual(["Status (status)", "Due (due)"]);
+  });
+
+  it("draws no scan result once the page is left", async () => {
+    const page = open();
+    page.leave();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(page.titles()).toEqual(["Status (status)", "Due (due)"]);
+    expect(page.root.texts().join("\n")).not.toMatch(/in 3 notes/);
   });
 });

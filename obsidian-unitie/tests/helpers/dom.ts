@@ -49,7 +49,13 @@ export class ElementStub {
   }
   setAttribute(name: string, value: string): void { this.attrs[name] = value; }
   removeAttribute(name: string): void { delete this.attrs[name]; }
-  focus(): void { this.focused = true; }
+  /** Only what pages read of the document: the element focused last. */
+  static document: { activeElement?: ElementStub } = {};
+  get ownerDocument(): { activeElement?: ElementStub } { return ElementStub.document; }
+  focus(): void {
+    this.focused = true;
+    ElementStub.document.activeElement = this;
+  }
   reset(): void {}
   requestSubmit(): void { this.fire("submit"); }
   get options(): ElementStub[] | undefined {
