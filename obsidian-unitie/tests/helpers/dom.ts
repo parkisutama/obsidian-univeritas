@@ -42,6 +42,16 @@ export class ElementStub {
     child.parentElement = this;
     this.children.push(child);
   }
+  prepend(child: ElementStub): void {
+    this.appendChild(child);
+    this.children.unshift(this.children.pop()!);
+  }
+  readonly nodeType = 1;
+  /** Set on a root that stands for the page. */
+  isPage = false;
+  get isConnected(): boolean { return this.isPage || (this.parentElement?.isConnected ?? false); }
+  height = 0;
+  getBoundingClientRect(): { height: number } { return { height: this.height }; }
   createDiv(options?: ElementOptions): ElementStub { return this.createEl("div", options); }
   createSpan(options?: ElementOptions): ElementStub { return this.createEl("span", options); }
   empty(): void { this.children = []; }
@@ -55,6 +65,9 @@ export class ElementStub {
   removeAttribute(name: string): void { delete this.attrs[name]; }
   getAttribute(name: string): string | null { return this.attrs[name] ?? null; }
   get textContent(): string { return this.text + this.children.map((child) => child.textContent).join(""); }
+  removeEventListener(type: string, listener: (event: unknown) => unknown): void {
+    this.listeners[type] = (this.listeners[type] ?? []).filter((entry) => entry !== listener);
+  }
   /** Comma-separated compounds of .class, [attr] and [attr="value"]; no combinators. */
   matches(selector: string): boolean {
     return selector.split(",").some((compound) => [...compound.trim().matchAll(/\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/g)]
@@ -82,6 +95,7 @@ export class ElementStub {
   get type(): string { return this.attrs.type ?? ""; }
   remove(): void {
     if (this.parentElement) this.parentElement.children = this.parentElement.children.filter((entry) => entry !== this);
+    this.parentElement = undefined;
   }
   scrolled = false;
   scrollIntoView(): void { this.scrolled = true; }

@@ -24,6 +24,16 @@ describe("Unitie snapshot payload", () => {
     ] })).toThrow("Invalid Unitie property presentation");
   });
 
+  it("accepts Bases display settings and rejects unknown styles and views", () => {
+    const withBases = (bases: unknown) => ({ ...work, properties: work.properties.map((property, index) => index === 0
+      ? { ...property, presentation: { bases } } : property) });
+    const valid = withBases({ style: "dot", hiddenIn: ["cards", "list"] });
+    expect(parseDictionary(JSON.parse(JSON.stringify(valid)))).toEqual(valid);
+    for (const bases of [{ style: "neon" }, { hiddenIn: ["kanban"] }, { hiddenIn: "table" }, null]) {
+      expect(() => parseDictionary(withBases(bases))).toThrow("Invalid Unitie property presentation");
+    }
+  });
+
   it("round-trips presentation settings through Unitie packages", () => {
     const configured = { ...work, properties: work.properties.map((property, index) => index === 0
       ? { ...property, presentation: { dateFormat: "iso" as const, visibility: "hidden" as const } }

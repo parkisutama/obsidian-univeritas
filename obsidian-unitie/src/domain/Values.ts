@@ -30,7 +30,8 @@ export function optionFor(property: PropertyDefinition, value: string): ValueOpt
   return property.options.find((option) => comparable(property, option.value) === comparable(property, value));
 }
 
-function entries(property: PropertyDefinition, current: unknown): unknown[] {
+/** The stored values one by one; tags may be written as one string. */
+export function entries(property: PropertyDefinition, current: unknown): unknown[] {
   if (Array.isArray(current)) return current;
   if (current === undefined || current === null || current === "") return [];
   return property.storage === "tags" && typeof current === "string" ? current.split(/[,\s]+/).filter(Boolean) : [current];

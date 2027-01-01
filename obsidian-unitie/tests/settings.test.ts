@@ -47,6 +47,7 @@ describe("Unitie settings command", () => {
     const app = {
       vault: { adapter: { exists: vi.fn(async () => false) } },
       setting: { open, openTabById },
+      metadataCache: { on: vi.fn() },
       workspace: {
         getLeaf,
         on: vi.fn(),

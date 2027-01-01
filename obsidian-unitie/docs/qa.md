@@ -123,3 +123,47 @@ Obsidian 1.16.2 Desktop di Univault, build lokal Unitie dan Unimian. Pengujian m
 | YAML identik sebelum dan sesudah perubahan presentasi | Lulus |
 
 Unitie lulus typecheck, build, dan 428 tes. Unimian lulus typecheck, Biome pada file yang diubah, build, dan 1.205 tes. Uji langsung di atas menggunakan tema aktif dan tampilan utama catatan. Matriks kedua tema, jendela popout, panel samping untuk fitur presentasi baru, dan perangkat seluler belum diverifikasi langsung.
+
+## Tampilan properti di Bases bawaan (T53–T59)
+
+Obsidian 1.16.2 Desktop, 1 Januari 2027. Edit, salin, tempel, dan gulir diuji di Univault dengan 301 catatan sintetis dan kamus dalam memori. Performa, tema, Settings, dan uji akhir memakai Obsidian terpisah dengan vault sementara (3.301 catatan). Masukan tetikus dan papan ketik dikirim lewat Chrome DevTools Protocol. Semua fixture sudah dihapus. Typecheck, build, dan 480 tes lulus.
+
+| Skenario | Hasil |
+| --- | --- |
+| Dua kunci dengan nilai sama memakai warna masing-masing; kolom bernama lain tetap dikenali | Lulus di ketiga view |
+| Formula bernama sama dengan properti, `file.tags`, nilai asing dan kosong | Lulus: tetap native |
+| 30 loncatan gulir pada tabel, tabel bergrup, tabel dengan sort dan filter, kartu, kartu bergrup, dan daftar | Lulus: 0 nilai salah gaya, 0 baris daftar bertumpuk |
+| Pencarian di toolbar | Lulus |
+| Edit teks, angka, tanggal, dan pil di Table; undo | Lulus: nilai native tersimpan, gaya mengikuti |
+| Klik area kosong sel, batang progres, dan tanggal terformat | Lulus: editor native terbuka |
+| Salin satu sel dan rentang; tempel ke sel lain | Lulus: nilai tersimpan, bukan tampilan |
+| Progres 0, 50, 100; 120 dan tanggal kosong tetap native | Lulus |
+| Tooltip nilai, header kolom, dan label kartu | Lulus |
+| Base tertanam (Cards) dan blok kode `base` (Table) di Live Preview dan Reading view | Lulus |
+| Mematikan gaya per view, mengganti Badge ke Dot and icon, menyimpan dari Settings | Lulus: Base yang terbuka langsung berubah |
+| Tema terang dan gelap | Lulus untuk ketiga view dan Settings |
+| Memuat ulang Unitie saat List berada di tab tersembunyi, lalu menampilkannya | Lulus: tinggi baris benar |
+| Menonaktifkan Unitie | Lulus: tidak ada atribut, elemen, atau gaya tersisa, termasuk pada baris cadangan |
+| Hash Markdown dan `.base` sebelum dan sesudah uji tampilan | Identik |
+
+Tinjauan independen menemukan enam cacat, antara lain tinggi baris di tab tersembunyi, pembersihan pada struktur view yang tidak dikenal, dan nama aksesibel pada tooltip. Semuanya diperbaiki dengan tes, lalu gulir, tab tersembunyi, dan penonaktifan diuji ulang pada build akhir. Uji edit, tooltip, dan performa dijalankan sebelum perbaikan itu.
+
+Biaya per langkah gulir, milidetik, viewport 1600×1000, rendering perangkat lunak. Angka adalah median dan maksimum.
+
+| View | Obsidian saja | Tambahan Unitie |
+| --- | --- | --- |
+| Table, 3.301 baris, gulir halus | 4,3 · 21 | 1,6 · 2,1 |
+| Table, 3.301 baris, loncatan | 41 · 80 | 4,5 · 11 |
+| Cards, 3.301 kartu, gulir halus | 1,9 · 4,7 | 0 · 1,5 |
+| Cards, 3.301 kartu, loncatan | 6,7 · 12 | 1,7 · 21 |
+
+List diukur sebagai waktu total termasuk layout pada 301 baris. Gulir halus 0,1 · 17 tanpa Unitie dan 0,1 · 53 dengan Unitie. Loncatan 24 · 33 dan 44 · 75.
+
+Keterbatasan:
+
+- List lebih berat karena baris yang diberi gaya harus ditata dua kali. Obsidian sendiri mengukur daftar panjang secara bertahap, sekitar 120 baris per detik, dan fase ini sekitar 20% lebih lambat dengan Unitie.
+- List tidak punya label, sehingga deskripsi properti muncul pada nilainya.
+- Lebar otomatis kolom Table ditambah untuk ikon, progres, dan tanggal. Kolom yang lebarnya sudah diatur pengguna dapat memotong nilai.
+- Judul grup, baris ringkasan, view dari plugin lain, dan pratinjau hover tidak diberi gaya.
+
+Belum diuji: jendela popout (rendering tanpa layar tidak memuat baris), canvas, perangkat seluler, pembaca layar, dan versi Obsidian selain 1.16.2.

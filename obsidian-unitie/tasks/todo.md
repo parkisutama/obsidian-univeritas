@@ -106,14 +106,14 @@ Ikuti [rencana tahap 8](plan.md#tahap-8--kesenjangan-esensial-objects-dan-pretty
 - [x] T51 · K + F · API metadata baca-saja v1, notifikasi penyimpanan terverifikasi, dan uji kontrak.
 - [x] T52 · K · T51 · Validasi API dengan satu konsumen opsional dan uji fallback. [Bukti integrasi](../docs/qa.md#api-metadata-alur-objek-editor-dan-presentasi).
 
-## 10 · Tampilan properti di Bases bawaan (usulan)
+## 10 · Tampilan properti di Bases bawaan
 
-Lihat [handover dan kriteria penerimaan](handoff-T53.md). Kelayakan setiap view ditentukan lewat T53.
+Lihat [handover dan kriteria penerimaan](handoff-T53.md). [Bukti dan keterbatasan](../docs/qa.md#tampilan-properti-di-bases-bawaan-t53t59).
 
-- [ ] T53 · Periksa SDK dan identifikasi sel native pada Table, Cards, serta List dengan fixture sintetis.
-- [ ] T54 · Pakai ulang aturan tampilan kamus melalui adapter per view.
-- [ ] T55 · Tampilkan warna, ikon, dan badge di Table.
-- [ ] T56 · Perluas ke Cards dan List sesuai hasil T53.
-- [ ] T57 · Terapkan presentasi progres dan tanggal.
-- [ ] T58 · Tambahkan tooltip dan pilihan penerapan per view.
-- [ ] T59 · Verifikasi interaksi native, performa, cleanup, dan keutuhan data.
+- [x] T53 · Periksa SDK dan identifikasi sel native pada Table, Cards, serta List dengan fixture sintetis.
+- [x] T54 · Pakai ulang aturan tampilan kamus melalui adapter per view.
+- [x] T55 · Tampilkan warna, ikon, dan badge di Table.
+- [x] T56 · Perluas ke Cards dan List sesuai hasil T53.
+- [x] T57 · Terapkan presentasi progres dan tanggal.
+- [x] T58 · Tambahkan tooltip dan pilihan penerapan per view.
+- [x] T59 · Verifikasi interaksi native, performa, cleanup, dan keutuhan data.

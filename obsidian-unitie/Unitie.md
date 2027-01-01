@@ -217,6 +217,16 @@ Paket JSON pada bagian ini hanya berlaku untuk format asli Unitie. Pengguna dapa
 
 Kamus menjadi sumber definisi. Frontmatter menjadi sumber nilai aktual. Indeks dapat dibangun ulang. Saat indeks belum selesai, UI menunjukkan progres dan tidak menyatakan bahwa suatu properti tidak dipakai.
 
+### Tampilan di Obsidian Bases
+
+Unitie memberi gaya pada view Table, Cards, dan List bawaan. Pengguna tidak perlu membuat view baru, dan berkas `.base` tidak berubah.
+
+- Pencarian gaya memakai ID properti milik Bases dan nilai mentah catatan. Nama kolom yang diganti pengguna dan teks tampilan tidak dipakai. Jika identitas sel tidak pasti, sel dibiarkan seperti aslinya.
+- Hanya properti catatan yang diberi gaya. Formula dan properti file dilewati, termasuk `file.tags`.
+- Aturan visibilitas properti catatan tidak berlaku pada kolom Bases.
+- Setiap properti dapat mengatur view yang diberi gaya dan bentuk nilainya (**Badge** atau **Dot and icon**). Setelan disimpan pada `presentation.bases`; bawaannya badge di semua view.
+- SDK Obsidian tidak menyediakan cara mengubah perender view bawaan. Pengetahuan tentang struktur internal dibatasi pada satu adapter, `src/platform/BasesViews.ts`. Jika strukturnya berubah pada versi Obsidian berikutnya, view kembali ke tampilan asli.
+
 ### API metadata publik
 
 [API metadata baca-saja v1](docs/metadata-api.md) menyediakan pencarian definisi berdasarkan kunci, pilihan berurutan, tampilan berdasarkan pasangan kunci dan nilai, serta pemberitahuan perubahan dengan fungsi pelepasan langganan. Konsumen menerima data baca-saja. API tidak memberi kewenangan untuk menulis catatan.

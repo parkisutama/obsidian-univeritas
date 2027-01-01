@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatDateValue, isPresentationEmpty, progressValue, readNativeValue, renderPropertyPresentation } from "../src/ui/PropertyPresentation";
+import { formatDateValue, progressValue } from "../src/domain/Presentation";
+import { isPresentationEmpty, readNativeValue, renderPropertyPresentation } from "../src/ui/PropertyPresentation";
 import { ElementStub } from "./helpers/dom";
 
 describe("property presentation", () => {

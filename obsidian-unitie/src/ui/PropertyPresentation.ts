@@ -1,49 +1,5 @@
-import type { PropertyDateFormat, PropertyDefinition, PropertyVisibility } from "../domain/Model";
-
-export type ProgressValue =
-  | { readonly kind: "empty" }
-  | { readonly kind: "invalid"; readonly raw: string }
-  | { readonly kind: "out-of-range"; readonly value: number }
-  | { readonly kind: "valid"; readonly value: number };
-
-export function progressValue(value: unknown): ProgressValue {
-  if (value === null || value === undefined || value === "") return { kind: "empty" };
-  const number = typeof value === "number" ? value
-    : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
-  if (!Number.isFinite(number)) return { kind: "invalid", raw: String(value) };
-  if (number < 0 || number > 100) return { kind: "out-of-range", value: number };
-  return { kind: "valid", value: number };
-}
-
-export function formatDateValue(value: unknown, format: PropertyDateFormat | undefined, datetime: boolean,
-  locale?: string, timeZone?: string): string | undefined {
-  if (!format || format === "native" || typeof value !== "string" || !value) return undefined;
-  if (format === "iso") {
-    if (datetime) {
-      const parsed = new Date(value);
-      return Number.isNaN(parsed.getTime()) ? undefined : value;
-    }
-    return /^\d{4}-\d{2}-\d{2}$/.test(value) && validDateOnly(value) ? value : undefined;
-  }
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  if (!datetime || dateOnly) {
-    if (!dateOnly || !validDateOnly(value)) return undefined;
-    const [year, month, day] = value.split("-").map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day, 12));
-    return new Intl.DateTimeFormat(locale, { dateStyle: format, timeZone: "UTC" }).format(date);
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return undefined;
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: format, ...(datetime ? { timeStyle: "short" as const } : {}), ...(timeZone ? { timeZone } : {}),
-  }).format(date);
-}
-
-function validDateOnly(value: string): boolean {
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
+import type { PropertyDefinition, PropertyVisibility } from "../domain/Model";
+import { presentValue } from "../domain/Presentation";
 
 export function isPresentationEmpty(value: unknown): boolean {
   return value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
@@ -88,16 +44,12 @@ export function renderPropertyPresentation(row: HTMLElement, property: PropertyD
     return;
   }
 
-  if (property.editor === "progress") {
-    const result = progressValue(value);
+  const presented = presentValue(property, value);
+  if (presented?.kind === "progress") {
+    const { result } = presented;
     const host = row.createDiv({ cls: PRESENTATION });
     if (result.kind === "valid") {
-      const progress = host.createEl("progress", { attr: {
-        max: "100", value: String(result.value), role: "progressbar",
-        "aria-label": `${property.label}: ${result.value} of 100`,
-        "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(result.value),
-      } });
-      progress.setText(`${result.value}%`);
+      renderProgress(host, property, result.value);
     } else if (result.kind === "out-of-range") {
       host.setText(`Outside 0–100: ${result.value}`);
       host.setAttribute("role", "status");
@@ -105,11 +57,15 @@ export function renderPropertyPresentation(row: HTMLElement, property: PropertyD
       host.setText(`Invalid number: ${result.raw}`);
       host.setAttribute("role", "status");
     }
+  } else if (presented?.kind === "date") {
+    row.createSpan({ cls: PRESENTATION, text: presented.text, attr: { "aria-label": `${property.label}: ${presented.text}` } });
   }
+}
 
-  const format = property.presentation?.dateFormat;
-  if (format && format !== "native" && (property.storage === "date" || property.storage === "datetime")) {
-    const formatted = formatDateValue(value, format, property.storage === "datetime");
-    if (formatted) row.createSpan({ cls: PRESENTATION, text: formatted, attr: { "aria-label": `${property.label}: ${formatted}` } });
-  }
+export function renderProgress(host: HTMLElement, property: PropertyDefinition, value: number): void {
+  host.createEl("progress", { attr: {
+    max: "100", value: String(value), role: "progressbar",
+    "aria-label": `${property.label}: ${value} of 100`,
+    "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(value),
+  } }).setText(`${value}%`);
 }

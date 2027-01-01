@@ -1,4 +1,5 @@
 import { MarkdownView, Notice, Plugin, type App } from "obsidian";
+import { createBasesDecorator } from "./ui/BasesDecorator";
 import { createValueDecorator, setPropertyValue } from "./ui/PropertyValues";
 import { UnitieSettings } from "./ui/Settings";
 import { openObjectLinkPicker } from "./ui/ObjectLinkPicker";
@@ -31,6 +32,7 @@ export default class UnitiePlugin extends Plugin {
   private objectDictionary?: Dictionary;
   private objectRead = 0;
   private values?: ReturnType<typeof createValueDecorator>;
+  private bases?: ReturnType<typeof createBasesDecorator>;
 
   onload(): void {
     const metadata = this.metadata = createMetadataApi(() => this.readDictionary());
@@ -90,20 +92,32 @@ export default class UnitiePlugin extends Plugin {
 
   private decorateProperties(): void {
     const values = this.values = createValueDecorator(this.app, () => this.readDictionary());
-    this.register(() => values.destroy());
+    const bases = this.bases = createBasesDecorator(this.app, () => this.readDictionary());
+    this.register(() => {
+      values.destroy();
+      bases.destroy();
+    });
     this.addCommand({
       id: "toggle-hidden-properties",
       name: "Reveal or hide hidden properties",
       callback: () => { values.toggleHiddenProperties(); },
     });
-    const { workspace } = this.app;
+    const { workspace, metadataCache } = this.app;
+    const attach = (): void => {
+      values.attach();
+      bases.attach();
+    };
     for (const event of [
-      workspace.on("layout-change", () => values.attach()),
-      workspace.on("file-open", () => values.attach()),
-      workspace.on("active-leaf-change", () => values.attach()),
-      workspace.on("window-open", () => values.attach()),
+      workspace.on("layout-change", attach),
+      workspace.on("file-open", attach),
+      workspace.on("active-leaf-change", attach),
+      workspace.on("window-open", attach),
+      metadataCache.on("changed", () => bases.refresh()),
     ]) this.registerEvent(event);
-    workspace.onLayoutReady(() => void values.reload());
+    workspace.onLayoutReady(() => {
+      void values.reload();
+      void bases.reload();
+    });
     this.addCommand({
       id: "set-property-value",
       name: "Set property value",
@@ -144,6 +158,7 @@ export default class UnitiePlugin extends Plugin {
   private refreshMetadata(): void {
     this.metadata?.changed();
     void this.values?.reload();
+    void this.bases?.reload();
     void this.reloadObjects();
   }
 

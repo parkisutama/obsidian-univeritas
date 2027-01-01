@@ -82,6 +82,39 @@ describe("property page", () => {
     expect(payload().properties[0].presentation).toEqual({ dateFormat: "long", visibility: "hide-empty" });
   });
 
+  it("saves the views and value display chosen for Bases, and stores nothing for the defaults", async () => {
+    const { root, run, payload } = render();
+    const views = ["Table", "Cards", "List"].map((name) => root.field(name));
+    expect(views.map((input) => input.checked)).toEqual([true, true, true]);
+    views[1].checked = false;
+    views[1].fire("change");
+    root.field("Value display").value = "dot";
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
+    expect(payload().properties[0].presentation).toEqual({ bases: { style: "dot", hiddenIn: ["cards"] } });
+    views[1].checked = true;
+    root.field("Value display").value = "badge";
+    run("Save");
+    await vi.waitFor(() => expect(payload().properties[0]).not.toHaveProperty("presentation"));
+  });
+
+  it("keeps an unsaved Bases choice when the page is left", () => {
+    const memory: PageMemory = {};
+    const input = render(dictionary, memory).root.field("List");
+    input.checked = false;
+    input.fire("change");
+    const again = render(dictionary, memory).root;
+    expect(["Table", "Cards", "List"].map((name) => again.field(name).checked)).toEqual([true, true, false]);
+  });
+
+  it("offers value display only where a property can have values", () => {
+    const { root } = render();
+    expect(root.field("Value display").parentElement!.hidden).toBe(false);
+    root.field("Storage type").value = "number";
+    root.field("Storage type").fire("change");
+    expect(root.field("Value display").parentElement!.hidden).toBe(true);
+  });
+
   it("shows a rejected save and keeps what was typed", async () => {
     const { root, run, save } = render();
     save.mockRejectedValueOnce(new Error("Storage changed."));

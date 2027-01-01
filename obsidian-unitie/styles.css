@@ -643,3 +643,180 @@ button.unitie-value-button:focus-visible {
 .metadata-property.unitie-property-empty-hidden {
   display: none !important;
 }
+
+.unitie-view fieldset.unitie-bases-fields {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.unitie-view .unitie-bases-fields > label {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: auto;
+}
+
+.unitie-view .unitie-bases-fields > label > select {
+  width: auto;
+}
+
+/* Obsidian's own Bases views. Native elements keep their place; these only tint them or stand beside them. */
+.bases-view [data-unitie-bases] {
+  --unitie-bases-tint: color-mix(in srgb, var(--unitie-bases-color, var(--text-muted)) 18%, transparent);
+}
+
+.unitie-bases-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--size-2-1);
+  margin-inline-end: var(--size-2-2);
+  color: var(--unitie-bases-color, var(--text-muted));
+  line-height: 1;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+.unitie-bases-mark .unitie-dot {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+
+.unitie-bases-mark .unitie-icon {
+  --icon-size: 0.875rem;
+  display: flex;
+  flex: none;
+}
+
+/* Table: the tint sits on the editor itself, and the icon lies over the room its padding leaves. */
+.bases-table-cell[data-unitie-bases] {
+  position: relative;
+}
+
+.bases-table-cell[data-unitie-bases="badge"]:not(:focus-within) > .metadata-input-longtext {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-height: 0;
+  margin-inline: var(--size-4-1);
+  padding: var(--size-2-1) var(--size-4-1);
+  border-radius: var(--radius-s);
+  background-color: var(--unitie-bases-tint);
+}
+
+.bases-table-cell[data-unitie-bases="badge"]:not(:focus-within) > .unitie-bases-mark + .metadata-input-longtext {
+  padding-inline-start: calc(0.875rem + var(--size-4-2));
+}
+
+.bases-table-cell[data-unitie-bases="badge"] > .unitie-bases-mark {
+  position: absolute;
+  inset-inline-start: var(--size-4-2);
+}
+
+.bases-table-cell[data-unitie-bases="dot"] > .unitie-bases-mark {
+  margin-inline: var(--size-4-2) 0;
+}
+
+.bases-table-cell[data-unitie-bases="dot"]:not(:focus-within) > .unitie-bases-mark + .metadata-input-longtext {
+  padding-inline-start: var(--size-4-1);
+}
+
+/* Over the empty start of the number field, which keeps its full width for clicks. */
+.bases-table-cell > .unitie-bases-progress {
+  position: absolute;
+  inset-inline: var(--size-4-2) 3.5em;
+  pointer-events: none;
+}
+
+/* While a value is edited, its cell looks as Obsidian draws it. */
+.bases-table-cell[data-unitie-bases]:focus-within > :is(.unitie-bases-mark, .unitie-bases-date, .unitie-bases-progress) {
+  display: none;
+}
+
+:is(.bases-cards-line, .bases-list-property > .bases-rendered-value, .value-list-element)[data-unitie-bases="badge"] {
+  padding-inline: var(--size-4-1);
+  border-radius: var(--radius-s);
+  background-color: var(--unitie-bases-tint);
+}
+
+.bases-cards-line:is([data-unitie-bases="badge"], [data-unitie-bases="dot"]) {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.bases-cards-line[data-unitie-bases="badge"] {
+  max-width: calc(100% - var(--size-4-4));
+  margin-inline-start: var(--size-4-2);
+}
+
+.value-list-element[data-unitie-bases] > a.tag {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.multi-select-pill > .unitie-bases-mark {
+  margin-inline: var(--size-2-2) 0;
+}
+
+.multi-select-pill[data-unitie-bases="badge"] {
+  background-color: var(--unitie-bases-tint);
+}
+
+.unitie-bases-progress {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+.unitie-bases-progress progress {
+  width: 100%;
+  height: 0.375rem;
+  accent-color: var(--interactive-accent);
+}
+
+:is(.bases-cards-line, .bases-list-property) .unitie-bases-progress,
+.bases-cards-line > .unitie-bases-progress {
+  width: 5rem;
+  margin-inline-end: var(--size-4-2);
+  vertical-align: middle;
+}
+
+/* The formatted date covers the native editor, which still takes the click and the keyboard. */
+.bases-table-cell[data-unitie-bases="date"]:not(:focus-within) > .date-input {
+  opacity: 0;
+}
+
+.bases-table-cell > .unitie-bases-date {
+  position: absolute;
+  inset-inline: var(--size-4-2);
+  overflow: hidden;
+  font-size: var(--bases-table-font-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+:is(.bases-cards-line, .bases-rendered-value)[data-unitie-bases="date"] > .date-value {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .bases-view [data-unitie-bases="badge"] {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .unitie-bases-mark .unitie-dot {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}

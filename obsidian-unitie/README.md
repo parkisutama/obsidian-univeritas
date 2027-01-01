@@ -14,6 +14,8 @@ Editor **progress** menampilkan indikator 0–100. Detail properti juga menyedia
 
 Di properti catatan, nilai yang terdaftar di kamus tampil dengan warna dan ikonnya. Tombol di baris properti membuka pemilih nilai; untuk daftar dan tag, memilih nilai menambah atau menghapusnya. Di mode sumber atau di ponsel, jalankan **Unitie: Set property value**. Catatan hanya ditulis setelah Anda memilih.
 
+Di view Table, Cards, dan List bawaan Obsidian Bases, nilai yang sama tampil sebagai badge berwarna dengan ikon, progres 0–100, dan format tanggal dari kamus. Arahkan kursor ke nilai, header kolom, atau label kartu untuk membaca deskripsinya. Atur view yang memakai gaya ini dan bentuk nilainya per properti di **Show styling in Bases**. Sel tetap disunting dengan kontrol bawaan Obsidian, dan kolom formula serta properti file tidak diberi gaya.
+
 [API metadata baca-saja v1](docs/metadata-api.md) memungkinkan plugin lain dan skrip membaca definisi properti, pilihan berurutan, label, warna, dan deskripsi dari kamus Unitie.
 
 Pretty Properties dan Objects tidak didukung saat digunakan bersamaan dengan Unitie dalam MVP. Jika dua plugin menangani permukaan yang sama, nonaktifkan salah satunya. Paket Unitie hanya mendukung format Unitie.

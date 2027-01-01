@@ -1,5 +1,7 @@
 # T53 · Perluasan tampilan properti ke Obsidian Bases bawaan
 
+**Selesai, 1 Januari 2027.** T53–T59 terpasang dan diverifikasi. Lihat hasil di bagian akhir dan [QA](../docs/qa.md#tampilan-properti-di-bases-bawaan-t53t59).
+
 **Status awal, 1 Januari 2027.** Diskusi kelayakan selesai. T53–T59 adalah usulan urutan kerja. Investigasi native, implementasi, dan pengujian khusus Bases belum dimulai. Koordinator berikutnya memulai T53. Belum ada delegasi atau model yang ditugaskan.
 
 ## Tujuan produk
@@ -39,3 +41,20 @@ Warna tanggal relatif, ikon header, dropdown penyuntingan sel, dan editor relasi
 - Dekorasi hanya membaca data. Bandingkan isi Markdown dan file .base sebelum dan sesudah uji tampilan. Pisahkan uji edit native yang sengaja mengubah fixture. Hapus hanya fixture buatan sesi tersebut.
 - Jalankan tes fokus, pnpm typecheck, pnpm test, pnpm build dan git diff --check. Bila menguji di Univault, verifikasi file build di folder plugin dan muat ulang lewat Obsidian CLI. Settings bisa berada di jendela tersendiri. Catat versi dan bukti aktual.
 - Sebelum delegasi, perbarui handoff sesuai AGENTS.md dengan ID, model, batas berkas, kondisi awal, target uji dan langkah berikutnya. Utamakan OpenCode Free untuk tugas sintetis yang sesuai. Maksimal dua tugas paralel, satu penulis per berkas. Ikuti aturan pengalihan bila kuota habis. Jangan kirim data vault, kredensial atau data pribadi ke penyedia.
+
+## Hasil T53 (1 Januari 2027, Obsidian 1.16.2)
+
+Koordinator Claude Opus. SDK 1.14.4 hanya menyediakan `registerBasesView` untuk view baru, tanpa hook renderer sel. Dekorasi DOM dipakai melalui adapter terisolasi.
+
+| Pertanyaan | Bukti |
+| --- | --- |
+| Menemukan view | Pohon komponen `_children` dari leaf memuat view dengan `type` table/cards/list, termasuk Base tertanam dan blok kode `base`, pada Live Preview dan Reading view. Tidak perlu menambal factory. |
+| Table | `.bases-td[data-property="note.x"]`. Header tanpa atribut, tetapi objek `header.cells[].prop` tersedia. Sel dipakai ulang per baris dan dikosongkan saat nilainya berubah. |
+| Cards | `.bases-cards-property[data-property]`. Tinggi baris tetap. |
+| List | DOM tanpa identitas dan properti kosong dihilangkan. Identitas hanya dari `groups[].rows[].cells[].propertyId`. Tinggi baris diukur sebelum dekorasi. |
+| Nilai mentah | Table: `renderer.val` (JSON, mutakhir setelah edit). Lainnya: `entry.getRawProperty(key)`. Teks tampilan tidak dipakai untuk menentukan identitas. |
+| Salin | `copyToClipboard` mengekspor data entry, bukan DOM. |
+| Kolom formula dan file | Prefiks berbeda, sehingga dilewati, termasuk `formula.x` bernama sama dan `file.tags`. |
+| Lebar kolom | `columnInfo[].contentWidth` hanya di memori; `.base` menyimpan `customWidth` saja. |
+
+Batas berkas: adapter internal `src/platform/BasesViews.ts`; lifecycle dan render `src/ui/BasesDecorator.ts`; aturan `src/domain/Presentation.ts`.

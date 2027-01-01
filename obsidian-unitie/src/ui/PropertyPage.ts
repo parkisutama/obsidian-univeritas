@@ -1,6 +1,6 @@
 import { parseYaml } from "obsidian";
 import { isUsed, propertyUsage, removeProperty, valueMatches } from "../domain/Delete";
-import type { Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
+import type { BasesValueStyle, BasesViewType, Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
 import { summarizeNoteValues } from "../domain/NoteValues";
 import { moveOption, updateProperty } from "../domain/Options";
 import type { MetadataEntry } from "../platform/MetadataIndex";
@@ -21,6 +21,8 @@ const EDITORS = [...STORAGE_TYPES, "select", "multi-select", "relation", "progre
 const TEXT_FIELDS = ["description", "guidance", "icon"] as const;
 const DATE_FORMATS = ["native", "short", "medium", "long", "iso"] as const;
 const VISIBILITIES = ["always", "hide-empty", "hidden"] as const;
+const BASES_VIEWS = [["table", "Table"], ["cards", "Cards"], ["list", "List"]] as const;
+const BASES_STYLES = [["badge", "Badge"], ["dot", "Dot and icon"]] as const;
 
 const notesCount = (count: number): string => `${count} ${count === 1 ? "note" : "notes"}`;
 
@@ -71,7 +73,22 @@ export function renderPropertyPage(
   for (const option of VISIBILITIES) visibility.createEl("option", { value: option,
     text: option === "always" ? "Always show" : option === "hide-empty" ? "Hide when empty" : "Hidden until revealed" });
   visibility.value = property.presentation?.visibility ?? "always";
-  dateFormatField.hidden = !["date", "datetime"].includes(property.storage);
+  const bases = fields.createEl("fieldset", { cls: "unitie-bases-fields" });
+  bases.createEl("legend", { text: "Show styling in Bases" });
+  const basesViews = BASES_VIEWS.map(([view, text]) => {
+    const input = bases.createEl("label", { text }).createEl("input", { attr: { type: "checkbox" } });
+    input.checked = !property.presentation?.bases?.hiddenIn?.includes(view);
+    return { view, input };
+  });
+  const basesStyleField = bases.createEl("label", { text: "Value display" });
+  const basesStyle = basesStyleField.createEl("select", { cls: "dropdown" });
+  for (const [style, text] of BASES_STYLES) basesStyle.createEl("option", { value: style, text });
+  basesStyle.value = property.presentation?.bases?.style ?? "badge";
+  const hiddenIn = (): BasesViewType[] => basesViews.filter(({ input }) => !input.checked).map(({ view }) => view);
+  const showForType = (): void => {
+    dateFormatField.hidden = !["date", "datetime"].includes(storage.value);
+    basesStyleField.hidden = !["text", "list", "tags"].includes(storage.value) || editor.value === "progress";
+  };
   const draft = context.memory().draft;
   const icon = renderIconPicker(fields, context.app, draft?.icon ?? property.icon ?? "", () => changes.update());
   const summary = container.createDiv();
@@ -89,11 +106,12 @@ export function renderPropertyPage(
   const unlistedStatus = container.createDiv({ attr: { role: "status" } });
   const unlisted = container.createDiv();
 
-  const inputs = { label, description, guidance, storage, editor, dateFormat, visibility };
+  const inputs = { label, description, guidance, storage, editor, dateFormat, visibility, basesStyle };
   const read = (): DraftValues => ({
     label: label.value, description: description.value, guidance: guidance.value,
     icon: icon.value, storage: storage.value, editor: editor.value,
     dateFormat: dateFormat.value, visibility: visibility.value,
+    basesStyle: basesStyle.value, basesHidden: hiddenIn().join(" "),
   });
   // Read back from the fields, which may normalize what was stored (line breaks).
   let savedSettings: DraftValues = { ...read(), icon: property.icon ?? "" };
@@ -104,7 +122,12 @@ export function renderPropertyPage(
     if (draft?.[name] !== undefined) input.value = draft[name];
     for (const type of ["input", "change"]) input.addEventListener(type, () => changes.update());
   }
-  storage.addEventListener("change", () => { dateFormatField.hidden = !["date", "datetime"].includes(storage.value); });
+  for (const { view, input } of basesViews) {
+    if (draft?.basesHidden !== undefined) input.checked = !draft.basesHidden.split(" ").includes(view);
+    input.addEventListener("change", () => changes.update());
+  }
+  for (const input of [storage, editor]) input.addEventListener("change", showForType);
+  showForType();
   if (draft) changes.update();
 
   let busy = false;
@@ -285,9 +308,15 @@ export function renderPropertyPage(
         ...stored, label: label.value.trim(),
         storage: storage.value as PropertyDefinition["storage"], editor: editor.value as PropertyDefinition["editor"],
       };
+      const hidden = hiddenIn();
+      const basesDisplay = {
+        ...(basesStyle.value === "badge" ? {} : { style: basesStyle.value as BasesValueStyle }),
+        ...(hidden.length ? { hiddenIn: hidden } : {}),
+      };
       const presentation = {
         ...(dateFormat.value === "native" ? {} : { dateFormat: dateFormat.value as NonNullable<PropertyDefinition["presentation"]>["dateFormat"] }),
         ...(visibility.value === "always" ? {} : { visibility: visibility.value as NonNullable<PropertyDefinition["presentation"]>["visibility"] }),
+        ...(Object.keys(basesDisplay).length ? { bases: basesDisplay } : {}),
       };
       if (Object.keys(presentation).length) updated.presentation = presentation;
       else delete updated.presentation;

@@ -4,10 +4,20 @@ export type PropertyValue = string | number | boolean | readonly string[];
 export type PropertyDateFormat = "native" | "short" | "medium" | "long" | "iso";
 export type PropertyVisibility = "always" | "hide-empty" | "hidden";
 
+export type BasesViewType = "table" | "cards" | "list";
+export type BasesValueStyle = "badge" | "dot";
+
+/** How Obsidian's own Bases views show the property. Absent fields mean badge, in every view. */
+export interface PropertyBasesDisplay {
+  readonly style?: BasesValueStyle;
+  readonly hiddenIn?: readonly BasesViewType[];
+}
+
 /** Read-only display preferences; values remain in native frontmatter form. */
 export interface PropertyPresentation {
   readonly dateFormat?: PropertyDateFormat;
   readonly visibility?: PropertyVisibility;
+  readonly bases?: PropertyBasesDisplay;
 }
 
 export interface ValueOption {
@@ -119,6 +129,14 @@ const storageTypes: readonly string[] = ["text", "list", "tags", "number", "date
 const editors = [...storageTypes, "select", "multi-select", "relation", "progress"];
 const dateFormats: readonly string[] = ["native", "short", "medium", "long", "iso"];
 const visibilities: readonly string[] = ["always", "hide-empty", "hidden"];
+const basesStyles: readonly unknown[] = ["badge", "dot"];
+const basesViews: readonly unknown[] = ["table", "cards", "list"];
+
+function basesDisplay(value: unknown): boolean {
+  return record(value) && (value.style === undefined || basesStyles.includes(value.style))
+    && (value.hiddenIn === undefined || (Array.isArray(value.hiddenIn)
+      && value.hiddenIn.every((view) => basesViews.includes(view))));
+}
 
 export function parseDictionary(value: unknown): Dictionary {
   if (!record(value)) throw new Error("Invalid Unitie dictionary.");
@@ -146,7 +164,8 @@ export function parseDictionary(value: unknown): Dictionary {
       || (property.presentation.dateFormat !== undefined
         && (typeof property.presentation.dateFormat !== "string" || !dateFormats.includes(property.presentation.dateFormat)))
       || (property.presentation.visibility !== undefined
-        && (typeof property.presentation.visibility !== "string" || !visibilities.includes(property.presentation.visibility))))) {
+        && (typeof property.presentation.visibility !== "string" || !visibilities.includes(property.presentation.visibility)))
+      || (property.presentation.bases !== undefined && !basesDisplay(property.presentation.bases)))) {
       throw new Error("Invalid Unitie property presentation.");
     }
     const key = property.key.normalize("NFC").toLowerCase();

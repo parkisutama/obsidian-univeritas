@@ -18,6 +18,7 @@ export class Modal {
 }
 
 export const setIcon = (element: ElementStub, id: string): void => { element.dataset.icon = id; };
+export const setTooltip = (element: ElementStub, text: string): void => { element.setAttribute("aria-label", text); };
 export const getIconIds = (): string[] => ["lucide-flag", "lucide-clock", "custom-mark"];
 
 export class FuzzySuggestModal {
