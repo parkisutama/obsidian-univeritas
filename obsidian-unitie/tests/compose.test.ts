@@ -33,3 +33,16 @@ describe("new note frontmatter", () => {
     expect(report.findings.filter((finding) => finding.kind === "type-mismatch")).toEqual([]);
   });
 });
+
+describe("recommended properties", () => {
+  const recommended: Dictionary = { ...dictionary, objects: [{ ...object,
+    properties: [{ ref: "status", recommended: true }, { ref: "owners", recommended: true }, { ref: "effort" }] }] };
+
+  it("names the recommended properties that are still empty", () => {
+    expect(compose("", recommended).missing).toEqual(["STATUS", "OWNERS"]);
+  });
+
+  it("drops a property once a value is supplied", () => {
+    expect(compose(`---\n{"status":"Planned","owners":["Ayu"]}\n---\n`, recommended).missing).toEqual([]);
+  });
+});

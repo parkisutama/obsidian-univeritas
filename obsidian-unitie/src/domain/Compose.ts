@@ -13,7 +13,7 @@ export function composeNote(
   template: string,
   yaml: { parse(text: string): unknown; stringify(value: unknown): string },
   resolve: (conflict: ComposeConflict) => "schema" | "template" | undefined,
-): { markdown: string; conflicts: ComposeConflict[] } {
+): { markdown: string; conflicts: ComposeConflict[]; missing: string[] } {
   const split = /^---\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(template);
   if (template.startsWith("---\n") || template.startsWith("---\r\n")) {
     if (split?.index !== 0) throw new Error("Template frontmatter is not closed.");
@@ -45,6 +45,13 @@ export function composeNote(
     }
   }
   merge(object.marker.key, object.marker.value);
+  const missing = effectiveSchema(dictionary, object).flatMap((usage) => {
+    const property = usage.recommended ? dictionary.properties.find((entry) => entry.id === usage.ref) : undefined;
+    if (!property) return [];
+    const value = entries.get(property.key);
+    return value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)
+      ? [property.label] : [];
+  });
   const body = hasFrontmatter ? template.slice(split[0].length) : template;
-  return { markdown: `---\n${yaml.stringify(Object.fromEntries(entries)).trimEnd()}\n---\n${body}`, conflicts };
+  return { markdown: `---\n${yaml.stringify(Object.fromEntries(entries)).trimEnd()}\n---\n${body}`, conflicts, missing };
 }

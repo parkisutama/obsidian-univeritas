@@ -32,6 +32,10 @@ export function renderCreateDialog(container: HTMLElement, app: App, dictionary:
         conflict.key === definition.marker.key ? "schema" : chosen.get(conflict.key));
       const first = compose();
       const content = confirm.createEl("pre", { text: first.markdown });
+      const warning = confirm.createEl("p", { attr: { role: "status" } });
+      const warn = (missing: readonly string[]) => warning.setText(missing.length
+        ? `Recommended but empty: ${missing.join(", ")}. You can still create the note.` : "");
+      warn(first.missing);
       for (const conflict of first.conflicts) {
         const row = confirm.createEl("p", { text: `${conflict.key}: schema ${JSON.stringify(conflict.schemaValue)}, template ${JSON.stringify(conflict.templateValue)}` });
         if (conflict.key === definition.marker.key) {
@@ -46,7 +50,9 @@ export function renderCreateDialog(container: HTMLElement, app: App, dictionary:
           change.stopPropagation();
           if (select.value === "schema" || select.value === "template") chosen.set(conflict.key, select.value);
           else chosen.delete(conflict.key);
-          content.setText(compose().markdown);
+          const next = compose();
+          content.setText(next.markdown);
+          warn(next.missing);
           create.disabled = !resolved();
         });
       }
