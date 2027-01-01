@@ -3,8 +3,8 @@ import type { Dictionary } from "../domain/Model";
 import type { Snapshot } from "../platform/Store";
 
 export type Route =
-  | { page: "overview" } | { page: "objects" } | { page: "object"; id: string }
-  | { page: "standard" } // the properties every note gets, dictionary.base
+  | { page: "overview" } | { page: "objects" } | { page: "object"; id: string; from?: Route }
+  | { page: "standard"; from?: Route } // the properties every note gets, dictionary.base
   | { page: "properties" } | { page: "property"; id: string; from?: Route }
   | { page: "vaultProperty"; key: string } // a key the dictionary does not manage
   | { page: "value"; propertyId: string; optionId: string; from?: Route }
@@ -58,13 +58,12 @@ export const PAGE_TITLES = {
 
 const NOT_FOUND = "Not found";
 
-/** The sidebar item to mark for a route. */
+/** The sidebar item to mark for a route: that of the section it was opened from, if any. */
 export function sectionOf(route: Route): Route["page"] {
+  if ("from" in route && route.from) return sectionOf(route.from);
   if (route.page === "object") return "objects";
-  if (route.page === "property" || route.page === "value") {
-    return route.from ? sectionOf(route.from) : "properties";
-  }
-  return route.page === "vaultProperty" ? "properties" : route.page;
+  return route.page === "property" || route.page === "value" || route.page === "vaultProperty"
+    ? "properties" : route.page;
 }
 
 function objectName(id: string, dictionary: Dictionary): string | undefined {
@@ -93,28 +92,29 @@ export function titleOf(route: Route, dictionary: Dictionary): string {
 /** The ancestors of a route, root first. */
 export function crumbsOf(route: Route, dictionary: Dictionary): Crumb[] {
   const crumb = (target: Route): Crumb => ({ label: titleOf(target, dictionary), route: target });
+  // The page a route was opened from, after its own ancestors; one that is gone is left out.
+  const through = (from: Route): Crumb[] => titleOf(from, dictionary) === NOT_FOUND
+    ? crumbsOf(from, dictionary) : [...crumbsOf(from, dictionary), crumb(from)];
   switch (route.page) {
     case "object":
-      return [crumb({ page: "objects" })];
+      return route.from ? through(route.from) : [crumb({ page: "objects" })];
+    case "standard":
+      return route.from ? through(route.from) : [];
     case "vaultProperty":
       return [crumb({ page: "properties" })];
-    case "property": {
-      const from = route.from;
-      if (from?.page === "standard") return [crumb(from)];
-      if (from?.page !== "object") return [crumb({ page: "properties" })];
-      const root = crumb({ page: "objects" });
-      return objectName(from.id, dictionary) === undefined ? [root] : [root, crumb(from)];
-    }
-    case "value": {
-      const property: Route = { page: "property", id: route.propertyId, from: route.from };
-      const ancestors = crumbsOf(property, dictionary);
-      return dictionary.properties.some((entry) => entry.id === route.propertyId)
-        ? [...ancestors, crumb(property)]
-        : ancestors;
-    }
+    case "property":
+      return route.from ? through(route.from) : [crumb({ page: "properties" })];
+    case "value":
+      return through({ page: "property", id: route.propertyId, from: route.from });
     default:
       return [];
   }
+}
+
+/** Where a link on one page leads: back to the target if it is in the trail, else onward from here. */
+export function linkTo(from: Route, target: Route, dictionary: Dictionary): Route {
+  const passed = crumbsOf(from, dictionary).find((crumb) => routeKey(crumb.route) === routeKey(target));
+  return passed?.route ?? { ...target, from } as Route;
 }
 
 /** A stable key for a page, whatever it was opened from. */

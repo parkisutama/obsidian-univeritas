@@ -1,6 +1,5 @@
 import { parseYaml } from "obsidian";
 import { isUsed, removeOption, valueUsage, type ValueUsage } from "../domain/Delete";
-import { usedBy } from "../domain/Dictionary";
 import type { Dictionary, ValueOption } from "../domain/Model";
 import { updateProperty } from "../domain/Options";
 import type { MetadataEntry } from "../platform/MetadataIndex";
@@ -10,6 +9,7 @@ import { renderDraft, saveOnEnter, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import type { PageContext, Route } from "./routes";
 import { PATHS_SHOWN, scanEvery } from "./scanEvery";
+import { renderUsedBy } from "./UsedBy";
 
 const TEXT_FIELDS = ["guidance", "label", "description", "color", "icon"] as const;
 
@@ -90,8 +90,7 @@ export function renderValuePage(
   label.addEventListener("input", renderPreview);
   renderPreview();
 
-  const users = usedBy(context.snapshot().payload, property.id);
-  container.createEl("p", { text: users.length ? `Used by: ${users.join(", ")}` : "No objects use this property.", cls: "unitie-hint" });
+  renderUsedBy(container, context, route, property.id);
 
   let busy = false;
   const saveButton = context.action("Save", async () => {

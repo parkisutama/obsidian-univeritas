@@ -46,7 +46,8 @@
 }
 
 .unitie-view button.unitie-nav-item:focus-visible,
-.unitie-view button.unitie-crumb:focus-visible {
+.unitie-view button.unitie-crumb:focus-visible,
+.unitie-view button.unitie-link:focus-visible {
   box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
@@ -234,6 +235,23 @@
 .unitie-view .unitie-hint {
   margin-top: 0;
   color: var(--text-muted);
+}
+
+.unitie-view .unitie-used-by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.unitie-view button.unitie-link {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: inherit;
+  text-decoration: underline;
 }
 
 .unitie-view .unitie-finding {

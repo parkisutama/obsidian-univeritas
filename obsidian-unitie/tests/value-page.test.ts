@@ -52,7 +52,7 @@ describe("value page", () => {
     expect(root.field("Label").value).toBe("Planned");
     expect(root.all().find((element) => element.attrs.title === "red")!.attrs["aria-pressed"]).toBe("true");
     expect(preview().style.borderColor).toBe("var(--color-red)");
-    expect(root.texts()).toContain("Used by: Project");
+    expect(root.texts()).toEqual(expect.arrayContaining(["Used by:", "Project"]));
   });
 
   it("writes every field in one commit from the header and stays", async () => {

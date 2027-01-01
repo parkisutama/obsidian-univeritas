@@ -1,5 +1,4 @@
 import { isUsed, propertyUsage, removeProperty, valueMatches } from "../domain/Delete";
-import { usedBy } from "../domain/Dictionary";
 import type { Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
 import { moveOption, updateProperty } from "../domain/Options";
 import type { MetadataEntry } from "../platform/MetadataIndex";
@@ -12,6 +11,7 @@ import { renderIcon, renderIconPicker } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext, Route } from "./routes";
 import { PATHS_SHOWN, scanEvery } from "./scanEvery";
+import { renderUsedBy } from "./UsedBy";
 
 const STORAGE_TYPES = ["text", "list", "tags", "number", "date", "datetime", "checkbox"];
 const EDITORS = [...STORAGE_TYPES, "select", "multi-select", "relation", "progress"];
@@ -123,10 +123,9 @@ export function renderPropertyPage(
   function renderSummary(): void {
     summary.empty();
     const current = find()!;
-    const users = usedBy(context.snapshot().payload, current.id);
     summary.createEl("p", { text: current.description || current.guidance || "No description yet." });
     summary.createEl("p", { text: `Key: ${current.key}`, cls: "unitie-hint" });
-    summary.createEl("p", { text: users.length ? `Used by: ${users.join(", ")}` : "No objects use this property.", cls: "unitie-hint" });
+    renderUsedBy(summary, context, route, current.id);
   }
 
   function open(optionId: string): void {

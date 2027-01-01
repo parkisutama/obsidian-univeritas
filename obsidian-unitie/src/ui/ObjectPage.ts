@@ -6,7 +6,7 @@ import { renderDraft } from "./Draft";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
 import { renderPropertiesFirst } from "./PropertiesFirst";
-import type { PageContext, Route } from "./routes";
+import { linkTo, type PageContext, type Route } from "./routes";
 import { renderUsageForm, usageFormName } from "./UsageForm";
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -122,7 +122,7 @@ export function renderObjectPage(
         ...(inherited.has(usage.ref) ? { badge: "Note standard" } : {}),
         onOpen: () => {
           context.memory().focus = definition.id;
-          context.go({ page: "property", id: definition.id, from: route });
+          context.go(linkTo(route, { page: "property", id: definition.id }, context.snapshot().payload));
         },
       });
       const item = row.parentElement!;
@@ -321,7 +321,7 @@ export function renderObjectPage(
         busy = false;
       }
       context.forget();
-      context.go({ page: "objects" });
+      context.go(route.from ?? { page: "objects" });
     } catch (error) {
       removeStatus.setText(message(error));
     } finally {

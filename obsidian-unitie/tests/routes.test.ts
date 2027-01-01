@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyDictionary, type Dictionary } from "../src/domain/Model";
-import { crumbsOf, routeKey, sectionOf, titleOf, type Route } from "../src/ui/routes";
+import { crumbsOf, linkTo, routeKey, sectionOf, titleOf, type Route } from "../src/ui/routes";
 
 const d: Dictionary = {
   ...emptyDictionary(),
@@ -53,6 +53,21 @@ describe("routes", () => {
     expect(sectionOf(deeper)).toBe("standard");
     expect(titleOf({ page: "quality" }, d)).toBe("Data quality");
     expect(titleOf({ page: "docs" }, d)).toBe("Documentation");
+  });
+
+  it("lead back through the property an object was opened from by Used by", () => {
+    const property: Route = { page: "property", id: "s" };
+    const opened: Route = { page: "object", id: "p", from: property };
+    expect(labels(opened)).toEqual(["Properties", "Status"]);
+    expect(sectionOf(opened)).toBe("properties");
+    expect(labels({ page: "standard", from: value })).toEqual(["Objects", "Project", "Status", "On hold"]);
+    expect(routeKey(opened)).toBe(routeKey(object));
+  });
+
+  it("go back to a page already in the trail instead of stacking it again", () => {
+    const property: Route = { page: "property", id: "s", from: object };
+    expect(linkTo(property, { page: "object", id: "p" }, d)).toBe(object);
+    expect(linkTo(property, { page: "standard" }, d)).toEqual({ page: "standard", from: property });
   });
 
   it("title an unmanaged property by its key, under Properties", () => {
