@@ -198,6 +198,10 @@ export function renderObjectPage(
           entry.id === updated.id ? { ...updated, properties: entry.properties } : entry) }));
         editHolder.empty();
         renderSummary().focus();
+      }, () => {
+        editHolder.empty();
+        edit.disabled = false;
+        edit.focus();
       });
       name.focus();
     });

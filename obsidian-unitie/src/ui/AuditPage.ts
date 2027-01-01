@@ -3,6 +3,7 @@ import { auditDictionary, inferStorage, type AuditFinding, type AuditNote } from
 import { addProperty } from "../domain/Dictionary";
 import type { Snapshot } from "../platform/Store";
 import type { Dictionary } from "../domain/Model";
+import type { PageContext } from "./routes";
 import { scanMetadata } from "../platform/MetadataIndex";
 
 type Kind = AuditFinding["kind"];
@@ -55,11 +56,12 @@ export function renderAuditPage(
   initial: Snapshot<Dictionary>,
   commit: (base: Snapshot<Dictionary>, candidate: Dictionary) => Promise<Snapshot<Dictionary>>,
   signal: AbortSignal,
+  action: PageContext["action"],
 ): void {
   let snapshot = initial;
   let notes: readonly AuditNote[] = [];
   let adding = false;
-  const button = container.createEl("button", { text: "Scan vault", cls: "mod-cta" });
+  let scanning = false;
   const status = container.createDiv({ attr: { role: "status" } });
   const results = container.createDiv();
 
@@ -153,9 +155,9 @@ export function renderAuditPage(
     return row;
   }
 
-  button.addEventListener("click", async () => {
-    if (button.disabled) return;
-    button.disabled = true;
+  action("Scan vault", async () => {
+    if (scanning) return;
+    scanning = true;
     results.empty();
     try {
       const found = await scanMetadata(app, (done, total) => status.setText(`Scanning ${done} of ${total} notes`), signal);
@@ -165,7 +167,7 @@ export function renderAuditPage(
     } catch (error) {
       if (!signal.aborted) status.setText(error instanceof Error ? error.message : String(error));
     } finally {
-      button.disabled = false;
+      scanning = false;
     }
   });
 }

@@ -9,14 +9,18 @@ export function renderExchange(
   commit: (base: Snapshot<Dictionary>, candidate: Dictionary) => Promise<Snapshot<Dictionary>>,
 ): void {
   let snapshot = initial;
-  const output = container.createEl("label", { text: "Unitie package JSON" }).createEl("textarea");
-  output.rows = 12;
-  const selection = container.createEl("select", { attr: { "aria-label": "Export scope" } });
+  const exporting = container.createEl("section");
+  exporting.createEl("h2", { text: "Export" });
+  const selection = exporting.createEl("select", { attr: { "aria-label": "Export scope" } });
   selection.createEl("option", { text: "Entire dictionary", value: "" });
   for (const item of snapshot.payload.objects) selection.createEl("option", { text: item.name, value: item.id });
-  const exportButton = container.createEl("button", { text: "Export package" });
-  const reviewButton = container.createEl("button", { text: "Review import" });
-  const review = container.createDiv();
+  const exportButton = exporting.createEl("button", { text: "Export package" });
+  const importing = container.createEl("section");
+  importing.createEl("h2", { text: "Import" });
+  const output = importing.createEl("label", { text: "Unitie package JSON" }).createEl("textarea");
+  output.rows = 12;
+  const reviewButton = importing.createEl("button", { text: "Review import" });
+  const review = importing.createDiv();
   const status = container.createDiv({ attr: { role: "status" } });
   output.addEventListener("input", () => review.empty());
   exportButton.addEventListener("click", () => {

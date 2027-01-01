@@ -183,4 +183,17 @@ describe("object page", () => {
     expect(root.texts()).toEqual(["This object was not found."]);
     expect(actions.size).toBe(0);
   });
+
+  it("closes the edit form on Cancel and returns focus to Edit object", () => {
+    const { root, save } = render();
+    const edit = root.button("Edit object");
+    edit.fire("click");
+    root.button("Cancel").fire("click");
+    expect(root.all().some((element) => element.text === "Save object")).toBe(false);
+    expect(edit.disabled).toBe(false);
+    expect(edit.focused).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    edit.fire("click");
+    expect(root.field("Object name").value).toBe("Project");
+  });
 });

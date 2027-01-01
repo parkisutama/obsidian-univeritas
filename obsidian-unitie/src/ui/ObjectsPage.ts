@@ -30,9 +30,12 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
     const latest = context.snapshot().payload;
     await context.save({ ...latest, objects: [...latest.objects, created] });
     context.go({ page: "object", id: created.id });
+  }, () => {
+    holder.hidden = true;
+    newObject?.focus();
   });
 
-  context.action("New object", () => {
+  const newObject = context.action("New object", () => {
     holder.hidden = false;
     name.focus();
   });

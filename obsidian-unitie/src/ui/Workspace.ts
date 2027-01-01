@@ -115,7 +115,7 @@ export class UnitieWorkspace extends ItemView {
       },
       memory: () => memory,
       action: (text, run) => {
-        if (current()) this.shell?.action(text, run);
+        return current() ? this.shell?.action(text, run) : undefined;
       },
     };
   }
@@ -133,9 +133,9 @@ export class UnitieWorkspace extends ItemView {
       case "overview": renderOverviewPage(page, context); break;
       case "objects": renderObjectsPage(page, context); break;
       case "object": renderObjectPage(page, context, route); break;
-      case "quality": renderAuditPage(page, this.host, snapshot, commit, signal); break;
-      case "create": renderCreateDialog(page, this.host, snapshot.payload); break;
-      case "docs": renderGenerator(page, this.host, this.directory, snapshot.payload); break;
+      case "quality": renderAuditPage(page, this.host, snapshot, commit, signal, context.action); break;
+      case "create": renderCreateDialog(page, this.host, snapshot.payload, context); break;
+      case "docs": renderGenerator(page, this.host, this.directory, snapshot.payload, context.action); break;
       case "packages": renderExchange(page, snapshot, commit); break;
       case "property": renderPropertyPage(page, context, route); break;
       case "value": renderValuePage(page, context, route); break;

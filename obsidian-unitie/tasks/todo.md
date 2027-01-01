@@ -72,4 +72,4 @@ Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Imp
 - [x] T30 Baris daftar dan Overview
 - [x] T31 Halaman properti dan nilai
 - [x] T32 Halaman objek
-- [ ] T33 Header halaman lainnya
+- [x] T33 Header halaman lainnya

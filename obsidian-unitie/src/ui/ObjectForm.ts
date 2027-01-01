@@ -6,6 +6,8 @@ export function renderObjectForm(
   existing: ObjectDefinition | undefined,
   objects: readonly ObjectDefinition[],
   save: (object: ObjectDefinition) => Promise<void>,
+  /** Called after Cancel has reset the form, so the page can close it. */
+  onCancel?: () => void,
 ): HTMLElement {
   const form = container.createEl("form");
   const initial = existing;
@@ -45,6 +47,7 @@ export function renderObjectForm(
     markerKey.value = initial?.marker.key ?? "type";
     markerValue.value = initial?.marker.value ?? "";
     status.setText("");
+    onCancel?.();
   });
 
   form.addEventListener("submit", async (event) => {
@@ -70,6 +73,7 @@ export function renderObjectForm(
     const candidate: ObjectDefinition = {
       id: initial?.id ?? crypto.randomUUID(),
       name: cleanName,
+      ...(initial?.description ? { description: initial.description } : {}),
       ...(cleanGuidance ? { guidance: cleanGuidance } : {}),
       marker: { key: cleanKey, value: cleanValue },
       properties: initial?.properties ?? [],

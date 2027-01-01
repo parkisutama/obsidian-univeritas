@@ -68,4 +68,13 @@ describe("objects page", () => {
     expect(root.field("Object name").value).toBe("Task");
     expect(go).not.toHaveBeenCalled();
   });
+
+  it("closes the new object form on Cancel and returns focus to the header action", () => {
+    const { root, header, run, form, save } = render();
+    run("New object");
+    root.button("Cancel").fire("click");
+    expect(form().parentElement!.hidden).toBe(true);
+    expect(header.button("New object").focused).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+  });
 });

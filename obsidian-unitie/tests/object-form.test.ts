@@ -90,4 +90,18 @@ describe("object form", () => {
       name: "Task", guidance: "Work item", marker: { key: "unit", value: "task" }, properties: [],
     }));
   });
+
+  it("keeps the existing description on save, without restoring cleared guidance", async () => {
+    const root = new ElementStub();
+    const save = vi.fn(async (_object: ObjectDefinition) => {});
+    const existing = { ...object("project", "kind", "project"), description: "A body of work.", guidance: "Track work." };
+    renderObjectForm(root as unknown as HTMLElement, existing, [existing], save);
+    const form = root.children[0];
+    form.find("guidance")!.value = "";
+
+    await form.listeners.get("submit")!({ preventDefault() {} });
+
+    expect(save.mock.calls[0][0].description).toBe("A body of work.");
+    expect(save.mock.calls[0][0]).not.toHaveProperty("guidance");
+  });
 });

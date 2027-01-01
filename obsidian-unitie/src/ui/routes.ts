@@ -18,8 +18,8 @@ export interface PageContext {
   go(route: Route): void;
   /** Kept per route, so returning to a page can restore it. */
   memory(): PageMemory;
-  /** The single primary button in the page header. */
-  action(text: string, run: () => void): void;
+  /** The single primary button in the page header. Returns it, unless the page has been left. */
+  action(text: string, run: () => void): HTMLElement | undefined;
 }
 
 export const PAGE_TITLES = {

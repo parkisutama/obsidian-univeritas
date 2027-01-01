@@ -17,7 +17,7 @@ export function renderShell(container: HTMLElement, go: (route: Route) => void):
   show(route: Route, dictionary: Dictionary): void;
   /** Refreshes the sidebar, title and breadcrumbs, keeping the page's body and action. */
   retitle(route: Route, dictionary: Dictionary): void;
-  action(text: string, run: () => void): void;
+  action(text: string, run: () => void): HTMLElement;
   /** Removes the page's body and header action; the title stays until the next show(). */
   clear(): void;
   /** Focuses the heading on the next show(). */
@@ -95,8 +95,9 @@ export function renderShell(container: HTMLElement, go: (route: Route) => void):
     },
     action(text, run) {
       actions.empty();
-      actions.createEl("button", { text, cls: "mod-cta", attr: { type: "button" } })
-        .addEventListener("click", run);
+      const button = actions.createEl("button", { text, cls: "mod-cta", attr: { type: "button" } });
+      button.addEventListener("click", run);
+      return button;
     },
   };
 }

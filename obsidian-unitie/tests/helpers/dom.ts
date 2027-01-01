@@ -18,6 +18,7 @@ export class ElementStub {
   checked = false;
   readOnly = false;
   scrollTop = 0;
+  rows = 0;
   style: Record<string, string> = {};
   parentElement?: ElementStub;
   private listeners: Record<string, ((event: unknown) => unknown)[]> = {};
@@ -49,6 +50,9 @@ export class ElementStub {
   setAttribute(name: string, value: string): void { this.attrs[name] = value; }
   removeAttribute(name: string): void { delete this.attrs[name]; }
   focus(): void { this.focused = true; }
+  reset(): void {}
+  requestSubmit(): void { this.fire("submit"); }
+  appendText(text: string): void { this.text += text; }
 
   /** This element and all its descendants, in document order. */
   all(): ElementStub[] { return [this, ...this.children.flatMap((child) => child.all())]; }
@@ -65,6 +69,6 @@ export class ElementStub {
     return found.children[0];
   }
   fire(type: string): void {
-    for (const listener of this.listeners[type] ?? []) listener({ preventDefault() {}, currentTarget: this });
+    for (const listener of this.listeners[type] ?? []) listener({ preventDefault() {}, stopPropagation() {}, currentTarget: this });
   }
 }

@@ -2,8 +2,20 @@ import { parseYaml, stringifyYaml, type App } from "obsidian";
 import { composeNote } from "../domain/Compose";
 import type { Dictionary } from "../domain/Model";
 import { createNote } from "../platform/CreateNote";
+import type { PageContext } from "./routes";
 
-export function renderCreateDialog(container: HTMLElement, app: App, dictionary: Dictionary): void {
+export function renderCreateDialog(
+  container: HTMLElement,
+  app: App,
+  dictionary: Dictionary,
+  context: Pick<PageContext, "action" | "go">,
+): void {
+  if (!dictionary.objects.length) {
+    container.createEl("p", { text: "Create an object first." });
+    container.createEl("button", { text: "Go to Objects", attr: { type: "button" } })
+      .addEventListener("click", () => context.go({ page: "objects" }));
+    return;
+  }
   const form = container.createEl("form");
   const object = form.createEl("label", { text: "Object" }).createEl("select");
   for (const item of dictionary.objects) object.createEl("option", { text: item.name, value: item.id });
@@ -16,11 +28,14 @@ export function renderCreateDialog(container: HTMLElement, app: App, dictionary:
   populateTemplate();
   const confirm = form.createEl("div");
   const status = form.createDiv({ attr: { role: "status" } });
-  const preview = form.createEl("button", { text: "Preview note", attr: { type: "submit" } });
+  let creating = false;
+  // The header button is outside the form; requestSubmit keeps the required-path check.
+  context.action("Preview note", () => form.requestSubmit());
   const yaml = { parse: parseYaml, stringify: stringifyYaml };
   form.addEventListener("input", () => confirm.empty());
   form.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (creating) return;
     confirm.empty();
     try {
       const definition = dictionary.objects.find((entry) => entry.id === object.value);
@@ -61,7 +76,7 @@ export function renderCreateDialog(container: HTMLElement, app: App, dictionary:
       create.disabled = !resolved();
       create.addEventListener("click", async () => {
         create.disabled = true;
-        preview.disabled = true;
+        creating = true;
         try {
           const file = await createNote(app.vault, pathAtPreview, compose().markdown);
           confirm.empty();
@@ -70,7 +85,7 @@ export function renderCreateDialog(container: HTMLElement, app: App, dictionary:
         } catch (error) {
           status.setText(error instanceof Error ? error.message : String(error));
         } finally {
-          preview.disabled = false;
+          creating = false;
           create.disabled = !resolved();
         }
       });

@@ -7,6 +7,7 @@ vi.mock("../src/platform/MetadataIndex", () => ({
 
 import { emptyDictionary } from "../src/domain/Model";
 import { renderAuditPage } from "../src/ui/AuditPage";
+import { scanMetadata } from "../src/platform/MetadataIndex";
 
 class ElementStub {
   children: ElementStub[] = [];
@@ -30,13 +31,36 @@ class ElementStub {
   button(text: string): ElementStub | undefined { return this.all().find((item) => item.tag === "button" && item.text === text); }
 }
 
+/** Renders the page and presses the header action. */
+function render(app: unknown, commit: unknown) {
+  const root = new ElementStub();
+  const actions = new Map<string, () => unknown>();
+  renderAuditPage(root as unknown as HTMLElement, app as never, { revision: "1", payload: emptyDictionary() } as never,
+    commit as never, new AbortController().signal, (text, run) => { actions.set(text, run); return undefined; });
+  return { root, actions, scan: () => actions.get("Scan vault")!() };
+}
+
 describe("audit page", () => {
+  it("scans from the header action, not a button on the page", () => {
+    const { root, actions } = render({}, vi.fn());
+    expect([...actions.keys()]).toEqual(["Scan vault"]);
+    expect(root.button("Scan vault")).toBeUndefined();
+  });
+
+  it("ignores a second scan while one is running", async () => {
+    vi.mocked(scanMetadata).mockClear();
+    const { scan } = render({}, vi.fn());
+    scan();
+    scan();
+    await vi.waitFor(() => expect(scanMetadata).toHaveBeenCalled());
+    expect(scanMetadata).toHaveBeenCalledOnce();
+  });
+
   it("adds an unknown property to the dictionary and refreshes the findings", async () => {
-    const root = new ElementStub();
     const commit = vi.fn(async (_base: unknown, payload: any) => ({ revision: "2", payload }) as never);
-    renderAuditPage(root as unknown as HTMLElement, {} as never, { revision: "1", payload: emptyDictionary() } as never,
-      commit, new AbortController().signal);
-    await root.button("Scan vault")!.listeners.get("click")!();
+    const { root, scan } = render({}, commit);
+    await scan();
+    await vi.waitFor(() => expect(root.button("Add to dictionary")).toBeDefined());
 
     await root.button("Add to dictionary")!.listeners.get("click")!();
 
@@ -50,11 +74,10 @@ describe("audit page", () => {
 
 describe("audit page layout", () => {
   async function scanned() {
-    const root = new ElementStub();
     const open = vi.fn();
-    renderAuditPage(root as unknown as HTMLElement, { workspace: { openLinkText: open } } as never,
-      { revision: "1", payload: emptyDictionary() } as never, vi.fn(), new AbortController().signal);
-    await root.button("Scan vault")!.listeners.get("click")!();
+    const { root, scan } = render({ workspace: { openLinkText: open } }, vi.fn());
+    await scan();
+    await vi.waitFor(() => expect(root.button("a.md")).toBeDefined());
     return { root, open };
   }
 

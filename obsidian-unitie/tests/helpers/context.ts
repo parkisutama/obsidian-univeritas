@@ -13,11 +13,15 @@ export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
     snapshot: () => ({ formatVersion: 1, revisionId: "1", parentRevisionId: null, payload }),
     save, go,
     memory: () => memory,
-    action: (text, run) => { actions.set(text, run); },
+    action: (text, run) => {
+      actions.set(text, run);
+      return header.createEl("button", { text }) as unknown as HTMLElement;
+    },
   };
   const root = new ElementStub();
+  const header = new ElementStub();
   return {
-    context, save, go, memory, actions, root,
+    context, save, go, memory, actions, root, header,
     element: root as unknown as HTMLElement,
     payload: () => payload,
     run: (text: string) => actions.get(text)!(),
