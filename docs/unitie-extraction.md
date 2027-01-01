@@ -13,9 +13,7 @@ Maintainer procedure. The shared repository still tracks Unitie. Its nested work
 
 ## 1. Finish integration
 
-Merge the parallel work first. Fix strict TypeScript, lint and source provenance. Review the imported skills and their redistribution rights, especially `markdown-writing-portability`.
-Move the source `styles.css` to `src/styles/index.css`, update the esbuild entry, the CSS paths in `color-picker.test.ts`, `object-page.test.ts` and the T53 handoff link, then ignore the old root output.
-From the plugin directory, review upstream credits before using `node ../templates/tools/add-spdx-headers.mjs`.
+Integration, strict TypeScript, lint and SPDX headers are done. Review the imported skills and their redistribution rights, especially `markdown-writing-portability`, and the upstream credits.
 Require a clean tracked tree, green `pnpm run verify` and a review of the full split history for secrets and private material before publication.
 
 ## 2. Split locally
