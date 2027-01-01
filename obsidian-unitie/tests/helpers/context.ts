@@ -20,7 +20,7 @@ export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
   const forget = vi.fn();
   const left = new AbortController();
   const context: PageContext = {
-    app: {} as PageContext["app"],
+    app: { vault: { getMarkdownFiles: () => [], getAbstractFileByPath: () => null } } as unknown as PageContext["app"],
     update, forget, signal: left.signal,
     snapshot: () => ({ formatVersion: 1, revisionId: "1", parentRevisionId: null, payload }),
     save, go,

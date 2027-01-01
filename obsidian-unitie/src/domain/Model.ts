@@ -40,6 +40,12 @@ export interface ObjectDefinition {
   readonly guidance?: string;
   readonly marker: { readonly key: string; readonly value: string };
   readonly properties: readonly PropertyUsage[];
+  /** Vault path of a Templater template file. Vault-specific, so never part of a package. */
+  readonly templaterFile?: string;
+}
+
+export function withoutTemplaterFile({ templaterFile: _, ...object }: ObjectDefinition): ObjectDefinition {
+  return object;
 }
 
 export interface NoteTemplate {
@@ -120,7 +126,7 @@ export function parseDictionary(value: unknown): Dictionary {
   }
 
   for (const object of objects as unknown[]) {
-    if (!entity(object) || !text(object.name) || !optionalText(object, ["description", "guidance"])
+    if (!entity(object) || !text(object.name) || !optionalText(object, ["description", "guidance", "templaterFile"])
       || !record(object.marker) || !text(object.marker.key) || !text(object.marker.value)
       || !Array.isArray(object.properties) || !object.properties.every(usage)) {
       throw new Error("Invalid Unitie object.");

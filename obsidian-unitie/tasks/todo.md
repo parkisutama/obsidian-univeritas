@@ -79,3 +79,4 @@ Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Imp
 - [x] T37 Daftar semua properti vault
 - [x] T38 Detail properti terhadap Obsidian
 - [x] T39 Urutan properti dulu dan halaman Note standard
+- [x] T40 Create note dengan Templater

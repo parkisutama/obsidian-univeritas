@@ -1,4 +1,5 @@
-import { parseDictionary, type Dictionary, type PropertyUsage } from "./Model";
+import { parseDictionary, withoutTemplaterFile, type Dictionary, type ObjectDefinition, type PropertyUsage }
+  from "./Model";
 import { effectiveSchema, validateDefault } from "./Schema";
 
 export function parsePackage(text: string): Dictionary {
@@ -7,14 +8,19 @@ export function parsePackage(text: string): Dictionary {
     || parsed.schemaVersion !== 1) {
     throw new Error("Unsupported Unitie package.");
   }
-  if ("dictionary" in parsed) return validate(parseDictionary(parsed.dictionary));
+  if ("dictionary" in parsed) return received(parseDictionary(parsed.dictionary));
   const root = parsed as Record<string, unknown>;
-  return validate(parseDictionary({
+  return received(parseDictionary({
     properties: root.properties,
     base: root.base ?? [],
     objects: root.objects,
     templates: root.templates ?? [],
   }));
+}
+
+/** A file path from another vault means nothing here. */
+function received(dictionary: Dictionary): Dictionary {
+  return validate({ ...dictionary, objects: dictionary.objects.map(withoutTemplaterFile) });
 }
 
 function validate(dictionary: Dictionary): Dictionary {
@@ -84,19 +90,27 @@ export function mergePackage(
       ...(usage.defaultOption ? { defaultOption: optionRefs.get(usage.defaultOption) ?? usage.defaultOption } : {}),
     };
   }
-  function combine<T>(left: readonly T[], right: readonly T[], identify: (value: T) => string, label: string): T[] {
+  function combine<T>(left: readonly T[], right: readonly T[], identify: (value: T) => string, label: string,
+    shared: (value: T) => unknown = (value) => value): T[] {
     const map = new Map(left.map((entry) => [identify(entry), entry]));
     for (const entry of right) {
       const id = identify(entry);
       if (!map.has(id)) map.set(id, entry);
-      else if (JSON.stringify(map.get(id)) !== JSON.stringify(entry) && decision(`${label} ${id}`) === "incoming") map.set(id, entry);
+      else if (JSON.stringify(shared(map.get(id)!)) !== JSON.stringify(shared(entry)) && decision(`${label} ${id}`) === "incoming") map.set(id, entry);
     }
     return [...map.values()];
+  }
+  const localFiles = new Map(local.objects.map((object) => [object.id, object.templaterFile]));
+  function incomingObject(object: ObjectDefinition): ObjectDefinition {
+    const templaterFile = localFiles.get(object.id);
+    return { ...withoutTemplaterFile(object), properties: object.properties.map(mapUsage),
+      ...(templaterFile ? { templaterFile } : {}) };
   }
   const candidate = {
     properties,
     base: combine(local.base, incoming.base.map(mapUsage), (entry) => entry.ref, "Note standard usage"),
-    objects: combine(local.objects, incoming.objects.map((entry) => ({ ...entry, properties: entry.properties.map(mapUsage) })), (entry) => entry.id, "Object"),
+    objects: combine(local.objects, incoming.objects.map(incomingObject), (entry) => entry.id, "Object",
+      withoutTemplaterFile),
     templates: combine(local.templates, incoming.templates, (entry) => entry.id, "Template"),
   };
   if (preview) return { candidate, conflicts };

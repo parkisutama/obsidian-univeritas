@@ -26,6 +26,53 @@ export function templateFrontmatter(template: string, parse: (text: string) => u
   };
 }
 
+/** Each property of the object's schema with the value a note starts with, then the type marker. */
+export function ensuredProperties(dictionary: Dictionary, object: ObjectDefinition): {
+  key: string; initial: PropertyValue | undefined; list: boolean;
+}[] {
+  const ensured = effectiveSchema(dictionary, object).flatMap((usage) => {
+    const property = dictionary.properties.find((entry) => entry.id === usage.ref);
+    if (!property || property.key === object.marker.key) return [];
+    const option = property.options.find((entry) => entry.id === usage.defaultOption);
+    return [{ key: property.key, initial: option?.value ?? usage.defaultValue,
+      list: property.storage === "list" || property.storage === "tags" }];
+  });
+  return [...ensured, { key: object.marker.key, initial: object.marker.value, list: false }];
+}
+
+const blank = (value: unknown): boolean =>
+  value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length);
+
+/**
+ * Completes frontmatter a template wrote: missing schema keys are added and empty ones get the
+ * default. A value the template set stays, except the object marker. Returns what differs.
+ */
+export function ensureFrontmatter(
+  dictionary: Dictionary,
+  object: ObjectDefinition,
+  frontmatter: Record<string, unknown>,
+): string[] {
+  const differs: string[] = [];
+  const normalized = (key: string): string => key.normalize("NFC").toLocaleLowerCase();
+  for (const { key, initial, list } of ensuredProperties(dictionary, object)) {
+    const name = Object.keys(frontmatter).find((entry) => normalized(entry) === normalized(key)) ?? key;
+    const held = Object.prototype.hasOwnProperty.call(frontmatter, name) ? frontmatter[name] : undefined;
+    const value = Array.isArray(initial) ? [...initial] : initial;
+    if (blank(held)) {
+      if (value !== undefined) frontmatter[name] = value;
+      else if (held === undefined) frontmatter[name] = list ? [] : null;
+    } else if (value !== undefined && JSON.stringify(held) !== JSON.stringify(value)) {
+      if (key === object.marker.key) {
+        frontmatter[name] = value;
+        differs.push(`${name}: template ${JSON.stringify(held)} replaced by the object marker ${JSON.stringify(value)}`);
+      } else {
+        differs.push(`${name}: template ${JSON.stringify(held)}, default ${JSON.stringify(value)}`);
+      }
+    }
+  }
+  return differs;
+}
+
 export function composeNote(
   dictionary: Dictionary,
   object: ObjectDefinition,

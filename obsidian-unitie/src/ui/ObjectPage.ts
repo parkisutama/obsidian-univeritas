@@ -1,4 +1,5 @@
-import type { Dictionary, ObjectDefinition, PropertyDefinition, PropertyUsage } from "../domain/Model";
+import { withoutTemplaterFile, type Dictionary, type ObjectDefinition, type PropertyDefinition, type PropertyUsage }
+  from "../domain/Model";
 import { removeObject } from "../domain/Delete";
 import { effectiveSchema } from "../domain/Schema";
 import { confirmDelete } from "./Confirm";
@@ -6,6 +7,7 @@ import { renderDraft } from "./Draft";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
 import { renderPropertiesFirst } from "./PropertiesFirst";
+import { renderTemplaterFile } from "./TemplaterFile";
 import { linkTo, type PageContext, type Route } from "./routes";
 import { renderUsageForm, usageFormName } from "./UsageForm";
 
@@ -247,7 +249,8 @@ export function renderObjectPage(
     return renderObjectForm(editHolder, find(), context.snapshot().payload.objects, async (updated) => {
       // The form's copy of the properties may be older than a reorder made while it was open.
       await save((dictionary) => ({ ...dictionary, objects: dictionary.objects.map((entry) =>
-        entry.id === updated.id ? { ...updated, properties: entry.properties } : entry) }));
+        entry.id === updated.id ? { ...updated, properties: entry.properties,
+          ...(entry.templaterFile ? { templaterFile: entry.templaterFile } : {}) } : entry) }));
       editHolder.empty();
       renderSummary().focus();
     }, () => {
@@ -260,6 +263,10 @@ export function renderObjectPage(
   if (context.memory().forms?.["edit-object"]) openEdit(edit);
 
   container.createEl("h2", { text: "Template" });
+  renderTemplaterFile(container, context.app, find()!.templaterFile, async (templaterFile) => {
+    await save((dictionary) => ({ ...dictionary, objects: dictionary.objects.map((entry) => entry.id !== id ? entry
+      : { ...withoutTemplaterFile(entry), ...(templaterFile ? { templaterFile } : {}) }) }));
+  });
   const currentTemplate = () => context.snapshot().payload.templates.find((entry) => entry.objectId === id);
   const templateForm = container.createEl("form");
   const draftHolder = templateForm.createDiv();

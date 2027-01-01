@@ -1,7 +1,8 @@
 import { parseYaml, stringifyYaml, type App } from "obsidian";
-import { composeNote } from "../domain/Compose";
-import type { Dictionary } from "../domain/Model";
-import { createNote } from "../platform/CreateNote";
+import { composeNote, ensuredProperties, ensureFrontmatter } from "../domain/Compose";
+import type { Dictionary, ObjectDefinition } from "../domain/Model";
+import { assertFree, createNote, noteTarget } from "../platform/CreateNote";
+import { createFromTemplate, templateFile, templaterAvailable } from "../platform/Templater";
 import type { PageContext } from "./routes";
 
 export function renderCreateDialog(
@@ -20,15 +21,89 @@ export function renderCreateDialog(
   const object = form.createEl("label", { text: "Object" }).createEl("select");
   for (const item of dictionary.objects) object.createEl("option", { text: item.name, value: item.id });
   const path = form.createEl("label", { text: "Note path" }).createEl("input", { attr: { required: "" } });
-  const template = form.createEl("label", { text: "Markdown template" }).createEl("textarea");
+  const notice = form.createDiv({ attr: { role: "status" } });
+  const templateField = form.createEl("label", { text: "Markdown template" });
+  const template = templateField.createEl("textarea");
+
+  /** How the chosen object's note is made: its Templater file, or the built-in template and why. */
+  function source(definition: ObjectDefinition | undefined): { file?: string; problem?: string } {
+    const file = definition?.templaterFile;
+    if (!file) return {};
+    if (!templaterAvailable(app)) return { problem: "Templater is not available." };
+    if (!templateFile(app, file)) return { problem: `The Templater template ${file} was not found.` };
+    return { file };
+  }
+
   function populateTemplate(): void {
+    const { file, problem } = source(dictionary.objects.find((entry) => entry.id === object.value));
+    notice.setText(problem ? `${problem} The Markdown template below is used instead.` : "");
+    templateField.hidden = !!file;
     template.value = dictionary.templates.find((entry) => entry.objectId === object.value)?.markdown ?? "";
   }
-  object.addEventListener("change", populateTemplate);
-  populateTemplate();
+  object.addEventListener("change", () => {
+    confirm.empty();
+    populateTemplate();
+  });
+  // The first option is what the select shows before any change.
+  object.value = dictionary.objects[0].id;
   const confirm = form.createEl("div");
   const status = form.createDiv({ attr: { role: "status" } });
+  populateTemplate();
   let creating = false;
+  function previewTemplater(definition: ObjectDefinition, file: string, target: string): void {
+    confirm.createEl("p", { text: `Templater template: ${file}` });
+    confirm.createEl("p", { text: "The template runs when you create the note. Unitie then ensures these properties, keeping values the template sets:" });
+    const list = confirm.createEl("ul");
+    for (const { key, initial } of ensuredProperties(dictionary, definition)) {
+      list.createEl("li", { text: `${key}: ${initial === undefined ? "empty" : JSON.stringify(initial)}` });
+    }
+    const create = confirm.createEl("button", { text: "Create note", attr: { type: "button" } });
+    confirm.scrollIntoView({ block: "nearest" });
+    create.addEventListener("click", async () => {
+      create.disabled = true;
+      creating = true;
+      try {
+        await createWithTemplater(definition, file, target);
+      } catch (error) {
+        status.setText(error instanceof Error ? error.message : String(error));
+      } finally {
+        creating = false;
+        create.disabled = false;
+      }
+    });
+  }
+
+  /** Nothing is deleted on failure; the message names what was left behind. */
+  async function createWithTemplater(definition: ObjectDefinition, path: string, target: string): Promise<void> {
+    status.setText("");
+    const chosen = templateFile(app, path);
+    if (!chosen) throw new Error(`The Templater template ${path} was not found.`);
+    await assertFree(app.vault, target);
+    let file;
+    let cause = "";
+    try {
+      file = await createFromTemplate(app, chosen, target);
+    } catch (error) {
+      cause = ` ${error instanceof Error ? error.message : String(error)}`;
+    }
+    if (!file) {
+      const left = await app.vault.adapter.exists(target);
+      throw new Error(`Templater did not create the note. ${left ? "A file was left" : "No file was found"} at ${target}.${cause}`);
+    }
+    let differs: string[] = [];
+    try {
+      await app.fileManager.processFrontMatter(file, (frontmatter) => {
+        differs = ensureFrontmatter(dictionary, definition, frontmatter as Record<string, unknown>);
+      });
+    } catch (error) {
+      throw new Error(`${file.path} was created, but its properties could not be updated: ${
+        error instanceof Error ? error.message : String(error)}`);
+    }
+    confirm.empty();
+    status.setText(`Created ${file.path}.${differs.length ? ` Different from the defaults: ${differs.join("; ")}.` : ""}`);
+    await app.workspace.getLeaf("tab").openFile(file);
+  }
+
   // The header button is outside the form; requestSubmit keeps the required-path check.
   context.action("Preview note", () => form.requestSubmit());
   const yaml = { parse: parseYaml, stringify: stringifyYaml };
@@ -41,6 +116,11 @@ export function renderCreateDialog(
       const definition = dictionary.objects.find((entry) => entry.id === object.value);
       if (!definition) throw new Error("Create an object schema first.");
       const pathAtPreview = path.value;
+      const { file } = source(definition);
+      if (file) {
+        previewTemplater(definition, file, noteTarget(pathAtPreview));
+        return;
+      }
       const markdownTemplate = template.value;
       const chosen = new Map<string, "schema" | "template">();
       const compose = () => composeNote(dictionary, definition, markdownTemplate, yaml, (conflict) =>

@@ -35,3 +35,6 @@ export class TFile {
   path = "";
   extension = "";
 }
+
+export const stringifyYaml = JSON.stringify;
+export const normalizePath = (path: string): string => path.replace(/\/+/g, "/").replace(/^\/|\/$/g, "") || "/";

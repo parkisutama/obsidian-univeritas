@@ -179,3 +179,11 @@ The vault is the source of properties; the Unitie dictionary is a layer on top. 
 - Managed property page adds: note count; Obsidian type beside Unitie's; when they differ, a button `Apply type to Obsidian` (confirm, naming the type and note count) calling `metadataTypeManager.setType`. Mapping text→text, list→multitext, tags→tags, number→number, date→date, datetime→datetime, checkbox→checkbox. Nothing is applied automatically; never offered for `tags`, `aliases`, `cssclasses`.
 - Values used in notes but not registered are listed with counts and `Add as option` (select/multi-select; otherwise say which editor is needed).
 - `Delete property` only when no note has the key and no base/object schema references it (confirm; rescan and recheck the latest snapshot at delete time; failed or incomplete scan deletes nothing). Otherwise say where it is used.
+
+### Task 11: Create note with Templater (T40)
+
+- `ObjectDefinition.templaterFile?`: vault path of one Templater template, chosen on the object page among vault markdown files (Templater's templates folder first). Vault-specific: left out of packages, local value kept on import.
+- One guarded adapter in `src/platform/Templater.ts` (Templater 2.27.0): `create_new_note_from_template(file, folder, name, false)` and `settings.templates_folder`.
+- With a file and Templater available, the preview does not run Templater; it names the file and the properties Unitie will ensure. Create refuses an existing target, lets Templater create, then `processFrontMatter` adds missing schema keys and fills empty ones, never overwriting a template value except the object marker; then opens the note and reports differences. Failures name any file left behind; nothing is deleted.
+- Missing file or unavailable Templater: say so and use the built-in template. Renaming the template file does not update the stored path.
+

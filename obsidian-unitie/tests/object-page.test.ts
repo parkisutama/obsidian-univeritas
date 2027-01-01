@@ -343,7 +343,7 @@ describe("object page forms", () => {
     renderObjectPage(page.element, page.context, { page: "object", id: "t" });
     page.run("Add property");
     expect(page.root.texts()).toContain("No properties are defined yet.");
-    expect(page.root.all().some((element) => element.tag === "select")).toBe(false);
+    expect(page.root.all().some((element) => element.text === "Property to add")).toBe(false);
     page.root.button("Go to Properties").fire("click");
     expect(page.go).toHaveBeenCalledWith({ page: "properties" });
   });
