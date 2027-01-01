@@ -376,3 +376,62 @@ describe("object page forms", () => {
     expect(render("p", memory).root.texts()).not.toContain("Object name");
   });
 });
+
+describe("usage form after review", () => {
+  const usageForm = (page: ReturnType<typeof render>) => page.root.all()
+    .find((element) => element.classes.includes("unitie-usage-draft"));
+  const submit = (page: ReturnType<typeof render>) =>
+    usageForm(page)!.all().find((element) => element.tag === "form")!.fire("submit");
+  const type = (page: ReturnType<typeof render>, value: string) => {
+    page.root.field("Default value").value = value;
+    page.root.field("Default value").fire("input");
+  };
+
+  it("is gone from the same page once the usage is saved", async () => {
+    const page = render();
+    page.buttons("Edit usage")[1].fire("click");
+    type(page, "Friday");
+    submit(page);
+    await vi.waitFor(() => expect(page.save).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(usageForm(page)).toBeUndefined());
+    expect(page.memory.forms?.["usage:d:text"]).toBeUndefined();
+  });
+
+  it("drops a kept choice that no longer exists", () => {
+    const select = (ids: string[]): Dictionary => ({ ...dictionary,
+      properties: [dictionary.properties[0], { ...dictionary.properties[1], editor: "select",
+        options: ids.map((id) => ({ id, value: id })) }, dictionary.properties[2]] });
+    const memory: PageMemory = {};
+    const open = (payload: Dictionary) => {
+      const page = fakeContext(payload, memory);
+      renderObjectPage(page.element, page.context, { page: "object", id: "p" });
+      return page;
+    };
+    const first = open(select(["x", "y"]));
+    first.root.all().filter((element) => element.text === "Edit usage")[1].fire("click");
+    first.root.field("Default value").value = "y";
+    first.root.field("Default value").fire("change");
+    const back = open(select(["x"]));
+    expect(back.root.field("Default value").value).toBe("");
+    expect(memory.forms).toEqual({});
+  });
+
+  it("warns when the stored usage changed since the typing, and can discard it", () => {
+    const memory: PageMemory = {};
+    const first = render("p", memory);
+    first.buttons("Edit usage")[1].fire("click");
+    type(first, "Friday");
+    const warnings = (page: ReturnType<typeof render>["root"]) => page.all()
+      .filter((element) => element.text === "The stored value changed since you typed this." && !element.hidden);
+    expect(warnings(render("p", memory).root)).toHaveLength(0);
+    const synced = fakeContext({ ...dictionary, objects: [
+      { ...dictionary.objects[0], properties: [{ ref: "d", defaultValue: "Monday" }] }, dictionary.objects[1]] }, memory);
+    renderObjectPage(synced.element, synced.context, { page: "object", id: "p" });
+    expect(warnings(synced.root)).toHaveLength(1);
+    synced.root.button("Discard changes").fire("click");
+    expect(synced.root.field("Default value").value).toBe("Monday");
+    expect(warnings(synced.root)).toHaveLength(0);
+    expect(memory.forms).toEqual({});
+    expect(synced.save).not.toHaveBeenCalled();
+  });
+});

@@ -3,6 +3,9 @@ import { keepForm } from "./Draft";
 import type { PageMemory } from "./routes";
 import type { PropertyDefinition, PropertyUsage, PropertyValue } from "../domain/Model";
 
+/** The editor is part of the name: a default typed for one kind of field means nothing to another. */
+export const usageFormName = (property: PropertyDefinition): string => `usage:${property.id}:${property.editor}`;
+
 export function renderUsageForm(
   parent: HTMLElement,
   property: PropertyDefinition,
@@ -10,6 +13,8 @@ export function renderUsageForm(
   save: (usage: PropertyUsage) => Promise<void>,
   memory: PageMemory,
   onCancel: () => void,
+  /** Called once the usage is written and its kept typing dropped. */
+  onSaved: () => void,
 ): void {
   const form = parent.createEl("form");
   const recommended = form.createEl("label", { text: "Recommended" }).createEl("input", { attr: { type: "checkbox" } });
@@ -32,7 +37,8 @@ export function renderUsageForm(
   const button = form.createEl("button", { text: "Save usage", attr: { type: "submit" } });
   const cancel = form.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status" } });
-  const kept = keepForm(memory, `usage:${usage.ref}`, { recommended, default: (pick ?? input)! });
+  const kept = keepForm(memory, usageFormName(property),
+    { recommended, default: (pick ?? input)! }, form);
   cancel.addEventListener("click", () => {
     if (button.disabled) return;
     kept.clear();
@@ -53,6 +59,7 @@ export function renderUsageForm(
       validateDefault(property, next);
       await save(next);
       kept.saved(submitted);
+      onSaved();
     } catch (error) {
       status.setText(error instanceof Error ? error.message : String(error));
     } finally {

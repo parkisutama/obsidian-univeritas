@@ -88,3 +88,31 @@ describe("scanMetadata", () => {
     await expect(scanMetadata(app, () => {}, alreadyAborted.signal)).rejects.toBe(error);
   });
 });
+
+describe("scanMetadata with unreadable properties", () => {
+  async function scan(cache: unknown, content: string) {
+    const file = makeFile("a.md");
+    const app = {
+      vault: { getMarkdownFiles: () => [file], getAbstractFileByPath: () => file, cachedRead: async () => content },
+      metadataCache: { getFileCache: () => cache },
+    } as unknown as App;
+    const missed: [string, boolean][] = [];
+    await scanMetadata(app, () => {}, new AbortController().signal, (path, invalid) => missed.push([path, invalid]));
+    return missed;
+  }
+  const yaml = { sections: [{ type: "yaml" }] };
+
+  it("reports a properties block Obsidian could not parse", async () => {
+    expect(await scan(yaml, "---\nstatus: [planned\n---\nBody")).toEqual([["a.md", true]]);
+  });
+
+  it("accepts an empty block and a note without one", async () => {
+    expect(await scan(yaml, "---\n---\nBody")).toEqual([]);
+    expect(await scan(yaml, "---\r\n\r\n# note\r\n---\r\n")).toEqual([]);
+    expect(await scan({ sections: [{ type: "paragraph" }] }, "Body")).toEqual([]);
+  });
+
+  it("reports a note that is not indexed", async () => {
+    expect(await scan(null, "")).toEqual([["a.md", false]]);
+  });
+});

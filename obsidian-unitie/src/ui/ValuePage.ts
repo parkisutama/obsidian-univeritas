@@ -140,9 +140,13 @@ export function renderValuePage(
   /** Every note's properties, or an error: deleting on a partial scan could orphan a note's value. */
   async function scanAll(): Promise<MetadataEntry[]> {
     const missed: string[] = [];
+    const invalid: string[] = [];
     const notes = await scanMetadata(context.app,
       (done, total) => removeStatus.setText(`Checking ${done} of ${total} notes`),
-      context.signal, (path) => missed.push(path));
+      context.signal, (path, isInvalid) => (isInvalid ? invalid : missed).push(path));
+    if (invalid.length) {
+      throw new Error(`Not deleted: these notes have invalid properties: ${invalid.slice(0, PATHS_SHOWN).join(", ")}${invalid.length > PATHS_SHOWN ? ` and ${invalid.length - PATHS_SHOWN} more` : ""}. Fix them and try again.`);
+    }
     if (missed.length) {
       throw new Error(`Not deleted: ${missed.length} notes could not be read (${missed.slice(0, PATHS_SHOWN).join(", ")}). Try again once Obsidian has indexed the vault.`);
     }

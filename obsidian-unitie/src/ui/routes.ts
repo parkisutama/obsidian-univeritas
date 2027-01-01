@@ -15,8 +15,11 @@ export interface PageMemory {
   /** Unsaved field values (see Draft.ts). */
   draft?: Record<string, string>;
   draftOwner?: symbol;
-  /** What was typed into the page's forms, by form name. */
+  /** The stored values the draft was typed over, for the same fields. */
+  draftBase?: Record<string, string>;
+  /** What was typed into the page's forms, by form name, and the values it was typed over. */
   forms?: Record<string, Record<string, string>>;
+  formBases?: Record<string, Record<string, string>>;
 }
 
 export interface PageContext {

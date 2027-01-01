@@ -52,7 +52,13 @@ export class ElementStub {
   focus(): void { this.focused = true; }
   reset(): void {}
   requestSubmit(): void { this.fire("submit"); }
+  get options(): ElementStub[] | undefined {
+    return this.tag === "select" ? this.children.filter((child) => child.tag === "option") : undefined;
+  }
   get type(): string { return this.attrs.type ?? ""; }
+  remove(): void {
+    if (this.parentElement) this.parentElement.children = this.parentElement.children.filter((entry) => entry !== this);
+  }
   scrolled = false;
   scrollIntoView(): void { this.scrolled = true; }
   select(): void {}

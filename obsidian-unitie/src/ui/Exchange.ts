@@ -88,6 +88,10 @@ export function renderExchange(
           const { candidate } = mergePackage(snapshot.payload, incoming, (key) => choices.get(key));
           snapshot = await commit(snapshot, candidate);
           review.empty();
+          // The exported text is of the dictionary as it was.
+          exported.hidden = true;
+          packageText.value = "";
+          exportStatus.setText("");
           status.setText("Import complete.");
         } catch (error) {
           status.setText(error instanceof Error ? error.message : String(error));

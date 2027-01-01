@@ -6,7 +6,7 @@ import { renderDraft } from "./Draft";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
 import type { PageContext, Route } from "./routes";
-import { renderUsageForm } from "./UsageForm";
+import { renderUsageForm, usageFormName } from "./UsageForm";
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
@@ -81,12 +81,13 @@ export function renderObjectPage(
           ? { ...updated, ...(entry.position === undefined ? {} : { position: entry.position }) }
           : entry)
         : [...local, updated]);
-      drafts.delete(updated.ref);
-      status.setText("");
-      renderProperties({ ref: updated.ref });
     }, context.memory(), () => {
       drafts.delete(usage.ref);
       renderProperties({ ref: usage.ref, control: "edit" });
+    }, () => {
+      drafts.delete(usage.ref);
+      status.setText("");
+      renderProperties({ ref: usage.ref });
     });
     return holder;
   }
@@ -123,7 +124,7 @@ export function renderObjectPage(
       let draft = drafts.get(usage.ref);
       // Typing kept from before the page was left reopens its form.
       if (draft) item.appendChild(draft);
-      else if (context.memory().forms?.[`usage:${usage.ref}`]) draft = openUsage(item, definition, usage);
+      else if (context.memory().forms?.[usageFormName(definition)]) draft = openUsage(item, definition, usage);
       edit.disabled = !!draft;
       edit.addEventListener("click", () => {
         edit.disabled = true;

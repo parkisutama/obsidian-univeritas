@@ -34,7 +34,7 @@ export function renderPropertyPage(
   const value = addForm.createEl("label", { text: "New value" }).createEl("input", { attr: { autocomplete: "off" } });
   addForm.createEl("button", { text: "Add option", attr: { type: "submit" } });
   const addStatus = addForm.createDiv({ attr: { role: "status" } });
-  const newValue = keepForm(context.memory(), "new-value", { value });
+  const newValue = keepForm(context.memory(), "new-value", { value }, addForm);
 
   const settings = container.createEl("details");
   settings.createEl("summary", { text: "Settings" });

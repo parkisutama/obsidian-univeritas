@@ -42,7 +42,8 @@ export function renderObjectForm(
   });
   const cancel = actions.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status", "aria-live": "polite" } });
-  const kept = draft && keepForm(draft.memory, draft.name, { name, guidance, markerKey, markerValue });
+  const kept = draft && keepForm(draft.memory, draft.name,
+    { name, guidance, markerKey, markerValue }, form);
 
   cancel.addEventListener("click", () => {
     if (submit.disabled) return;

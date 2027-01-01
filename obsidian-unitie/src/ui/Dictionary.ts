@@ -65,7 +65,7 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
   const submit = form.createEl("button", { text: "Add property", attr: { type: "submit" } });
   const cancel = form.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status" } });
-  const kept = keepForm(memory, "new-property", { key, label });
+  const kept = keepForm(memory, "new-property", { key, label }, form);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submit.disabled) return;

@@ -29,10 +29,14 @@ export function valueUsage(
   if (!property || !option) throw new Error("This value was not found.");
   const key = normalized(property.key);
   const wanted = option.value.normalize("NFC");
-  /** A scalar or a list item; notes may hold a number or boolean where the value is text. */
-  const holds = (value: unknown): boolean => (Array.isArray(value) ? value : [value]).some((item) =>
-    (typeof item === "string" || typeof item === "number" || typeof item === "boolean")
-    && String(item).normalize("NFC") === wanted);
+  /** Notes may hold a number or boolean where the value is text, spelled differently ("1.0" and 1). */
+  const matches = (item: unknown): boolean => {
+    if (typeof item === "string") return item.normalize("NFC") === wanted;
+    if (typeof item === "number") return wanted.trim() !== "" && Number(wanted) === item;
+    return typeof item === "boolean" && wanted.toLocaleLowerCase() === String(item);
+  };
+  /** A scalar or a list item. */
+  const holds = (value: unknown): boolean => (Array.isArray(value) ? value : [value]).some(matches);
   const sets = (frontmatter: Record<string, unknown>): boolean => Object.entries(frontmatter)
     .some(([name, value]) => normalized(name) === key && holds(value));
 

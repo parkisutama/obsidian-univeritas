@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { emptyDictionary, type Dictionary } from "../src/domain/Model";
+import { valueUsage } from "../src/domain/Delete";
 import type { PageMemory } from "../src/ui/routes";
 import { renderValuePage } from "../src/ui/ValuePage";
 import { fakeContext } from "./helpers/context";
@@ -313,5 +314,62 @@ describe("Enter on the value page", () => {
     page.root.field("Label").fire("keydown", { key: "Enter" });
     await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
     expect(page.payload().properties[0].options[0].label).toBe("Queued");
+  });
+});
+
+describe("restored value draft", () => {
+  const warning = "The stored value changed since you typed this.";
+  const shown = (page: ReturnType<typeof render>) => page.root.all()
+    .some((element) => element.text === warning && !element.hidden);
+  const labelled = (label: string): Dictionary => ({ ...dictionary, properties: [{ ...dictionary.properties[0],
+    options: [{ id: "a", value: "planned", label }] }] });
+
+  it("warns only when a drafted field's stored value changed", async () => {
+    const memory: PageMemory = {};
+    const first = render("a", labelled("Planned"), memory);
+    first.root.field("Label").value = "Mine";
+    first.root.field("Label").fire("input");
+    expect(shown(render("a", labelled("Planned"), memory))).toBe(false);
+    const synced = render("a", labelled("Theirs"), memory);
+    expect(synced.root.field("Label").value).toBe("Mine");
+    expect(shown(synced)).toBe(true);
+    // Still warned on a later visit, until saved or discarded.
+    expect(shown(render("a", labelled("Theirs"), memory))).toBe(true);
+    const saving = render("a", labelled("Theirs"), memory);
+    saving.run("Save");
+    await vi.waitFor(() => expect(saving.root.texts()).toContain("Saved."));
+    expect(shown(saving)).toBe(false);
+  });
+
+  it("ignores the Enter that ends composing, reported as key code 229", () => {
+    const page = render();
+    page.root.field("Label").fire("keydown", { key: "Enter", keyCode: 229 });
+    expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("counts other spellings of numbers and booleans as uses", async () => {
+    for (const [value, held] of [["1.0", 1], ["True", true], ["FALSE", false]] as const) {
+      const used = valueUsage({ ...emptyDictionary(), properties: [{ ...dictionary.properties[0],
+        options: [{ id: "a", value }] }] }, "s", "a", [{ path: "n.md", frontmatter: { status: held } }], JSON.parse);
+      expect(used.notes).toEqual(["n.md"]);
+    }
+    const blank = valueUsage({ ...emptyDictionary(), properties: [{ ...dictionary.properties[0],
+      options: [{ id: "a", value: " " }] }] }, "s", "a", [{ path: "n.md", frontmatter: { status: 0 } }], JSON.parse);
+    expect(blank.notes).toEqual([]);
+  });
+
+  it("deletes nothing while a note's properties are invalid, naming it", async () => {
+    const page = render();
+    const file = Object.assign(new TFile(), { path: "broken.md", extension: "md" });
+    Object.assign(page.context.app, {
+      vault: { getMarkdownFiles: () => [file], getAbstractFileByPath: () => file,
+        cachedRead: async () => "---\nstatus: [planned\n---\n" },
+      metadataCache: { getFileCache: () => ({ sections: [{ type: "yaml" }] }) },
+    });
+    Modal.last = undefined;
+    page.root.button("Delete value").fire("click");
+    await vi.waitFor(() => expect(page.root.texts().join(" ")).toContain("invalid properties: broken.md"));
+    expect(Modal.last).toBeUndefined();
+    expect(page.save).not.toHaveBeenCalled();
   });
 });

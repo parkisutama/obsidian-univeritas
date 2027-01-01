@@ -94,3 +94,16 @@ describe("package page", () => {
     expect(root.texts()).not.toContain("Apply package");
   });
 });
+
+describe("export after an import", () => {
+  it("is cleared, since it no longer matches the dictionary", async () => {
+    const { root, section, review } = render();
+    section("Export").button("Export package").fire("click");
+    const box = section("Export").field("Exported package");
+    review(exportPackage(incoming));
+    section("Import").button("Apply package").fire("click");
+    await vi.waitFor(() => expect(root.texts()).toContain("Import complete."));
+    expect(box.value).toBe("");
+    expect(box.parentElement!.parentElement!.hidden).toBe(true);
+  });
+});

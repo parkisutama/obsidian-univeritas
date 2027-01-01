@@ -463,3 +463,7 @@
     outline-offset: 2px;
   }
 }
+
+.unitie-view .unitie-draft-warning {
+  color: var(--text-warning);
+}
