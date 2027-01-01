@@ -20,14 +20,14 @@ export function renderCreateDialog(
     return;
   }
   const form = container.createEl("form");
-  const object = form.createEl("label", { text: "Object" }).createEl("select");
+  const object = form.createEl("label", { text: "Object" }).createEl("select", { cls: "dropdown" });
   for (const item of dictionary.objects) object.createEl("option", { text: item.name, value: item.id });
   const folderLabel = form.createEl("label", { text: "Folder" });
-  const folder = folderLabel.createEl("input", { attr: { autocomplete: "off" } });
+  const folder = folderLabel.createEl("input", { attr: { type: "text", autocomplete: "off" } });
   folderLabel.createEl("small", { text: "Optional. Empty means Obsidian's default location for new notes. "
     + "A Templater template may move the note itself (tp.file.move), and it is left where the template puts it." });
   suggestFolders(app, folder, context.signal);
-  const noteName = form.createEl("label", { text: "Note name" }).createEl("input", { attr: { required: "" } });
+  const noteName = form.createEl("label", { text: "Note name" }).createEl("input", { attr: { type: "text", required: "" } });
 
   /** The checked path of the note the two fields name; "/" is the vault root. */
   function chosenPath(): string {
@@ -172,7 +172,7 @@ export function renderCreateDialog(
           row.appendText(" · Object marker uses the schema value.");
           continue;
         }
-        const select = row.createEl("select", { attr: { "aria-label": `Choose value for ${conflict.key}` } });
+        const select = row.createEl("select", { cls: "dropdown", attr: { "aria-label": `Choose value for ${conflict.key}` } });
         select.createEl("option", { text: "Choose a value", value: "" });
         select.createEl("option", { text: "Use schema", value: "schema" });
         select.createEl("option", { text: "Use template", value: "template" });

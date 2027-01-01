@@ -44,7 +44,7 @@ function render(id = "p", memory: PageMemory = {}) {
 describe("object page", () => {
   it("shows properties, then guidance and template", () => {
     const { root, order, buttons } = render();
-    expect(root.all().filter((element) => element.tag === "h2").map((element) => element.text))
+    expect(root.all().filter((element) => element.tag === "h3").map((element) => element.text))
       .toEqual(["Properties", "Guidance", "Template"]);
     expect(root.texts()).toEqual(expect.arrayContaining(["type: project", "One per outcome."]));
     expect(order()).toEqual(["s", "d"]);
@@ -193,7 +193,7 @@ describe("object page", () => {
     expect(go).toHaveBeenCalledWith({ page: "property", id: "s", from: { page: "standard" } });
     expect(root.texts()).toContain("Affects Project, Task.");
     expect(order()).toEqual(["s"]);
-    expect(root.all().filter((element) => element.tag === "h2").map((element) => element.text)).toEqual(["Properties"]);
+    expect(root.all().filter((element) => element.tag === "h3").map((element) => element.text)).toEqual(["Properties"]);
     expect(root.all().some((element) => element.text === "Edit object")).toBe(false);
   });
 

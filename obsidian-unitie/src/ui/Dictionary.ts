@@ -43,7 +43,7 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
   } });
   search.value = memory.query ?? "";
   const filters = container.createDiv({ cls: "unitie-filters" });
-  const progress = container.createDiv({ cls: "unitie-hint", attr: { role: "status" } });
+  const progress = container.createDiv({ cls: "unitie-hint unitie-scan-status", attr: { role: "status" } });
   const empty = container.createEl("p", { cls: "unitie-hint" });
   const list = container.createEl("ul", { cls: "unitie-rows" });
 
@@ -145,9 +145,9 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
   void scan();
 
   const key = form.createEl("label", { text: "Property key" }).createEl("input", {
-    attr: { required: "", autocomplete: "off" },
+    attr: { type: "text", required: "", autocomplete: "off" },
   });
-  const label = form.createEl("label", { text: "Display label" }).createEl("input", { attr: { required: "" } });
+  const label = form.createEl("label", { text: "Display label" }).createEl("input", { attr: { type: "text", required: "" } });
   const submit = form.createEl("button", { text: "Add property", attr: { type: "submit" } });
   const cancel = form.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status" } });

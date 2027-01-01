@@ -55,7 +55,7 @@ export const PAGE_TITLES = {
   create: "Create note",
   quality: "Data quality",
   packages: "Packages",
-  docs: "Documentation",
+  docs: "Docs",
 } as const;
 
 const NOT_FOUND = "Not found";

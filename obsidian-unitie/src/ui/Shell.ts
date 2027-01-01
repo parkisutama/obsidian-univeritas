@@ -1,10 +1,11 @@
+import { setIcon } from "obsidian";
 import type { Dictionary } from "../domain/Model";
 import { crumbsOf, PAGE_TITLES, sectionOf, titleOf, type Route } from "./routes";
 
 export function renderShell(container: HTMLElement, go: (route: Route, viaCrumb?: boolean) => void): {
   body: HTMLElement;
   show(route: Route, dictionary: Dictionary): void;
-  /** Refreshes the section, title and breadcrumbs, keeping the page contents. */
+  /** Refreshes the section, title and back button, keeping the page contents. */
   retitle(route: Route, dictionary: Dictionary): void;
   /** While a run() that returns a promise is pending, the button is disabled and ignores clicks. */
   action(text: string, run: () => unknown): HTMLButtonElement;
@@ -58,14 +59,23 @@ export function renderShell(container: HTMLElement, go: (route: Route, viaCrumb?
 
   const panel = container.createDiv({ attr: { id: panelId, role: "tabpanel", tabindex: "0" } });
   const header = panel.createDiv({ cls: "unitie-header" });
-  const crumbs = header.createEl("nav", { cls: "unitie-crumbs" });
   const titleRow = header.createDiv({ cls: "unitie-title-row" });
-  const title = titleRow.createEl("h1", { attr: { tabindex: "-1" } });
+  // Made once and only hidden, so retitle() does not drop its focus.
+  const back = titleRow.createEl("button", { cls: "clickable-icon unitie-back", attr: { type: "button" } });
+  setIcon(back, "lucide-arrow-left");
+  let parent: Route | undefined;
+  back.addEventListener("click", () => {
+    if (!parent) return;
+    focusTitle = true;
+    go(parent, true);
+  });
+  // Not h1, which Obsidian hides in settings.
+  const title = titleRow.createEl("h2", { cls: "unitie-title", attr: { tabindex: "-1" } });
   const actions = titleRow.createDiv({ cls: "unitie-actions" });
   const primary = actions.createDiv();
   const secondary = actions.createDiv();
   const body = panel.createDiv({ cls: "unitie-body" });
-  // A followed crumb is removed by the next show(), which would drop focus.
+  // The next show() may hide a followed back button, which would drop focus.
   let focusTitle = false;
   const clear = (): void => {
     primary.empty();
@@ -83,21 +93,10 @@ export function renderShell(container: HTMLElement, go: (route: Route, viaCrumb?
     }
     panel.setAttribute("aria-labelledby", `unitie-settings-tab-${section}`);
     title.setText(titleOf(route, dictionary));
-    crumbs.empty();
-    const ancestors = crumbsOf(route, dictionary);
-    ancestors.forEach((crumb, index) => {
-      const middle = index > 0 && index < ancestors.length - 1;
-      const button = crumbs.createEl("button", {
-        cls: middle ? "unitie-crumb unitie-crumb-middle" : "unitie-crumb", attr: { type: "button" },
-      });
-      button.createSpan({ text: crumb.label, cls: "unitie-crumb-label" });
-      if (middle) button.createSpan({ text: "…", cls: "unitie-crumb-more", attr: { "aria-hidden": "true" } });
-      button.addEventListener("click", () => {
-        focusTitle = true;
-        go(crumb.route, true);
-      });
-      crumbs.createSpan({ text: "›", cls: "unitie-crumb-separator", attr: { "aria-hidden": "true" } });
-    });
+    const ancestor = crumbsOf(route, dictionary).at(-1);
+    parent = ancestor?.route;
+    back.hidden = !ancestor;
+    if (ancestor) back.setAttribute("aria-label", `Back to ${ancestor.label}`);
   }
 
   return {

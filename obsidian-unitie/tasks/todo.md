@@ -83,8 +83,8 @@ Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Imp
 - [x] T41 Pemilih nilai berwarna di properti catatan
 - [x] T42 Nilai di catatan ditampilkan sesuai tipe properti
 
-- [ ] T43 · Pindahkan konfigurasi ke Settings, padatkan editor properti, dan bandingkan fitur dengan tiga plugin rujukan.
-  - Implementasi terintegrasi. Typecheck, build, dan 398 tes lulus. QA visual Obsidian Desktop masih terbuka. [Serah terima T43](handoff-T43.md).
+- [x] T43 · Pindahkan konfigurasi ke Settings, padatkan editor properti, dan bandingkan fitur dengan tiga plugin rujukan.
+  - Implementasi terintegrasi. Typecheck, build, dan 398 tes lulus. QA visual selesai bersama T60. [Serah terima T43](handoff-T43.md).
 
 ## 8 · Kesenjangan esensial Objects dan Pretty Properties
 
@@ -117,3 +117,5 @@ Lihat [handover dan kriteria penerimaan](handoff-T53.md). [Bukti dan keterbatasa
 - [x] T57 · Terapkan presentasi progres dan tanggal.
 - [x] T58 · Tambahkan tooltip dan pilihan penerapan per view.
 - [x] T59 · Verifikasi interaksi native, performa, cleanup, dan keutuhan data.
+- [x] T60 · Ganti breadcrumb Settings dengan tombol kembali dan judul halaman, lalu rapikan lebar, kotak isian, dropdown, dan jarak.
+  - 486 tes lulus. Dua belas halaman diperiksa di tema terang, gelap, dan jendela 560 px ([QA](../docs/qa.md)).

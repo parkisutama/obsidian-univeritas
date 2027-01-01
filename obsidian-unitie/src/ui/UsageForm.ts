@@ -20,8 +20,8 @@ export function renderUsageForm(
   const recommended = form.createEl("label", { text: "Recommended" }).createEl("input", { attr: { type: "checkbox" } });
   recommended.checked = usage.recommended ?? false;
   const label = form.createEl("label", { text: "Default value" });
-  const pick = property.editor === "select" ? label.createEl("select") : undefined;
-  const input = pick ? undefined : label.createEl("input");
+  const pick = property.editor === "select" ? label.createEl("select", { cls: "dropdown" }) : undefined;
+  const input = pick ? undefined : label.createEl("input", { attr: { type: "text" } });
   if (pick) {
     pick.createEl("option", { value: "", text: "No default" });
     for (const option of property.options.filter((entry) => !entry.archived)) {

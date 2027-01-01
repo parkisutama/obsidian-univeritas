@@ -62,7 +62,7 @@ export function renderObjectPage(
 
   const summary = container.createDiv();
   const editHolder = container.createDiv();
-  container.createEl("h2", { text: "Properties" });
+  container.createEl("h3", { text: "Properties" });
   if (isStandard) {
     container.createEl("p", {
       text: "These properties go into every note created with Unitie, on top of each object's own.",
@@ -180,7 +180,7 @@ export function renderObjectPage(
   let picker: HTMLSelectElement | undefined;
   let submit: HTMLButtonElement | undefined;
   if (hasProperties) {
-    picker = addForm.createEl("label", { text: "Property to add" }).createEl("select");
+    picker = addForm.createEl("label", { text: "Property to add" }).createEl("select", { cls: "dropdown" });
     picker.createEl("option", { text: "Choose a property", value: "" });
     for (const definition of context.snapshot().payload.properties) {
       picker.createEl("option", { text: `${definition.label} (${definition.key})`, value: definition.id });
@@ -234,7 +234,7 @@ export function renderObjectPage(
   renderProperties(remembered ? { ref: remembered } : undefined);
   if (isStandard) return;
 
-  container.createEl("h2", { text: "Guidance" });
+  container.createEl("h3", { text: "Guidance" });
   const guidance = container.createEl("p");
   function renderSummary(): HTMLButtonElement {
     const object = find()!;
@@ -300,7 +300,7 @@ export function renderObjectPage(
     }
   });
 
-  container.createEl("h2", { text: "Template" });
+  container.createEl("h3", { text: "Template" });
   renderTemplaterFile(container, context.app, find()!.templaterFile, async (templaterFile) => {
     await save((dictionary) => ({ ...dictionary, objects: dictionary.objects.map((entry) => entry.id !== id ? entry
       : { ...withoutTemplaterFile(entry), ...(templaterFile ? { templaterFile } : {}) }) }));

@@ -58,7 +58,7 @@ export class UnitieSettings extends PluginSettingTab {
     this.containerEl.empty();
   }
 
-  /** Scroll is restored by a breadcrumb, or when a page renders itself again (the same route object). */
+  /** Scroll is restored by the back button, or when a page renders itself again (the same route object). */
   private async show(route: Route, restoreScroll = route === this.route): Promise<void> {
     this.route = route;
     const shell = this.shell;

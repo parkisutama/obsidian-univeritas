@@ -43,7 +43,8 @@ describe("settings panel", () => {
     panel.display();
     await vi.waitFor(() => expect(heading().text).toBeTruthy());
   };
-  const heading = () => root.all().find((element) => element.tag === "h1")!;
+  const heading = () => root.all().find((element) => element.classes.includes("unitie-title"))!;
+  const back = () => root.all().find((element) => element.classes.includes("unitie-back"))!;
 
   beforeEach(() => {
     load.mockReset().mockResolvedValue(snapshot);
@@ -72,6 +73,19 @@ describe("settings panel", () => {
     actions()[0].fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(heading().focused).toBe(true);
+  });
+
+  it("goes back from a detail page to its parent, with the new title focused", async () => {
+    load.mockResolvedValue(withValue);
+    await show();
+    expect(back().hidden).toBe(true);
+    await view.showProperty("s", "a");
+    expect(heading().tag).toBe("h2");
+    expect(back().attrs["aria-label"]).toBe("Back to Status");
+    back().fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Status"));
+    expect(heading().focused).toBe(true);
+    expect(back().attrs["aria-label"]).toBe("Back to Properties");
   });
 
   it("titles a failed detail route with its section", async () => {
@@ -111,13 +125,14 @@ describe("settings panel", () => {
     expect(actions.button("Delete property")).toBeDefined();
   });
 
-  it("renames the heading and crumbs after a save", async () => {
+  it("renames the heading and back button after a save", async () => {
     load.mockResolvedValue(withValue);
     await show();
     await view.showProperty("s", "a");
     root.field("Label").value = "Queued";
     actions()[0].fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Queued"));
+    expect(back().attrs["aria-label"]).toBe("Back to Status");
     expect(root.texts()).toContain("Saved.");
   });
 
@@ -154,13 +169,13 @@ describe("settings panel", () => {
     expect(root.scrollTop).toBe(0);
     root.button("Status (status)").fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Status"));
-    // Returning by breadcrumb is what restores the scroll.
-    root.all().find((element) => element.classes.includes("unitie-crumb"))!.fire("click");
+    // Returning by the back button is what restores the scroll.
+    back().fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     root.scrollTop = 120;
     root.button("Status (status)").fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Status"));
-    root.all().find((element) => element.classes.includes("unitie-crumb"))!.fire("click");
+    back().fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(root.scrollTop).toBe(120);
     expect(root.button("Status (status)").focused).toBe(true);

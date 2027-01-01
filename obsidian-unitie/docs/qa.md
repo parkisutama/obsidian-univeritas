@@ -167,3 +167,13 @@ Keterbatasan:
 - Judul grup, baris ringkasan, view dari plugin lain, dan pratinjau hover tidak diberi gaya.
 
 Belum diuji: jendela popout (rendering tanpa layar tidak memuat baris), canvas, perangkat seluler, pembaca layar, dan versi Obsidian selain 1.16.2.
+
+## Navigasi dan tampilan Settings (T43, T60)
+
+Penyebab judul hilang: Obsidian menyembunyikan `h1` di Settings (`.vertical-tab-content h1`), sehingga hanya breadcrumb "Properties ›" yang tampak. Judul kini `h2`, dan breadcrumb diganti tombol kembali ke halaman induk.
+
+Diperiksa di Obsidian 1.16.2, vault sintetis terisolasi, pada tema terang dan gelap selebar 1169 px serta tema gelap selebar 560 px: delapan tab, properti belum terkelola, properti, nilai, dan objek.
+
+- Delapan tab muat satu baris pada 1169 px dan menjadi tiga baris pada 560 px. Tidak ada elemen yang meluber.
+- Tombol kembali hanya muncul di halaman rincian. Fokus pindah ke judul saat membuka rincian dan kembali ke baris asal saat kembali.
+- Dialog konflik Create note, hasil pindai Data quality, dan tinjauan impor tidak dibuka dalam pemeriksaan tampilan ini.

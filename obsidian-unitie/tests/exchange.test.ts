@@ -26,7 +26,7 @@ function render() {
 describe("package page", () => {
   it("has an Export and an Import section, with each control under its own", () => {
     const { root, section } = render();
-    expect(root.all().filter((element) => element.tag === "h2").map((element) => element.text))
+    expect(root.all().filter((element) => element.tag === "h3").map((element) => element.text))
       .toEqual(["Export", "Import"]);
     const exported = section("Export").all();
     expect(exported.filter((element) => element.tag === "button").map((element) => element.text)).toEqual(["Export package", "Copy"]);

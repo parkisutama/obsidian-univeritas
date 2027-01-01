@@ -53,62 +53,55 @@
   margin-bottom: var(--size-4-3);
 }
 
-.unitie-view button.unitie-crumb:focus-visible,
 .unitie-view button.unitie-link:focus-visible {
   outline: 2px solid var(--background-modifier-border-focus);
   outline-offset: 2px;
-}
-
-.unitie-view .unitie-crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--size-4-1);
-  color: var(--text-faint);
-  font-size: var(--font-ui-small);
-}
-
-.unitie-view button.unitie-crumb {
-  height: auto;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--text-muted);
-  font-size: inherit;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.unitie-view button.unitie-crumb:hover {
-  color: var(--text-accent);
-}
-
-.unitie-view .unitie-crumb-more {
-  display: none;
 }
 
 .unitie-view .unitie-title-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--size-4-2);
 }
 
-.unitie-view .unitie-title-row h1 {
-  min-width: 0;
+.unitie-view button.unitie-back {
+  flex: none;
   margin: 0;
+}
+
+.unitie-view button.unitie-back:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+/* The width limit keeps a long title beside the back button, wrapping its text instead. */
+.unitie-view .unitie-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: calc(100% - var(--size-4-12));
+  margin: 0;
+  padding: 0;
+  color: var(--text-normal);
   font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
   line-height: var(--line-height-tight);
+}
+
+/* Section headings. The attribute selector outranks Obsidian's own rules for settings headings. */
+.unitie-view [role="tabpanel"] :is(h3, h4) {
+  margin: var(--size-4-6) 0 var(--size-4-2);
+  padding: 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
 }
 
 .unitie-view .unitie-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-4-2);
+  margin-left: auto;
 }
 
 .unitie-view .unitie-actions > :empty {
@@ -135,20 +128,6 @@
 }
 
 @container (max-width: 600px) {
-  /* Clipped, not removed, so the crumb keeps its accessible name. */
-  .unitie-view .unitie-crumb-middle .unitie-crumb-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .unitie-view .unitie-crumb-more {
-    display: inline;
-  }
-
   .unitie-view .unitie-row-actions {
     flex-basis: 100%;
   }
@@ -171,10 +150,6 @@
   gap: var(--size-4-2);
 }
 
-.unitie-view form {
-  max-width: 40rem;
-}
-
 .unitie-view form > div {
   width: 100%;
 }
@@ -192,6 +167,10 @@
   justify-self: start;
 }
 
+.unitie-view legend {
+  padding-inline: 0;
+}
+
 /* Fields stack under their label; checkboxes stay beside it. */
 .unitie-view label {
   display: flex;
@@ -201,8 +180,11 @@
 }
 
 .unitie-view label:has(> input[type="checkbox"]) {
+  display: inline-flex;
   flex-direction: row;
   align-items: center;
+  gap: var(--size-4-2);
+  width: auto;
 }
 
 .unitie-view label > :is(input:not([type="checkbox"]), textarea, select) {
@@ -210,13 +192,29 @@
   box-sizing: border-box;
 }
 
-.unitie-view label,
-.unitie-view textarea {
-  max-width: 40rem;
-}
-
 .unitie-view textarea {
   width: 100%;
+}
+
+/* Space between blocks and controls that would otherwise touch. */
+.unitie-view form.unitie-object-trigger {
+  margin-top: var(--size-4-6);
+}
+
+.unitie-view section > select + button {
+  margin-inline-start: var(--size-4-2);
+}
+
+.unitie-view section label + button {
+  margin-top: var(--size-4-2);
+}
+
+.unitie-view .unitie-scan-status {
+  margin-bottom: var(--size-4-2);
+}
+
+.unitie-view label.unitie-copies {
+  margin-top: var(--size-4-2);
 }
 
 .unitie-view [hidden] {
@@ -232,10 +230,6 @@
   border-bottom: 1px solid var(--background-modifier-border);
   padding: var(--size-2-2) var(--size-4-3);
   text-align: left;
-}
-
-.unitie-view section {
-  max-width: 40rem;
 }
 
 .unitie-view .unitie-hint {
@@ -296,7 +290,6 @@
 .unitie-view ul.unitie-rows {
   display: grid;
   gap: var(--size-4-1);
-  max-width: 40rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -378,7 +371,7 @@
 }
 
 .unitie-view table.unitie-note-values {
-  min-width: 16rem;
+  width: 100%;
   margin: var(--size-4-2) 0 var(--size-4-4);
   border-collapse: collapse;
 }
@@ -390,6 +383,21 @@
   text-align: left;
 }
 
+/* Clipped, not removed, so screen readers still get it. */
+.unitie-view .unitie-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.unitie-view .unitie-note-values thead th {
+  white-space: nowrap;
+}
+
 .unitie-view .unitie-note-values :is(th, td) {
   border-bottom: 1px solid var(--background-modifier-border);
   padding: var(--size-2-2) var(--size-4-3);
@@ -397,8 +405,13 @@
   vertical-align: middle;
 }
 
+/* The other columns shrink to their content, leaving the spare width to the first. */
+.unitie-view .unitie-note-values td {
+  width: 1%;
+  white-space: nowrap;
+}
+
 .unitie-view .unitie-note-values tbody th {
-  max-width: 20rem;
   font-weight: var(--font-normal);
   overflow-wrap: anywhere;
 }
@@ -444,7 +457,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--size-4-2);
-  max-width: 40rem;
 }
 
 .unitie-view .unitie-property-fields {
@@ -464,7 +476,6 @@
 
 .unitie-view input[type="search"] {
   width: 100%;
-  max-width: 40rem;
   margin-bottom: var(--size-4-2);
 }
 

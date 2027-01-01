@@ -10,8 +10,8 @@ export function renderExchange(
 ): void {
   let snapshot = initial;
   const exporting = container.createEl("section");
-  exporting.createEl("h2", { text: "Export" });
-  const selection = exporting.createEl("select", { attr: { "aria-label": "Export scope" } });
+  exporting.createEl("h3", { text: "Export" });
+  const selection = exporting.createEl("select", { cls: "dropdown", attr: { "aria-label": "Export scope" } });
   selection.createEl("option", { text: "Entire dictionary", value: "" });
   for (const item of snapshot.payload.objects) selection.createEl("option", { text: item.name, value: item.id });
   const exportButton = exporting.createEl("button", { text: "Export package" });
@@ -23,7 +23,7 @@ export function renderExchange(
   const copyButton = exported.createEl("button", { text: "Copy" });
   const exportStatus = exporting.createDiv({ attr: { role: "status" } });
   const importing = container.createEl("section");
-  importing.createEl("h2", { text: "Import" });
+  importing.createEl("h3", { text: "Import" });
   const output = importing.createEl("label", { text: "Unitie package JSON" }).createEl("textarea");
   output.rows = 12;
   const reviewButton = importing.createEl("button", { text: "Review import" });
@@ -59,10 +59,10 @@ export function renderExchange(
       const choices = new Map<string, ImportDecision>();
       const plan = mergePackage(snapshot.payload, incoming, (key) => choices.get(key), true);
       for (const conflict of plan.conflicts) {
-        const choice = review.createEl("label", { text: conflict }).createEl("select");
+        const choice = review.createEl("label", { text: conflict }).createEl("select", { cls: "dropdown" });
         choice.createEl("option", { text: "Keep local", value: "local" });
         choice.createEl("option", { text: "Use package definition", value: "incoming" });
-        const newKey = review.createEl("input", { attr: { "aria-label": "New property key" } });
+        const newKey = review.createEl("input", { attr: { type: "text", "aria-label": "New property key" } });
         newKey.hidden = true;
         if (conflict.startsWith("Property ")) choice.createEl("option", { text: "Create separate property", value: "separate" });
         function selectResolution(): void {

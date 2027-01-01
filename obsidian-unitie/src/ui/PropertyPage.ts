@@ -95,7 +95,7 @@ export function renderPropertyPage(
   const scanStatus = container.createDiv({ cls: "unitie-hint", attr: { role: "status" } });
   const vaultFacts = container.createDiv();
   const applyStatus = container.createDiv({ attr: { role: "status", tabindex: "-1" } });
-  const heading = container.createEl("h2", { text: "Values" });
+  const heading = container.createEl("h3", { text: "Values" });
   const hint = container.createEl("p", { cls: "unitie-hint unitie-values-hint" });
   const list = container.createEl("ul", { cls: "unitie-rows unitie-values" });
   const addForm = container.createEl("form");
@@ -220,7 +220,7 @@ export function renderPropertyPage(
     const buttons: HTMLElement[] = [];
     const listed = found.kind === "values" ? found.values.length + found.mismatched.length + found.empty : found.noteCount;
     if (listed) {
-      unlisted.createEl("h2", { text: heading });
+      unlisted.createEl("h3", { text: heading });
       const choices = current.editor === "select" || current.editor === "multi-select";
       if (!choices && found.kind === "values" && found.values.length) {
         unlisted.createEl("p", { cls: "unitie-hint",

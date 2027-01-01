@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { setIcon } from "obsidian";
 import { emptyDictionary, type Dictionary } from "../src/domain/Model";
 import { renderShell } from "../src/ui/Shell";
 import { ElementStub } from "./helpers/dom";
@@ -16,13 +17,14 @@ function setup() {
   const root = new ElementStub();
   const go = vi.fn();
   const shell = renderShell(root as unknown as HTMLElement, go);
-  const heading = () => root.all().find((element) => element.tag === "h1")!;
+  const heading = () => root.all().find((element) => element.classes.includes("unitie-title"))!;
+  const back = () => root.all().find((element) => element.classes.includes("unitie-back"))!;
   const tabs = root.all().filter((element) => element.attrs.role === "tab");
-  return { root, go, shell, heading, tabs };
+  return { root, go, shell, heading, back, tabs };
 }
 
 const sections = ["Overview", "Properties", "Note standard", "Objects", "Create note", "Data quality",
-  "Packages", "Documentation"];
+  "Packages", "Docs"];
 
 describe("settings shell", () => {
   it("offers every Unitie section as a top tab", () => {
@@ -62,14 +64,54 @@ describe("settings shell", () => {
     ElementStub.document.activeElement = undefined;
   });
 
-  it("goes to a crumb's route and moves focus to the new heading", () => {
-    const { root, go, shell, heading } = setup();
+  it("shows the title as visible text in a focusable h2, with no breadcrumb", () => {
+    const { root, shell, heading } = setup();
+    shell.show({ page: "value", propertyId: "s", optionId: "h", from: { page: "object", id: "p" } }, d);
+    expect(heading()).toMatchObject({ tag: "h2", text: "On hold", hidden: false });
+    expect(heading().attrs.tabindex).toBe("-1");
+    expect(root.all().filter((element) => element.tag === "nav" || element.classes.includes("unitie-crumb"))).toEqual([]);
+    expect(root.texts()).not.toContain("Project");
+  });
+
+  it("has no back button on top-level sections", () => {
+    const { shell, back } = setup();
+    for (const page of ["overview", "properties", "standard", "objects", "create", "quality", "packages", "docs"] as const) {
+      shell.show({ page: "object", id: "p" }, d);
+      expect(back().hidden).toBe(false);
+      shell.show({ page }, d);
+      expect(back().hidden).toBe(true);
+    }
+  });
+
+  it("goes back to the nearest ancestor and moves focus to the new title", () => {
+    const { root, go, shell, heading, back } = setup();
     shell.show({ page: "value", propertyId: "s", optionId: "h", from: { page: "object", id: "p" } }, d);
     expect(heading().focused).toBe(false);
-    root.button("Project").fire("click");
-    expect(go).toHaveBeenCalledWith({ page: "object", id: "p" }, true);
-    shell.show({ page: "object", id: "p" }, d);
+    expect(back()).toMatchObject({ tag: "button", hidden: false });
+    expect(back().classes).toContain("clickable-icon");
+    expect(back().attrs).toMatchObject({ type: "button", "aria-label": "Back to Status" });
+    expect(setIcon).toHaveBeenCalledWith(back(), "lucide-arrow-left");
+    const row = back().parentElement!;
+    expect(row.children.map((child) => child.classes.at(-1))).toEqual(["unitie-back", "unitie-title", "unitie-actions"]);
+    back().fire("click");
+    const parent = { page: "property", id: "s", from: { page: "object", id: "p" } } as const;
+    expect(go).toHaveBeenCalledExactlyOnceWith(parent, true);
+    shell.show(parent, d);
     expect(heading().focused).toBe(true);
+    expect(back().attrs["aria-label"]).toBe("Back to Project");
+    expect(root.all().filter((element) => element.classes.includes("unitie-back"))).toHaveLength(1);
+  });
+
+  it("keeps the back button, and its focus, when retitled", () => {
+    const { shell, back } = setup();
+    shell.show({ page: "object", id: "p" }, d);
+    const button = back();
+    button.focus();
+    shell.retitle({ page: "object", id: "p" }, d);
+    expect(back()).toBe(button);
+    expect(button.hidden).toBe(false);
+    expect(ElementStub.document.activeElement).toBe(button);
+    ElementStub.document.activeElement = undefined;
   });
 
   it("keeps one header action, cleared with the body by the next page", () => {

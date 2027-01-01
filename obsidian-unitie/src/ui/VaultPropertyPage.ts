@@ -25,7 +25,8 @@ export function renderVaultPropertyPage(
   const addStatus = container.createDiv({ attr: { role: "status" } });
   const facts = container.createDiv();
   const type = readPropertyTypes(context.app).get(wanted)?.type;
-  facts.createEl("p", { text: `Obsidian type: ${type ?? "unknown"}` });
+  const typeText = `Obsidian type: ${type ?? "unknown"}`;
+  const summary = facts.createEl("p", { text: typeText, cls: "unitie-hint" });
 
   /** Undefined when the vault could not be read. */
   async function scan(): Promise<VaultScan | undefined> {
@@ -40,8 +41,8 @@ export function renderVaultPropertyPage(
         facts.createEl("p", { text: "This property was not found." });
         return found;
       }
-      facts.createEl("p", { text: `${entry.noteCount} ${entry.noteCount === 1 ? "note" : "notes"}` });
-      facts.createEl("h2", { text: "Values used in notes" });
+      summary.setText(`${typeText} · ${entry.noteCount} ${entry.noteCount === 1 ? "note" : "notes"}`);
+      facts.createEl("h3", { text: "Values used in notes" });
       if (!entry.noteCount) {
         facts.createEl("p", { text: "No values.", cls: "unitie-hint" });
         return found;

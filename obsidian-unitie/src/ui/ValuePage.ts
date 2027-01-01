@@ -45,7 +45,7 @@ export function renderValuePage(
   const draftHolder = container.createDiv();
   const fields = container.createDiv({ cls: "unitie-fields" });
   function field(title: string, tag: "input" | "textarea", value: string | undefined) {
-    const element = fields.createEl("label", { text: title }).createEl(tag);
+    const element = fields.createEl("label", { text: title }).createEl(tag, tag === "input" ? { attr: { type: "text" } } : {});
     element.value = value ?? "";
     return element;
   }

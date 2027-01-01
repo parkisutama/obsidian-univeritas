@@ -114,9 +114,18 @@ describe("property page against the vault", () => {
     expect(page.text()).not.toContain("editor in the fields above to add these");
   });
 
+  it("hides only the captions that repeat the section heading, keeping them for screen readers", async () => {
+    const page = render({ app: fakeVault({ "a.md": { status: 4 }, "b.md": { status: "soon" } }),
+      payload: { ...emptyDictionary(), properties: [{ ...status, storage: "number", editor: "number", options: [] }] } });
+    await page.scanned();
+    const captions = page.root.all().filter((element) => element.tag === "caption")
+      .map((element) => [element.text, element.classes.includes("unitie-visually-hidden")]);
+    expect(captions).toEqual([["Summary", true], ["Values that do not match the type", false]]);
+  });
+
   const valuesSection = (page: ReturnType<typeof render>) => {
     const all = page.root.all();
-    const index = all.findIndex((element) => element.tag === "h2" && element.text === "Values");
+    const index = all.findIndex((element) => element.tag === "h3" && element.text === "Values");
     const parts = [all[index], all.find((element) => element.classes.includes("unitie-values"))!,
       all.find((element) => element.tag === "form")!];
     return parts.map((element) => element.hidden);

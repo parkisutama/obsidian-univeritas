@@ -2,9 +2,10 @@ import type { NoteValues, ValueCount } from "../domain/NoteValues";
 
 const SHOWN = 50;
 
-function table(container: HTMLElement, caption: string, columns: readonly string[]): HTMLElement {
+/** A hidden caption repeats the heading above the table, so only screen readers get it. */
+function table(container: HTMLElement, caption: string, columns: readonly string[], hidden = false): HTMLElement {
   const element = container.createDiv({ cls: "unitie-table-scroll" }).createEl("table", { cls: "unitie-note-values" });
-  element.createEl("caption", { text: caption });
+  element.createEl("caption", { text: caption, cls: hidden ? "unitie-visually-hidden" : undefined });
   if (columns.length) {
     const head = element.createEl("thead").createEl("tr");
     for (const column of columns) head.createEl("th", { text: column, attr: { scope: "col" } });
@@ -21,8 +22,8 @@ function row(body: HTMLElement, name: string, value?: string | number, cls?: str
 }
 
 function valueTable(container: HTMLElement, caption: string, values: readonly ValueCount[],
-  action?: (cell: HTMLElement, value: string) => void, cls?: string): void {
-  const body = table(container, caption, action ? ["Value", "Notes", "Action"] : ["Value", "Notes"]);
+  action?: (cell: HTMLElement, value: string) => void, cls?: string, hidden?: boolean): void {
+  const body = table(container, caption, action ? ["Value", "Notes", "Action"] : ["Value", "Notes"], hidden);
   for (const { value, notes } of values.slice(0, SHOWN)) {
     const line = row(body, value, notes, cls);
     action?.(line.createEl("td"), value);
@@ -39,19 +40,19 @@ export function renderNoteValues(
   action?: (cell: HTMLElement, value: string) => void,
 ): void {
   if (summary.kind === "values") {
-    if (summary.values.length) valueTable(container, "Values", summary.values, action, "unitie-unlisted-value");
+    if (summary.values.length) valueTable(container, "Values", summary.values, action, "unitie-unlisted-value", true);
   } else if (summary.kind === "number") {
-    const body = table(container, "Summary", []);
+    const body = table(container, "Summary", [], true);
     row(body, "Smallest", summary.smallest);
     row(body, "Largest", summary.largest);
     row(body, "Distinct values", summary.distinct);
     row(body, "Notes with a value", summary.notes);
   } else if (summary.kind === "checkbox") {
-    const body = table(container, "Summary", []);
+    const body = table(container, "Summary", [], true);
     row(body, "Checked", summary.checked);
     row(body, "Unchecked", summary.unchecked);
   } else {
-    const body = table(container, "Summary", []);
+    const body = table(container, "Summary", [], true);
     row(body, "Earliest", summary.earliest);
     row(body, "Latest", summary.latest);
     if (summary.years.length) {

@@ -9,7 +9,7 @@ export function renderTemplaterFile(
   save: (path: string) => Promise<void>,
 ): void {
   const form = container.createEl("form");
-  const select = form.createEl("label", { text: "Templater template" }).createEl("select");
+  const select = form.createEl("label", { text: "Templater template" }).createEl("select", { cls: "dropdown" });
   select.createEl("option", { text: "None (use the Markdown template)", value: "" });
   const folder = templaterFolder(app);
   const outside = (path: string): number => folder && path.startsWith(`${folder}/`) ? 0 : 1;

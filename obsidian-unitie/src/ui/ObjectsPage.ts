@@ -45,7 +45,7 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
   });
 
   const trigger = dictionary.objectTrigger ?? DEFAULT_OBJECT_TRIGGER;
-  const form = container.createEl("form");
+  const form = container.createEl("form", { cls: "unitie-object-trigger" });
   const enabled = form.createEl("label", { text: "Enable object triggers in the editor" })
     .createEl("input", { attr: { type: "checkbox" } });
   enabled.checked = trigger.enabled;

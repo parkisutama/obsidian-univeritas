@@ -7,10 +7,10 @@ import type { PageContext } from "./routes";
 
 export function renderGenerator(container: HTMLElement, app: App, directory: string | undefined, dictionary: Dictionary,
   { action, signal }: Pick<PageContext, "action" | "signal">): void {
-  const folder = container.createEl("label", { text: "Documentation folder" }).createEl("input");
+  const folder = container.createEl("label", { text: "Documentation folder" }).createEl("input", { attr: { type: "text" } });
   folder.value = "Unitie Documentation";
   suggestFolders(app, folder, signal);
-  const copies = container.createEl("label", { text: "Create a copy when a page was edited" }).createEl("input", { attr: { type: "checkbox" } });
+  const copies = container.createEl("label", { text: "Create a copy when a page was edited", cls: "unitie-copies" }).createEl("input", { attr: { type: "checkbox" } });
   const status = container.createDiv({ attr: { role: "status" } });
   let generating = false;
   action("Generate", async () => {

@@ -20,7 +20,7 @@ function render(key: string, app: unknown = fakeVault(notes, { Rating: "number" 
     .filter((element) => element.tag === "table" && element.children[0].text === caption)
     .flatMap((table) => table.all().filter((element) => element.tag === "tbody"))
     .flatMap((body) => body.children.map((row) => `${row.children[0].text} · ${row.children[1].text}`));
-  const scanned = () => vi.waitFor(() => expect(page.root.texts().some((text) => /^\d+ notes?$/.test(text))).toBe(true));
+  const scanned = () => vi.waitFor(() => expect(page.root.texts().some((text) => / · \d+ notes?$/.test(text))).toBe(true));
   return { ...page, items, scanned };
 }
 
@@ -28,12 +28,18 @@ describe("unmanaged property page", () => {
   it("shows the Obsidian type, note count and the range of a number", async () => {
     const page = render("rating");
     await page.scanned();
-    expect(page.root.texts()).toContain("Obsidian type: number");
-    expect(page.root.texts()).toContain("3 notes");
+    const line = page.root.all().filter((element) => element.text.startsWith("Obsidian type:"));
+    expect(line.map((element) => [element.text, element.classes])).toEqual([["Obsidian type: number · 3 notes", ["unitie-hint"]]]);
     expect(page.items("Summary"))
       .toEqual(["Smallest · 3", "Largest · 5", "Distinct values · 2", "Notes with a value · 3"]);
     expect(page.items()).toEqual([]);
     expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("shows only the type until the notes are counted", async () => {
+    const page = render("rating");
+    expect(page.root.texts()).toContain("Obsidian type: number");
+    await page.scanned();
   });
 
   it("infers the type without Obsidian's and groups dates by year", async () => {
@@ -130,6 +136,7 @@ describe("unmanaged property page", () => {
   it("says why when the scan fails, and adds nothing of an unknown type", async () => {
     const page = render("seen", { vault: { getMarkdownFiles: () => { throw new Error("Vault is busy."); } } });
     await vi.waitFor(() => expect(page.root.texts()).toContain("Could not scan the vault: Vault is busy."));
+    expect(page.root.texts()).toContain("Obsidian type: unknown");
     page.run("Manage");
     await vi.waitFor(() => expect(page.root.texts())
       .toContain("Not added: the vault could not be scanned, so the type is unknown."));

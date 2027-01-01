@@ -57,7 +57,7 @@ describe("overview page", () => {
     expect(opened).toEqual([
       ["Properties", "properties"], ["Note standard", "standard"], ["Objects", "objects"],
       ["Missing description", "properties"], ["Create note", "create"], ["Data quality", "quality"],
-      ["Packages", "packages"], ["Documentation", "docs"],
+      ["Packages", "packages"], ["Docs", "docs"],
     ]);
   });
 

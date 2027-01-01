@@ -62,7 +62,7 @@ Nilai aktual di luar daftar tetap terlihat dan ditandai sebagai belum terdaftar.
 
 ## 4. Desain ruang kerja
 
-Unitie dibuka sebagai tab Obsidian. Pengaturan plugin memuat preferensi umum. Setiap halaman kerja memiliki satu judul, satu tindakan utama, jalur navigasi, dan rincian yang dapat dibuka sesuai kebutuhan.
+Unitie dibuka sebagai tab Obsidian. Pengaturan plugin memuat preferensi umum. Setiap halaman kerja memiliki satu judul, satu tindakan utama, tombol kembali pada halaman rincian, dan rincian yang dapat dibuka sesuai kebutuhan.
 
 | Halaman | Pertanyaan utama | Tindakan utama |
 | --- | --- | --- |
@@ -81,9 +81,7 @@ Urutan menu dan daftar bagian: Ringkasan, Properti, Note standard, Objek, Buat c
 ### Contoh halaman fokus
 
 ~~~text
-Unitie / Objek / Project / Status / On hold
-
-On hold                                      [Edit nilai]
+← On hold                                    [Edit nilai]
 Status · Digunakan oleh Project dan Task
 
 Kapan digunakan
@@ -98,12 +96,12 @@ Pratinjau            [Ⅱ On hold]
 Digunakan oleh       Project · Task
 ~~~
 
-Halaman nilai yang sama dapat dibuka melalui **Unitie / Properti / Status / On hold**. Tombol kembali memulihkan jalur, filter, posisi gulir, dan fokus sebelumnya. Tautan langsung tanpa riwayat membuka jalur kamus.
+Halaman nilai yang sama dapat dibuka melalui **Unitie / Properti / Status / On hold**. Tombol kembali (panah di samping judul) membuka halaman induk serta memulihkan filter, posisi gulir, dan fokus sebelumnya. Pada tautan langsung tanpa riwayat, tombol itu mengikuti susunan kamus.
 
 - **Tambah properti** menampilkan pencarian lebih dahulu. Hasil memuat kunci, arti, contoh pilihan, dan objek pemakai. Kemiripan nama hanya menjadi saran.
 - **Edit definisi global** menampilkan semua objek terdampak. **Atur di Project** hanya memuat pengaturan lokal yang diizinkan.
 - **Dokumentasi** menyediakan ringkasan singkat dan catatan Markdown pada objek, properti, dan nilai. Definisi kosong muncul sebagai pekerjaan dokumentasi yang belum selesai.
-- **Panel sempit** menampilkan satu halaman per waktu. Navigasi samping berubah menjadi menu dan bagian tengah breadcrumb dapat diringkas.
+- **Panel sempit** menampilkan satu halaman per waktu. Navigasi samping berubah menjadi menu; tombol kembali dan judul tetap sebaris.
 - Semua tindakan dapat diakses dengan papan ketik. Pengurutan menyediakan tombol naik dan turun. Label dan ikon tetap terbaca tanpa warna. Pratinjau mengikuti tema terang dan gelap.
 
 ## 5. Pembuatan dan pengisian catatan

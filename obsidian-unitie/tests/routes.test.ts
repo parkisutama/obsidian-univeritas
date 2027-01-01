@@ -52,7 +52,7 @@ describe("routes", () => {
     expect(labels(deeper)).toEqual(["Note standard", "Status"]);
     expect(sectionOf(deeper)).toBe("standard");
     expect(titleOf({ page: "quality" }, d)).toBe("Data quality");
-    expect(titleOf({ page: "docs" }, d)).toBe("Documentation");
+    expect(titleOf({ page: "docs" }, d)).toBe("Docs");
   });
 
   it("lead back through the property an object was opened from by Used by", () => {

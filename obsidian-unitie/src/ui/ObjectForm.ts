@@ -19,7 +19,7 @@ export function renderObjectForm(
   function field(labelText: string, name: string, value: string, hint?: string): HTMLInputElement {
     const label = form.createEl("label", { text: labelText });
     const input = label.createEl("input", {
-      attr: { name, required: "", autocomplete: "off" },
+      attr: { type: "text", name, required: "", autocomplete: "off" },
     });
     input.value = value;
     if (hint) label.createEl("small", { text: hint });
