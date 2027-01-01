@@ -17,7 +17,7 @@ Uji langsung melalui Obsidian CLI dengan data sintetis. Folder hasil uji dipinda
 
 Suite otomatis memeriksa validasi tipe, referensi, duplikasi, urutan, kegagalan simpan, format paket, dan kebijakan perlindungan keluaran. Uji di perangkat seluler masih terbuka. Konflik sinkronisasi lintas perangkat belum diuji di Obsidian. Simulasi urutan penulisan tersedia pada ADR-001.
 
-Build terakhir lulus 52 tes otomatis. Tinjauan langsung perlu dilengkapi untuk perangkat seluler, kegagalan I/O di Obsidian, dan vault kosong terpisah.
+Build terakhir lulus 56 tes otomatis. Tinjauan langsung perlu dilengkapi untuk perangkat seluler, kegagalan I/O di Obsidian, dan vault kosong terpisah.
 
 Injeksi kegagalan `saveData` pada instance Obsidian memverifikasi bahwa perubahan ditolak dan data serta ID revisi sebelumnya tetap utuh. Uji ini menyuntikkan kegagalan sebelum penulisan. Simulasi blok tulis parsial dilakukan dengan adapter palsu.
 
@@ -47,4 +47,6 @@ Temuan dan perbaikan: fokus jatuh ke `body` saat membuka halaman properti atau m
 
 Uji U12 menemukan pembuatan catatan gagal bila folder tujuan belum ada. Unitie sekarang membuat folder induk yang belum ada.
 
-Pemilik memutuskan Univault boleh dipakai untuk U08 dan U12 karena isinya data contoh. Catatan: nama berkas panduan masih berupa ID dalam heksadesimal, sehingga judul halaman di Obsidian sulit dibaca.
+Pemilik memutuskan Univault boleh dipakai untuk U08 dan U12 karena isinya data contoh. 
+
+Nama berkas panduan sekarang memakai label atau nama (`Status.md`), dengan pembeda dalam kurung bila bentrok. Mengganti label menghasilkan berkas baru. Berkas lama tidak dihapus.
