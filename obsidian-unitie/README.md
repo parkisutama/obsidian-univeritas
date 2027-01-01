@@ -35,6 +35,8 @@ See [Contributing](CONTRIBUTING.md) for watch mode, deployment and verification.
 4. Pick values in the note properties or use **Set property value** in source mode or on mobile. Inspect badges in Bases Table, Cards and List views.
 5. Use **Data quality** to inspect metadata, **Packages** to exchange Unitie JSON and **Docs** to generate Markdown guides.
 
+For custom icons, put SVG files directly in one vault folder and select it under **Properties → Custom icons**. Unitie registers up to 500 direct SVG children, names each `unitie-` followed by the lowercased file name with runs outside `a-z0-9` replaced by hyphens, and reports skipped files (over 32 KB, unsafe, unreadable, duplicate names, or beyond the limit). The folder path stays local to the vault and is not exported in packages. Custom icon names are plain text in notes and fall back to unknown names when Unitie is disabled. Dictionaries using the `icon` editor need this version on every synced device, because older Unitie versions reject unknown editors.
+
 Avoid running Pretty Properties or Objects on the same surfaces. Other plugins can read definitions through the optional [metadata API](docs/metadata-api.md).
 
 ## Data and recovery

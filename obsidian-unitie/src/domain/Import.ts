@@ -34,7 +34,7 @@ export function parsePackage(text: string): Dictionary {
 
 /** A file path from another vault means nothing here. */
 function received(dictionary: Dictionary): Dictionary {
-	const { objectTrigger: _, ...shared } = dictionary;
+	const { objectTrigger: _, iconFolder: __, ...shared } = dictionary;
 	return validate({ ...shared, objects: shared.objects.map(withoutLocalObjectSettings) });
 }
 

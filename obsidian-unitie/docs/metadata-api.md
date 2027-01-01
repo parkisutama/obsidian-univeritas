@@ -22,3 +22,5 @@ Look up the plugin through the consumer's optional-plugin adapter. Obsidian's pl
 - When watching the provider lifecycle, listen for `unitie:metadata-api-changed` on the Obsidian workspace. This event carries no data. Resolve the live plugin instance again to handle enable, disable, or reload and release the previous subscription.
 
 Match note data using the stored value and use the label for display. Keep unmatched values available as they appear in the note. The consumer controls how it presents options, applies user preferences, and handles a missing API or snapshot.
+
+The API exposes `icon` as the stored Obsidian icon id on a property or option, not the icon markup or the local SVG folder path. Custom ids starting with `unitie-` resolve only while Unitie is enabled and its configured vault folder has loaded; consumers should keep unknown ids readable as text. The icon folder setting is vault-local and is never included in packages.

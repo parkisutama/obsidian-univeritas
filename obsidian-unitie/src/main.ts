@@ -3,6 +3,7 @@
 
 import { type App, MarkdownView, Notice, Plugin } from "obsidian";
 import { type Dictionary, emptyDictionary, parseDictionary } from "./domain/Model";
+import { createIconFolder, EMPTY_ICON_REPORT } from "./platform/IconFolder";
 import { createMetadataApi, type UnitieMetadataApiV1 } from "./platform/MetadataApi";
 import { createObsidianStoreIO } from "./platform/ObsidianStoreIO";
 import { Store } from "./platform/Store";
@@ -35,6 +36,10 @@ export default class UnitiePlugin extends Plugin {
 	private objectRead = 0;
 	private values?: ReturnType<typeof createValueDecorator>;
 	private bases?: ReturnType<typeof createBasesDecorator>;
+	private iconFolder?: ReturnType<typeof createIconFolder>;
+	private iconRead = 0;
+	private iconFolderPath?: string;
+	private iconFolderLoaded = false;
 
 	override onload(): void {
 		const metadata = createMetadataApi(() => this.readDictionary());
@@ -44,10 +49,17 @@ export default class UnitiePlugin extends Plugin {
 			metadata.dispose();
 			this.app.workspace.trigger?.("unitie:metadata-api-changed");
 		});
+		this.register(() => {
+			this.iconRead++;
+			this.iconFolder?.destroy();
+			this.iconFolder = undefined;
+		});
 		const settings = new UnitieSettings(
 			this,
 			() => this.getStore(),
 			() => settingsOf(this.app)?.close?.(),
+			() => this.iconFolder?.report() ?? EMPTY_ICON_REPORT,
+			() => this.reloadIcons(),
 		);
 		this.addSettingTab(settings);
 		this.register(() => settings.hide());
@@ -111,6 +123,30 @@ export default class UnitiePlugin extends Plugin {
 		if (read === this.objectRead) this.objectDictionary = dictionary;
 	}
 
+	private startIcons(): void {
+		if (this.iconFolder) return;
+		this.iconFolder = createIconFolder(this.app, () => this.refreshMetadata());
+		void this.reloadIcons();
+	}
+
+	/** Loads the icon folder after the dictionary settles, only when its path changed. */
+	private async reloadIcons(): Promise<void> {
+		if (!this.iconFolder) return;
+		const read = ++this.iconRead;
+		let dictionary: Dictionary | undefined;
+		try {
+			dictionary = await this.readDictionary();
+		} catch {
+			return;
+		}
+		if (read !== this.iconRead || !this.iconFolder) return;
+		const folder = dictionary?.iconFolder;
+		if (this.iconFolderLoaded && folder === this.iconFolderPath) return;
+		this.iconFolderLoaded = true;
+		this.iconFolderPath = folder;
+		await this.iconFolder.load(folder);
+	}
+
 	private decorateProperties(): void {
 		const values = createValueDecorator(this.app, () => this.readDictionary());
 		this.values = values;
@@ -141,6 +177,7 @@ export default class UnitiePlugin extends Plugin {
 		])
 			this.registerEvent(event);
 		workspace.onLayoutReady(() => {
+			this.startIcons();
 			void values.reload();
 			void bases.reload();
 		});
@@ -193,6 +230,7 @@ export default class UnitiePlugin extends Plugin {
 		void this.values?.reload();
 		void this.bases?.reload();
 		void this.reloadObjects();
+		void this.reloadIcons();
 	}
 
 	private openSettings(): boolean {

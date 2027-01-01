@@ -12,6 +12,7 @@ import {
 	type VaultProperty,
 } from "../platform/VaultProperties";
 import { keepForm } from "./Draft";
+import { renderIconFolderForm } from "./IconFolderForm";
 import { renderIcon } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext, Route } from "./routes";
@@ -285,4 +286,6 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
 		kept.clear();
 		trigger?.focus();
 	});
+
+	renderIconFolderForm(container, context);
 }

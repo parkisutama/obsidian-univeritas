@@ -116,6 +116,8 @@ export interface Dictionary {
 	readonly objects: readonly ObjectDefinition[];
 	readonly templates: readonly NoteTemplate[];
 	readonly objectTrigger?: ObjectTriggerOptions;
+	/** Vault-relative folder of custom SVG icons. Local to one vault, never part of a package. */
+	readonly iconFolder?: string;
 }
 
 export function emptyDictionary(): Dictionary {
@@ -177,7 +179,10 @@ function basesDisplay(value: unknown): boolean {
 
 export function parseDictionary(value: unknown): Dictionary {
 	if (!record(value)) throw new Error("Invalid Unitie dictionary.");
-	const { properties, base, objects, templates, objectTrigger } = value;
+	const { properties, base, objects, templates, objectTrigger, iconFolder } = value;
+	if (iconFolder !== undefined && typeof iconFolder !== "string") {
+		throw new Error("Invalid Unitie icon folder.");
+	}
 	if (
 		objectTrigger !== undefined &&
 		(!record(objectTrigger) ||

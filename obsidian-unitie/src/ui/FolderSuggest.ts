@@ -8,6 +8,7 @@ class FolderSuggest extends AbstractInputSuggest<string> {
 	constructor(
 		private readonly host: App,
 		private readonly field: HTMLInputElement,
+		private readonly includeRoot = true,
 	) {
 		super(host, field);
 	}
@@ -20,6 +21,7 @@ class FolderSuggest extends AbstractInputSuggest<string> {
 			.map((folder) => folder.path)
 			.filter(
 				(path) =>
+					(this.includeRoot || path !== "/") &&
 					!path.split("/").some((segment) => segment.startsWith(".")) &&
 					path.toLocaleLowerCase().includes(wanted),
 			)
@@ -39,7 +41,12 @@ class FolderSuggest extends AbstractInputSuggest<string> {
 }
 
 /** Closes the suggestions once the page is left. */
-export function suggestFolders(app: App, input: HTMLInputElement, signal: AbortSignal): void {
-	const suggest = new FolderSuggest(app, input);
+export function suggestFolders(
+	app: App,
+	input: HTMLInputElement,
+	signal: AbortSignal,
+	includeRoot = true,
+): void {
+	const suggest = new FolderSuggest(app, input, includeRoot);
 	signal.addEventListener("abort", () => suggest.close(), { once: true });
 }
