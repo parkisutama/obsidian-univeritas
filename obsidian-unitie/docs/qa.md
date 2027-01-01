@@ -90,3 +90,19 @@ Obsidian 1.16.2, Templater 2.27.0, Univault, build `dd6d3e1`. Typecheck, build d
 | Create note pada tema gelap dan lebar 320 px | Lulus |
 
 Belum diuji: folder kosong tanpa `tp.file.move()`, templat dengan `tp.system.prompt` atau yang menulis setelah selesai, setelan Templater "Trigger on new file creation", Delete property yang berhasil, Linter mengisi properti kosong, pembaca layar dan perangkat seluler.
+
+## Pemilih nilai di properti catatan dan nilai menurut tipe (2027-01-01)
+
+Obsidian 1.16.2, Univault. Typecheck, build dan 399 tes lulus. Uji utama pada build `ad67aee`, uji ulang temuan tinjauan pada `0089be4`.
+
+| Skenario | Hasil |
+| --- | --- |
+| Warna dan ikon di Live Preview, Reading view, panel properti samping; terang dan gelap | Lulus |
+| Pilih nilai teks; tambah dan lepas nilai daftar, nilai tak terdaftar tetap utuh | Lulus |
+| Kursor di dalam nilai, pilih lewat **Set property value**, lalu klik di luar (teks dan daftar) | Lulus: pilihan tidak tertimpa |
+| Klik tombol dengan tetikus saat kursor di dalam nilai | Lulus |
+| Mengetik langsung di properti | Lulus |
+| Plugin dimatikan | Lulus: semua tambahan hilang |
+| `awal` (tanggal), `urutan` (angka), `status` (teks) | Lulus: ringkasan atau tabel sesuai tipe (build `ad67aee`) |
+
+Belum diuji langsung: bagian **Values** yang disembunyikan untuk angka, tanggal dan kotak centang (hanya tes otomatis), jendela popout dan ponsel.
