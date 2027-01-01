@@ -48,14 +48,23 @@ export function renderPropertyPage(
   for (const type of EDITORS) editor.createEl("option", { value: type, text: type });
   editor.value = property.editor;
 
+  const settingsValues = (): string =>
+    JSON.stringify([label, description, guidance, icon, storage, editor].map((field) => field.value));
+  // Read back from the fields, which may normalize what was stored (line breaks).
+  let savedSettings = settingsValues();
+
   let busy = false;
   /** One write at a time, always on top of the stored definition, never the unsaved settings. */
   async function save(change: (stored: PropertyDefinition) => PropertyDefinition): Promise<boolean> {
-    if (busy) return false;
+    if (busy) {
+      status.setText("A change is already being saved.");
+      return false;
+    }
     busy = true;
     status.setText("");
     try {
       await context.save(updateProperty(context.snapshot().payload, change(find()!)));
+      status.setText("");
       return true;
     } catch (error) {
       status.setText(error instanceof Error ? error.message : String(error));
@@ -115,6 +124,8 @@ export function renderPropertyPage(
     const entered = value.value.trim();
     const option: ValueOption = { id: crypto.randomUUID(), value: entered };
     const saved = await save((stored) => {
+      // Adding leaves the page, which would drop them.
+      if (settingsValues() !== savedSettings) throw new Error("Save or discard your settings changes before adding a value.");
       if (!entered) throw new Error("Enter a value.");
       if (stored.options.some((entry) => entry.value === entered)) throw new Error("This value already exists.");
       return { ...stored, options: [...stored.options, option] };
@@ -123,6 +134,7 @@ export function renderPropertyPage(
   });
 
   context.action("Save", async () => {
+    const submitted = settingsValues();
     const saved = await save((stored) => {
       if (!label.value.trim()) throw new Error("Display label is required.");
       const updated = {
@@ -138,6 +150,7 @@ export function renderPropertyPage(
       return updated;
     });
     if (!saved) return;
+    savedSettings = submitted;
     status.setText("Saved.");
     renderSummary();
     renderValues();

@@ -70,6 +70,19 @@ describe("value page", () => {
     expect(page.root.texts()).not.toContain("Saved.");
   });
 
+  it("says a second save is ignored while one is running", async () => {
+    const page = render();
+    let finish = () => {};
+    page.save.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    page.run("Save");
+    page.run("Save");
+    await vi.waitFor(() => expect(page.root.texts()).toContain("A change is already being saved."));
+    expect(page.save).toHaveBeenCalledOnce();
+    finish();
+    await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
+    expect(page.root.texts()).not.toContain("A change is already being saved.");
+  });
+
   it("says when the value is gone and offers no action", () => {
     const { root, actions } = render("gone");
     expect(root.texts()).toEqual(["This value was not found."]);

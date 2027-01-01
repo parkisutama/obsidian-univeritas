@@ -92,6 +92,43 @@ describe("property page", () => {
     expect(go).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["Display label", "Stage"], ["Description", "New."], ["Guidance", "Keep current."],
+    ["Icon", "flag"], ["Storage type", "list"], ["Editor", "multi-select"],
+  ])("refuses to add a value while %s is unsaved, keeping both texts", async (field, typed) => {
+    const { root, addForm, save, go } = render();
+    root.field(field).value = typed;
+    root.field("New value").value = "blocked";
+    addForm().fire("submit");
+    await vi.waitFor(() => expect(root.texts()).toContain("Save or discard your settings changes before adding a value."));
+    expect(root.field(field).value).toBe(typed);
+    expect(root.field("New value").value).toBe("blocked");
+    expect(save).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("adds a value once the settings are saved", async () => {
+    const { root, addForm, run, go } = render();
+    root.field("Display label").value = " Stage ";
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
+    root.field("New value").value = "blocked";
+    addForm().fire("submit");
+    await vi.waitFor(() => expect(go).toHaveBeenCalled());
+  });
+
+  it("says a second change is ignored while one is being saved", async () => {
+    const { root, run, save, moves } = render();
+    let finish = () => {};
+    save.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    moves("Move down")[0].fire("click");
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("A change is already being saved."));
+    expect(save).toHaveBeenCalledOnce();
+    finish();
+    await vi.waitFor(() => expect(root.texts()).not.toContain("A change is already being saved."));
+  });
+
   it("offers values once the editor is saved as a choice", async () => {
     const { root, run, addForm } = render({ ...dictionary,
       properties: [{ ...status, editor: "text", options: [] }] });

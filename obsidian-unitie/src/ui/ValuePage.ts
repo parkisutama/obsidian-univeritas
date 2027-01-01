@@ -55,7 +55,10 @@ export function renderValuePage(
 
   let busy = false;
   context.action("Save", async () => {
-    if (busy) return;
+    if (busy) {
+      status.setText("A change is already being saved.");
+      return;
+    }
     busy = true;
     status.setText("");
     try {
