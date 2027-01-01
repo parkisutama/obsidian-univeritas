@@ -3,6 +3,7 @@
 
 import { type Plugin, PluginSettingTab } from "obsidian";
 import { type Dictionary, emptyDictionary } from "../domain/Model";
+import { EMPTY_ICON_REPORT, type IconReport } from "../platform/IconFolder";
 import type { Snapshot, Store } from "../platform/Store";
 import { renderAuditPage } from "./AuditPage";
 import { renderCreateDialog } from "./CreateDialog";
@@ -37,6 +38,8 @@ export class UnitieSettings extends PluginSettingTab {
 		private readonly plugin: Plugin,
 		private readonly getStore: () => Store<Dictionary>,
 		private readonly closeSettings: () => void = () => {},
+		private readonly getIcons: () => IconReport = () => EMPTY_ICON_REPORT,
+		private readonly syncIcons?: () => Promise<void>,
 	) {
 		super(plugin.app, plugin);
 	}
@@ -135,6 +138,8 @@ export class UnitieSettings extends PluginSettingTab {
 			closeSettings: () => {
 				if (current()) this.closeSettings();
 			},
+			icons: () => this.getIcons(),
+			syncIcons: this.syncIcons,
 			signal,
 			snapshot: () => snapshot,
 			save: (candidate) => save(snapshot, candidate),

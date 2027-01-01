@@ -29,7 +29,9 @@ vi.mock("obsidian", () => ({
 		}
 	},
 	FuzzySuggestModal: class {},
-	AbstractInputSuggest: class {},
+	AbstractInputSuggest: class {
+		close(): void {}
+	},
 	TFolder: class {},
 	PluginSettingTab: class {
 		containerEl = new ElementStub();

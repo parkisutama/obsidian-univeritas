@@ -31,6 +31,13 @@ export const setTooltip = (element: ElementStub, text: string): void => {
 	element.setAttribute("aria-label", text);
 };
 export const getIconIds = (): string[] => ["lucide-flag", "lucide-clock", "custom-mark"];
+export const registeredIcons = new Map<string, string>();
+export const addIcon = (id: string, markup: string): void => {
+	registeredIcons.set(id, markup);
+};
+export const removeIcon = (id: string): void => {
+	registeredIcons.delete(id);
+};
 
 export class FuzzySuggestModal {
 	static last?: any;

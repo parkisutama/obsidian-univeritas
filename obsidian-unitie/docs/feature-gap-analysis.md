@@ -80,6 +80,7 @@ Rujukan Unitie. [Semantik nilai](../src/domain/Values.ts) · [Pemilih](../src/ui
 | Audit dan pemeriksaan sebelum penghapusan | Audit kunci/opsi asing dan ketidakcocokan tipe. Penghapusan memeriksa catatan dan skema yang masih menggunakan definisi. [Audit](../src/domain/Audit.ts) · [Penghapusan](../src/domain/Delete.ts) |
 | Konflik templat | Jalur Markdown memberi pratinjau dan pilihan resolusi konflik. Jalur Templater memberi pratinjau properti yang akan diperiksa, mempertahankan nilai dari templat, lalu melaporkan perbedaan nilai awal. [Pembuatan](../src/ui/CreateDialog.ts) |
 | Paket dan dokumentasi Markdown | Unitie mendukung ekspor/impor definisi dengan resolusi konflik dan dokumentasi Markdown dengan pemeriksaan sebelum keluaran lama ditimpa. [Paket](../src/ui/Exchange.ts) · [Kebijakan keluaran](../src/domain/OutputPolicy.ts) |
+| Ikon properti, nilai, dan catatan | Pemilih ikon Lucide dipakai untuk definisi properti, nilai, dan properti catatan. Folder SVG lokal vault menambahkan ikon `unitie-…` hingga 500 berkas, melaporkan berkas yang dilewati, dan tidak ikut diekspor dalam paket. [Pemilih](../src/ui/IconPicker.ts) · [Folder ikon](../src/platform/IconFolder.ts) |
 
 ## Urutan penutupan kesenjangan
 

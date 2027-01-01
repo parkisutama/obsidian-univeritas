@@ -3,6 +3,7 @@
 
 import type { App } from "obsidian";
 import type { Dictionary } from "../domain/Model";
+import type { IconReport } from "../platform/IconFolder";
 import type { Snapshot } from "../platform/Store";
 
 export type Route =
@@ -44,6 +45,9 @@ export interface PageContext {
 	readonly app: App;
 	closeSettings?(): void;
 	snapshot(): Snapshot<Dictionary>;
+	icons(): IconReport;
+	/** Reloads the configured icon folder after a dictionary write, when available. */
+	syncIcons?(): Promise<void>;
 	/** Commits the candidate; snapshot() returns the result afterwards. */
 	save(candidate: Dictionary): Promise<void>;
 	/**

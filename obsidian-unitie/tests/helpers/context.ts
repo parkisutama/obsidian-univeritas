@@ -3,11 +3,17 @@
 
 import { vi } from "vitest";
 import { type Dictionary, parseDictionary } from "../../src/domain/Model";
+import type { IconReport } from "../../src/platform/IconFolder";
 import type { PageContext, PageMemory } from "../../src/ui/routes";
 import { ElementStub } from "./dom";
 
 /** A PageContext over an in-memory dictionary, recording what the page did. */
-export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
+export function fakeContext(
+	initial: Dictionary,
+	memory: PageMemory = {},
+	icons: () => IconReport = () => ({ icons: [], skipped: [] }),
+	extra: Partial<Pick<PageContext, "app">> = {},
+) {
 	let payload = initial;
 	const actions = new Map<string, () => void>();
 	const save = vi.fn(async (candidate: Dictionary) => {
@@ -27,9 +33,12 @@ export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
 	const forget = vi.fn();
 	const left = new AbortController();
 	const context: PageContext = {
-		app: {
-			vault: { getMarkdownFiles: () => [], getAbstractFileByPath: () => null },
-		} as unknown as PageContext["app"],
+		app:
+			extra.app ??
+			({
+				vault: { getMarkdownFiles: () => [], getAbstractFileByPath: () => null },
+			} as unknown as PageContext["app"]),
+		icons,
 		update,
 		forget,
 		signal: left.signal,

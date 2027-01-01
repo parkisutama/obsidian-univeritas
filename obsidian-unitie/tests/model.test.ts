@@ -18,6 +18,14 @@ describe("Unitie snapshot payload", () => {
 		expect(() => parseDictionary(invalid)).toThrow("Invalid Unitie property reference");
 	});
 
+	it("preserves the local icon folder and rejects a non-string value", () => {
+		const configured = { ...work, iconFolder: "Icons" };
+		expect(parseDictionary(JSON.parse(JSON.stringify(configured)))).toEqual(configured);
+		expect(() => parseDictionary({ ...work, iconFolder: 42 })).toThrow(
+			"Invalid Unitie icon folder.",
+		);
+	});
+
 	it("preserves optional presentation settings and rejects unknown formats", () => {
 		const configured = {
 			...work,

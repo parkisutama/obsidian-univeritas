@@ -3,6 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { exportPackage } from "../src/domain/Export";
+import { mergePackage, parsePackage } from "../src/domain/Import";
 import { type Dictionary, emptyDictionary } from "../src/domain/Model";
 import { renderExchange } from "../src/ui/Exchange";
 import { ElementStub } from "./helpers/dom";
@@ -148,5 +149,26 @@ describe("export after an import", () => {
 		await vi.waitFor(() => expect(root.texts()).toContain("Import complete."));
 		expect(box.value).toBe("");
 		expect(box.parentElement!.parentElement!.hidden).toBe(true);
+	});
+});
+
+describe("icon folder in packages", () => {
+	const localWithIcons: Dictionary = { ...local, iconFolder: "Icons" };
+
+	it("never exports the local icon folder", () => {
+		const text = exportPackage(localWithIcons);
+		expect(JSON.parse(text)).not.toHaveProperty("iconFolder");
+		expect(text).not.toContain("iconFolder");
+	});
+
+	it("drops an imported icon folder and keeps the receiver's own path", () => {
+		const text = JSON.stringify({
+			schemaVersion: 1,
+			dictionary: { ...incoming, iconFolder: "Incoming" },
+		});
+		const parsed = parsePackage(text);
+		expect(parsed).not.toHaveProperty("iconFolder");
+		const { candidate } = mergePackage(localWithIcons, parsed, () => "incoming");
+		expect(candidate.iconFolder).toBe("Icons");
 	});
 });
