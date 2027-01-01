@@ -50,3 +50,8 @@ export class TFile {
 
 export const stringifyYaml = JSON.stringify;
 export const normalizePath = (path: string): string => path.replace(/\/+/g, "/").replace(/^\/|\/$/g, "") || "/";
+
+export class Notice {
+  static messages: string[] = [];
+  constructor(message: string) { Notice.messages.push(message); }
+}

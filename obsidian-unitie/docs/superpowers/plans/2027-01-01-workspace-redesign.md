@@ -188,3 +188,12 @@ The vault is the source of properties; the Unitie dictionary is a layer on top. 
 - Missing file or unavailable Templater: say so and use the built-in template. Renaming the template file does not update the stored path.
 
 - Create note asks for `Folder` (optional, `AbstractInputSuggest` over vault folders without dot folders; empty means `fileManager.getNewFileParent`) and `Note name`. A template may move the note (`tp.file.move`): use the returned file's current path and do not move it back. The same suggester serves the Documentation folder.
+
+### Task 12: Coloured value picker in note properties (T41)
+
+- Obsidian's native property widgets stay; no property type is registered or changed. Rows whose `data-property-key` matches (ignoring case) a dictionary property with options show each registered value's colour and icon, plus a button (`aria-label`) that opens a fuzzy picker of non-archived values with label, value, description, colour and icon. Archived values still style existing ones; unregistered values stay untouched.
+- Text values are replaced or cleared. List, tags, multi-select and any value already stored as a list toggle membership without duplicating or dropping other entries. The note's key spelling is kept.
+- A note is written only after a pick, through `processFrontMatter` on the view's file (markdown views and the file properties view). No file, no button. Embedded notes are skipped.
+- Nothing is inserted into a contenteditable value: it gets an attribute and a CSS variable; the icon and colour dot sit in the button or in the pill outside its content.
+- Command **Set property value** (property, then value) covers source mode and mobile.
+- `src/domain/Values.ts` holds the value rules; `src/ui/PropertyValues.ts` watches the views (debounced, idempotent), reloads after a dictionary save and removes everything on unload. Its styles are scoped by `unitie-value-` classes, since notes are outside `.unitie-view`.

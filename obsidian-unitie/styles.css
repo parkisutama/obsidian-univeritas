@@ -504,3 +504,70 @@
 .unitie-view .unitie-draft-warning {
   color: var(--text-warning);
 }
+
+/* Property rows in notes are outside .unitie-view, so these rely on their own class names. */
+.metadata-input-longtext[data-unitie-value] {
+  border-inline-start: 3px solid var(--unitie-value-color, var(--background-modifier-border));
+  padding-inline-start: var(--size-4-2);
+}
+
+.multi-select-pill[data-unitie-value] {
+  border: 1px solid var(--unitie-value-color, var(--background-modifier-border));
+}
+
+.unitie-value-mark {
+  display: inline-flex;
+  order: -1;
+  align-items: center;
+  gap: var(--size-2-1);
+  margin-inline-end: var(--size-2-1);
+}
+
+button.unitie-value-button {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: var(--size-2-1);
+}
+
+button.unitie-value-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.unitie-value-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.unitie-value-detail {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.unitie-value-selected {
+  margin-inline-start: auto;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+}
+
+:is(.unitie-value-button, .unitie-value-mark, .unitie-value-suggestion) .unitie-dot {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+:is(.unitie-value-button, .unitie-value-mark, .unitie-value-suggestion) .unitie-icon {
+  display: flex;
+  flex: none;
+}
+
+@media (forced-colors: active) {
+  :is(.unitie-value-button, .unitie-value-mark, .unitie-value-suggestion) .unitie-dot {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}

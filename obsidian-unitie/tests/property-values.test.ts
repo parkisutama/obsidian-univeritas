@@ -1,0 +1,263 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("obsidian", () => import("./helpers/obsidian"));
+import type { Dictionary } from "../src/domain/Model";
+import { createValueDecorator, setPropertyValue } from "../src/ui/PropertyValues";
+import { ElementStub } from "./helpers/dom";
+import { FuzzySuggestModal, TFile } from "./helpers/obsidian";
+
+const dictionary: Dictionary = {
+  base: [], objects: [], templates: [],
+  properties: [
+    {
+      id: "s", key: "Status", label: "Status", storage: "text", editor: "select",
+      options: [
+        { id: "a", value: "Planned", color: "blue", icon: "lucide-clock" },
+        { id: "b", value: "Done", label: "Finished", description: "All work ended" },
+        { id: "c", value: "Old", color: "red", archived: true },
+      ],
+    },
+    { id: "t", key: "topics", label: "Topics", storage: "list", editor: "multi-select", options: [{ id: "d", value: "art", color: "#123456", icon: "lucide-flag" }] },
+    { id: "n", key: "title", label: "Title", storage: "text", editor: "text", options: [] },
+  ],
+};
+
+class Observer {
+  static all: Observer[] = [];
+  connected = false;
+  constructor(private readonly callback: () => void) { Observer.all.push(this); }
+  observe(): void { this.connected = true; }
+  disconnect(): void { this.connected = false; }
+  takeRecords(): [] { return []; }
+  mutate(): void { if (this.connected) this.callback(); }
+}
+
+function textRow(container: ElementStub, key: string, value: string) {
+  const row = container.createDiv({ cls: "metadata-property", attr: { "data-property-key": key } });
+  const input = row.createDiv({ cls: "metadata-property-value" }).createDiv({ cls: "metadata-input-longtext", text: value, attr: { contenteditable: "true" } });
+  return { row, input };
+}
+
+function listRow(container: ElementStub, key: string, values: string[]) {
+  const row = container.createDiv({ cls: "metadata-property", attr: { "data-property-key": key } });
+  const box = row.createDiv({ cls: "metadata-property-value" }).createDiv({ cls: "multi-select-container" });
+  const pills = values.map((value) => {
+    const pill = box.createDiv({ cls: "multi-select-pill" });
+    pill.createDiv({ cls: "multi-select-pill-content" }).createSpan({ text: value });
+    return pill;
+  });
+  return { row, box, pills };
+}
+
+function file(path: string): TFile {
+  return Object.assign(new TFile(), { path, extension: "md" });
+}
+
+function fixture(frontmatter: Record<string, unknown> = { Status: "Planned", topics: ["mine"] }) {
+  const containerEl = new ElementStub();
+  const note = file("a.md");
+  const view: { containerEl: ElementStub; file: TFile | null } = { containerEl, file: note };
+  const leaves: Record<string, unknown[]> = { markdown: [{ view }], "file-properties": [] };
+  const processFrontMatter = vi.fn(async (_file: unknown, change: (data: Record<string, unknown>) => void) => change(frontmatter));
+  const app = {
+    workspace: { getLeavesOfType: (type: string) => leaves[type] ?? [], getActiveFile: () => note },
+    metadataCache: { getFileCache: () => ({ frontmatter }) },
+    fileManager: { processFrontMatter },
+  } as never;
+  return { app, containerEl, view, leaves, note, frontmatter, processFrontMatter };
+}
+
+async function start(app: never, load: () => Promise<Dictionary | undefined> = async () => dictionary) {
+  const decorator = createValueDecorator(app, load);
+  await decorator.reload();
+  vi.runAllTimers();
+  return decorator;
+}
+
+const buttons = (root: ElementStub) => root.querySelectorAll(".unitie-value-button");
+const picker = () => FuzzySuggestModal.last as any;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("MutationObserver", Observer);
+  Observer.all = [];
+  FuzzySuggestModal.last = undefined;
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe("value decoration", () => {
+  it("colours a registered value and adds a labelled button without touching the editable text", async () => {
+    const { app, containerEl } = fixture();
+    const { row, input } = textRow(containerEl, "status", "Planned");
+    await start(app);
+
+    expect(input.textContent).toBe("Planned");
+    expect(input.children).toHaveLength(0);
+    expect(input.style["--unitie-value-color"]).toBe("var(--color-blue)");
+    const [button] = buttons(row);
+    expect(button.attrs["aria-label"]).toBe("Choose value for Status");
+    expect(button.tag).toBe("button");
+    expect(button.querySelector(".unitie-dot")).toBeTruthy();
+    expect(button.querySelector(".unitie-icon")?.dataset.icon).toBe("lucide-clock");
+    expect(button.parentElement).toBe(row);
+  });
+
+  it("styles list pills, including nothing for unregistered ones", async () => {
+    const { app, containerEl } = fixture();
+    const { row, pills } = listRow(containerEl, "topics", ["art", "mine"]);
+    await start(app);
+
+    expect(pills[0].style["--unitie-value-color"]).toBe("#123456");
+    expect(pills[0].querySelector(".unitie-icon")?.dataset.icon).toBe("lucide-flag");
+    expect(pills[0].querySelector(".multi-select-pill-content")?.textContent).toBe("art");
+    expect(pills[1].attrs).toEqual({});
+    expect(pills[1].children).toHaveLength(1);
+    expect(buttons(row)).toHaveLength(1);
+  });
+
+  it("styles archived values and leaves other rows alone", async () => {
+    const { app, containerEl } = fixture();
+    const { input } = textRow(containerEl, "status", "Old");
+    const other = textRow(containerEl, "title", "Planned");
+    await start(app);
+
+    expect(input.style["--unitie-value-color"]).toBe("var(--color-red)");
+    expect(other.row.all()).toHaveLength(3);
+    expect(other.input.attrs).toEqual({ contenteditable: "true" });
+  });
+
+  it("is idempotent, follows edits and restores rows Obsidian re-renders", async () => {
+    const { app, containerEl } = fixture();
+    const { row, input } = textRow(containerEl, "status", "Planned");
+    await start(app);
+    const [button] = buttons(row);
+    const mark = button.children[0];
+
+    Observer.all[0].mutate();
+    vi.runAllTimers();
+    expect(buttons(row)).toEqual([button]);
+    expect(button.children[0]).toBe(mark);
+
+    input.setText("something else");
+    Observer.all[0].mutate();
+    vi.runAllTimers();
+    expect(input.style["--unitie-value-color"]).toBeUndefined();
+    expect(input.attrs).toEqual({ contenteditable: "true" });
+    expect(button.querySelector(".unitie-dot")).toBeNull();
+
+    button.remove();
+    Observer.all[0].mutate();
+    Observer.all[0].mutate();
+    vi.runAllTimers();
+    expect(buttons(row)).toHaveLength(1);
+  });
+
+  it("adds no button without a file, and none inside an embedded note", async () => {
+    const { app, containerEl, view } = fixture();
+    view.file = null;
+    textRow(containerEl, "status", "Planned");
+    textRow(containerEl.createDiv({ cls: "markdown-embed" }), "status", "Planned");
+    const decorator = await start(app);
+    expect(buttons(containerEl)).toHaveLength(0);
+
+    view.file = file("b.md");
+    decorator.attach();
+    vi.runAllTimers();
+    expect(buttons(containerEl)).toHaveLength(1);
+  });
+
+  it("covers the file properties view and stops watching closed views", async () => {
+    const { app, containerEl, leaves, note } = fixture();
+    const side = new ElementStub();
+    const { row } = textRow(side, "status", "Planned");
+    leaves["file-properties"] = [{ view: { containerEl: side, file: note } }];
+    textRow(containerEl, "status", "Planned");
+    const decorator = await start(app);
+    expect(buttons(row)).toHaveLength(1);
+
+    leaves["file-properties"] = [];
+    decorator.attach();
+    vi.runAllTimers();
+    expect(buttons(row)).toHaveLength(0);
+    expect(Observer.all.filter((observer) => observer.connected)).toHaveLength(1);
+  });
+
+  it("removes everything on destroy and ignores later changes", async () => {
+    const { app, containerEl } = fixture();
+    const single = textRow(containerEl, "status", "Planned");
+    const many = listRow(containerEl, "topics", ["art"]);
+    const decorator = await start(app);
+    decorator.destroy();
+    Observer.all[0].mutate();
+    vi.runAllTimers();
+
+    expect(buttons(containerEl)).toHaveLength(0);
+    expect(containerEl.querySelectorAll(".unitie-value-mark")).toHaveLength(0);
+    for (const element of [single.input, many.pills[0]]) {
+      expect(element.attrs["data-unitie-value"]).toBeUndefined();
+      expect(element.style["--unitie-value-color"]).toBeUndefined();
+    }
+    expect(Observer.all[0].connected).toBe(false);
+  });
+
+  it("does nothing when the dictionary cannot be loaded", async () => {
+    const { app, containerEl } = fixture();
+    textRow(containerEl, "status", "Planned");
+    await start(app, async () => { throw new Error("broken"); });
+    expect(buttons(containerEl)).toHaveLength(0);
+  });
+
+  it("follows a changed dictionary", async () => {
+    const { app, containerEl } = fixture();
+    const { input } = textRow(containerEl, "status", "Planned");
+    let current = dictionary;
+    const decorator = await start(app, async () => current);
+    current = { ...dictionary, properties: [] };
+    await decorator.reload();
+    vi.runAllTimers();
+    expect(buttons(containerEl)).toHaveLength(0);
+    expect(input.style["--unitie-value-color"]).toBeUndefined();
+  });
+});
+
+describe("picking a value", () => {
+  it("offers non-archived values and clearing, and writes only on choice", async () => {
+    const { app, containerEl, note, frontmatter, processFrontMatter } = fixture();
+    const { row } = textRow(containerEl, "status", "Planned");
+    await start(app);
+    buttons(row)[0].fire("click");
+
+    const modal = picker();
+    const items = modal.getItems();
+    expect(items.map((item: unknown) => modal.getItemText(item))).toEqual(["Planned", "Finished Done All work ended", "Clear value"]);
+    const suggestion = new ElementStub();
+    modal.renderSuggestion({ item: items[1] }, suggestion);
+    expect(suggestion.texts()).toEqual(["Finished", "Done", "All work ended"]);
+    expect(processFrontMatter).not.toHaveBeenCalled();
+
+    modal.onChooseItem(items[1]);
+    expect(processFrontMatter.mock.calls[0][0]).toBe(note);
+    expect(frontmatter.Status).toBe("Done");
+  });
+
+  it("toggles a list value into the file belonging to the view", async () => {
+    const { app, containerEl, view, frontmatter, processFrontMatter } = fixture();
+    const { row } = listRow(containerEl, "topics", ["mine"]);
+    await start(app);
+    view.file = file("b.md");
+    buttons(row)[0].fire("click");
+    picker().onChooseItem(picker().getItems()[0]);
+
+    expect(processFrontMatter.mock.calls[0][0]).toBe(view.file);
+    expect(frontmatter.topics).toEqual(["mine", "art"]);
+  });
+
+  it("asks for the property first from the command", async () => {
+    const { app, note, frontmatter } = fixture();
+    setPropertyValue(app, dictionary, note as never);
+    const properties = picker();
+    expect(properties.getItems().map((item: unknown) => properties.getItemText(item))).toEqual(["Status Status", "Topics topics"]);
+    properties.onChooseItem(properties.getItems()[0]);
+    picker().onChooseItem(picker().getItems()[1]);
+    expect(frontmatter.Status).toBe("Done");
+  });
+});

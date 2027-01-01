@@ -8,6 +8,8 @@ Jalankan `pnpm install --frozen-lockfile` lalu `pnpm build`. Salin `main.js`, `m
 
 Gunakan **Properties** untuk mendefinisikan properti. Di **Objects**, pilih skema dasar atau objek, tambahkan properti dari kamus, lalu simpan templat Markdown. **Create note** menampilkan pratinjau konflik. Gunakan **Data quality** untuk membaca metadata, **Packages** untuk menyalin paket JSON Unitie, dan **Documentation** untuk menghasilkan panduan Markdown.
 
+Di properti catatan, nilai yang terdaftar di kamus tampil dengan warna dan ikonnya. Tombol di baris properti membuka pemilih nilai; untuk daftar dan tag, memilih nilai menambah atau menghapusnya. Di mode sumber atau di ponsel, jalankan **Unitie: Set property value**. Catatan hanya ditulis setelah Anda memilih.
+
 Pretty Properties dan Objects tidak didukung saat digunakan bersamaan dengan Unitie dalam MVP. Jika dua plugin menangani permukaan yang sama, nonaktifkan salah satunya. Paket Unitie hanya mendukung format Unitie.
 
 ## Penyimpanan dan pemulihan

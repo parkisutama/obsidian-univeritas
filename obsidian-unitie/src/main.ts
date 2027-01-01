@@ -1,4 +1,5 @@
 import { Plugin } from "obsidian";
+import { createValueDecorator, setPropertyValue } from "./ui/PropertyValues";
 import { UnitieWorkspace, WORKSPACE_TYPE } from "./ui/Workspace";
 import type { PageMemory } from "./ui/routes";
 
@@ -10,6 +11,7 @@ export default class UnitiePlugin extends Plugin {
   private openingWorkspace?: Promise<void>;
 
   private store?: Store<Dictionary>;
+  private values?: ReturnType<typeof createValueDecorator>;
   /** Per page, for this session: unsaved typing outlives the tab. */
   private readonly memories = new Map<string, PageMemory>();
 
@@ -27,14 +29,58 @@ export default class UnitiePlugin extends Plugin {
       name: "Open Unitie",
       callback: () => this.openWorkspace(),
     });
+    this.decorateProperties();
+  }
+
+  private decorateProperties(): void {
+    const values = this.values = createValueDecorator(this.app, () => this.readDictionary());
+    this.register(() => values.destroy());
+    const { workspace } = this.app;
+    for (const event of [
+      workspace.on("layout-change", () => values.attach()),
+      workspace.on("file-open", () => values.attach()),
+      workspace.on("active-leaf-change", () => values.attach()),
+      workspace.on("window-open", () => values.attach()),
+    ]) this.registerEvent(event);
+    workspace.onLayoutReady(() => void values.reload());
+    this.addCommand({
+      id: "set-property-value",
+      name: "Set property value",
+      checkCallback: (checking) => {
+        const file = workspace.getActiveFile();
+        if (file?.extension !== "md") return false;
+        if (!checking) {
+          void this.readDictionary().then((dictionary) => {
+            if (dictionary) setPropertyValue(this.app, dictionary, file);
+          }, () => undefined);
+        }
+        return true;
+      },
+    });
+  }
+
+  /** Read only: unlike Store.load, this never initialises or writes the data file. */
+  private async readDictionary(): Promise<Dictionary | undefined> {
+    const snapshot = await this.loadData() as { payload?: unknown } | null;
+    return snapshot ? parseDictionary(snapshot.payload) : undefined;
   }
 
   onExternalSettingsChange(): void {
     this.store?.invalidate();
+    void this.values?.reload();
   }
 
   private getStore(): Store<Dictionary> {
-    return this.store ??= new Store(createObsidianStoreIO<Dictionary>(this), parseDictionary);
+    if (this.store) return this.store;
+    const io = createObsidianStoreIO<Dictionary>(this);
+    return this.store = new Store({
+      ...io,
+      // Every dictionary change is written here, so open notes follow it.
+      save: async (snapshot) => {
+        await io.save(snapshot);
+        void this.values?.reload();
+      },
+    }, parseDictionary);
   }
 
   private openWorkspace(): Promise<void> {

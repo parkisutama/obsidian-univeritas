@@ -1,7 +1,7 @@
 const NAMES = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"];
 
 /** The swatch names follow the theme's palette; anything else is used as stored. */
-function cssColor(color: string): string {
+export function cssColor(color: string): string {
   return NAMES.includes(color) ? `var(--color-${color})` : color;
 }
 

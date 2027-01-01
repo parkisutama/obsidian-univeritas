@@ -23,6 +23,8 @@ const obsidian = vi.hoisted(() => ({
     registerObsidianProtocolHandler = vi.fn();
     registerView = vi.fn();
     addCommand = vi.fn();
+    register = vi.fn();
+    registerEvent = vi.fn();
   },
 }));
 
@@ -56,6 +58,9 @@ describe("Unitie workspace command", () => {
         getLeavesOfType: vi.fn(() => leaves),
         getLeaf,
         revealLeaf,
+        on: vi.fn(),
+        onLayoutReady: vi.fn(),
+        getActiveFile: vi.fn(() => null),
       },
     };
 
@@ -71,8 +76,16 @@ describe("Unitie workspace command", () => {
       "unitie-workspace",
       expect.any(Function),
     );
-    expect(plugin.addCommand).toHaveBeenCalledTimes(1);
+    expect(plugin.addCommand).toHaveBeenCalledTimes(2);
     expect(command.id).toBe("open-unitie");
+  });
+
+  it("offers Set property value only for an active note", () => {
+    const value = (plugin.addCommand as unknown as ReturnType<typeof vi.fn>).mock.calls[1][0];
+    expect(value.id).toBe("set-property-value");
+    expect(value.checkCallback(true)).toBe(false);
+    (plugin.app.workspace.getActiveFile as ReturnType<typeof vi.fn>).mockReturnValue({ extension: "md" });
+    expect(value.checkCallback(true)).toBe(true);
   });
 
   it("opens a new tab when there is no Unitie leaf", async () => {
@@ -112,7 +125,7 @@ describe("Unitie workspace command", () => {
 
 describe("Unitie view drafts", () => {
   it("gives every view the plugin's page memory", async () => {
-    const plugin = new UnitiePlugin({} as never, { dir: "d" } as never);
+    const plugin = new UnitiePlugin({ workspace: { on: vi.fn(), onLayoutReady: vi.fn() } } as never, { dir: "d" } as never);
     await plugin.onload();
     const factory = (plugin.registerView as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1];
     expect(factory({}).memories).toBeInstanceOf(Map);

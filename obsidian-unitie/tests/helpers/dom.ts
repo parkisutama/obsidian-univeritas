@@ -19,7 +19,10 @@ export class ElementStub {
   readOnly = false;
   scrollTop = 0;
   rows = 0;
-  style: Record<string, string> = {};
+  style: Record<string, string> = Object.defineProperties({} as Record<string, string>, {
+    setProperty: { value(this: Record<string, string>, name: string, value: string) { this[name] = value; } },
+    removeProperty: { value(this: Record<string, string>, name: string) { delete this[name]; } },
+  });
   parentElement?: ElementStub;
   private listeners: Record<string, ((event: unknown) => unknown)[]> = {};
 
@@ -49,6 +52,19 @@ export class ElementStub {
   }
   setAttribute(name: string, value: string): void { this.attrs[name] = value; }
   removeAttribute(name: string): void { delete this.attrs[name]; }
+  getAttribute(name: string): string | null { return this.attrs[name] ?? null; }
+  get textContent(): string { return this.text + this.children.map((child) => child.textContent).join(""); }
+  /** Comma-separated compounds of .class, [attr] and [attr="value"]; no combinators. */
+  matches(selector: string): boolean {
+    return selector.split(",").some((compound) => [...compound.trim().matchAll(/\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/g)]
+      .every(([, name, attr, value]) => name ? this.classes.includes(name)
+        : attr in this.attrs && (value === undefined || this.attrs[attr] === value)));
+  }
+  querySelectorAll(selector: string): ElementStub[] { return this.all().slice(1).filter((element) => element.matches(selector)); }
+  querySelector(selector: string): ElementStub | null { return this.querySelectorAll(selector)[0] ?? null; }
+  closest(selector: string): ElementStub | null {
+    return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null;
+  }
   /** Only what pages read of the document: the element focused last. */
   static document: { activeElement?: ElementStub } = {};
   get ownerDocument(): { activeElement?: ElementStub } { return ElementStub.document; }
