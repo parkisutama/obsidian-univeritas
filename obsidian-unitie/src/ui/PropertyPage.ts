@@ -34,7 +34,7 @@ import { PATHS_SHOWN, scanEvery } from "./scanEvery";
 import { renderUsedBy } from "./UsedBy";
 
 const STORAGE_TYPES = ["text", "list", "tags", "number", "date", "datetime", "checkbox"];
-const EDITORS = [...STORAGE_TYPES, "select", "multi-select", "relation", "progress"];
+const EDITORS = [...STORAGE_TYPES, "select", "multi-select", "relation", "progress", "icon"];
 const TEXT_FIELDS = ["description", "guidance", "icon"] as const;
 const DATE_FORMATS = ["native", "short", "medium", "long", "iso"] as const;
 const VISIBILITIES = ["always", "hide-empty", "hidden"] as const;
@@ -174,7 +174,8 @@ export function renderPropertyPage(
 	const showForType = (): void => {
 		dateFormatField.hidden = !["date", "datetime"].includes(storage.value);
 		basesStyleField.hidden =
-			!["text", "list", "tags"].includes(storage.value) || editor.value === "progress";
+			!["text", "list", "tags"].includes(storage.value) ||
+			["progress", "icon"].includes(editor.value);
 	};
 	const inputs = {
 		label,

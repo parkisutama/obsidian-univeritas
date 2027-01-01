@@ -73,6 +73,7 @@ function validateEditor(property: PropertyDefinition): void {
 			"multi-select": ["list", "tags"],
 			relation: ["text", "list"],
 			progress: ["number"],
+			icon: ["text"],
 		};
 	if (!compatible[property.editor].includes(property.storage)) {
 		throw new Error(

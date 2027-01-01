@@ -14,6 +14,17 @@ describe("Unitie snapshot payload", () => {
 		expect(parseDictionary(JSON.parse(JSON.stringify(work)))).toEqual(work);
 	});
 
+	it("accepts an icon editor", () => {
+		const dictionary = {
+			...work,
+			properties: [
+				{ id: "icon", key: "icon", label: "Icon", storage: "text", editor: "icon", options: [] },
+				...work.properties,
+			],
+		};
+		expect(at(parseDictionary(dictionary).properties, 0).editor).toBe("icon");
+	});
+
 	it("rejects a broken property reference", () => {
 		expect(() => parseDictionary(invalid)).toThrow("Invalid Unitie property reference");
 	});

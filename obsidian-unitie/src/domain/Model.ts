@@ -2,7 +2,13 @@
 // Copyright (C) 2026 Parkis Utama
 
 export type StorageType = "text" | "list" | "tags" | "number" | "date" | "datetime" | "checkbox";
-export type PropertyEditor = StorageType | "select" | "multi-select" | "relation" | "progress";
+export type PropertyEditor =
+	| StorageType
+	| "select"
+	| "multi-select"
+	| "relation"
+	| "progress"
+	| "icon";
 export type PropertyValue = string | number | boolean | readonly string[];
 export type PropertyDateFormat = "native" | "short" | "medium" | "long" | "iso";
 export type PropertyVisibility = "always" | "hide-empty" | "hidden";
@@ -154,7 +160,7 @@ const storageTypes: readonly string[] = [
 	"datetime",
 	"checkbox",
 ];
-const editors = [...storageTypes, "select", "multi-select", "relation", "progress"];
+const editors = [...storageTypes, "select", "multi-select", "relation", "progress", "icon"];
 const dateFormats: readonly string[] = ["native", "short", "medium", "long", "iso"];
 const visibilities: readonly string[] = ["always", "hide-empty", "hidden"];
 const basesStyles: readonly unknown[] = ["badge", "dot"];

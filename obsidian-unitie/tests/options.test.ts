@@ -68,6 +68,15 @@ describe("property options", () => {
 		).toThrow(/choices require/i);
 	});
 
+	it("keeps the icon editor on text storage", () => {
+		const property: PropertyDefinition = { ...status(), editor: "icon", options: [] };
+		const dictionary = { ...emptyDictionary(), properties: [property] };
+		expect(at(updateProperty(dictionary, property).properties, 0).editor).toBe("icon");
+		expect(() => updateProperty(dictionary, { ...property, storage: "list" })).toThrow(
+			"The icon editor is incompatible with list storage.",
+		);
+	});
+
 	it("hides archived choices from suggestions and keeps their definitions", () => {
 		const property = {
 			...status(),
