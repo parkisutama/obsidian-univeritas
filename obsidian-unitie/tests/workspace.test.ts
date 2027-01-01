@@ -107,3 +107,13 @@ describe("Unitie workspace command", () => {
     expect(revealLeaf).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("Unitie view drafts", () => {
+  it("gives every view the plugin's page memory", async () => {
+    const plugin = new UnitiePlugin({} as never, { dir: "d" } as never);
+    await plugin.onload();
+    const factory = (plugin.registerView as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(factory({}).memories).toBeInstanceOf(Map);
+    expect(factory({}).memories).toBe(factory({}).memories);
+  });
+});

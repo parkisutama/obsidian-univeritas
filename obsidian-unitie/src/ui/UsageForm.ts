@@ -1,4 +1,6 @@
 import { validateDefault } from "../domain/Schema";
+import { keepForm } from "./Draft";
+import type { PageMemory } from "./routes";
 import type { PropertyDefinition, PropertyUsage, PropertyValue } from "../domain/Model";
 
 export function renderUsageForm(
@@ -6,6 +8,8 @@ export function renderUsageForm(
   property: PropertyDefinition,
   usage: PropertyUsage,
   save: (usage: PropertyUsage) => Promise<void>,
+  memory: PageMemory,
+  onCancel: () => void,
 ): void {
   const form = parent.createEl("form");
   const recommended = form.createEl("label", { text: "Recommended" }).createEl("input", { attr: { type: "checkbox" } });
@@ -26,11 +30,19 @@ export function renderUsageForm(
     if (property.storage === "list" || property.storage === "tags") input.placeholder = "Comma-separated values";
   }
   const button = form.createEl("button", { text: "Save usage", attr: { type: "submit" } });
+  const cancel = form.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status" } });
+  const kept = keepForm(memory, `usage:${usage.ref}`, { recommended, default: (pick ?? input)! });
+  cancel.addEventListener("click", () => {
+    if (button.disabled) return;
+    kept.clear();
+    onCancel();
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (button.disabled) return;
     button.disabled = true;
+    const submitted = kept.read();
     try {
       const next: PropertyUsage = {
         ref: usage.ref,
@@ -40,6 +52,7 @@ export function renderUsageForm(
       };
       validateDefault(property, next);
       await save(next);
+      kept.saved(submitted);
     } catch (error) {
       status.setText(error instanceof Error ? error.message : String(error));
     } finally {

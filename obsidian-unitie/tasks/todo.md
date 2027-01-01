@@ -75,4 +75,4 @@ Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Imp
 - [x] T33 Header halaman lainnya
 - [x] T34 Pemilih ikon dan warna
 - [x] T35 Hapus objek dan nilai yang tidak dipakai
-- [ ] T36 Kekurangan kecil yang ditunda
+- [x] T36 Kekurangan kecil yang ditunda

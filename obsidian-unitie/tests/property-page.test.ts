@@ -267,3 +267,25 @@ describe("property page", () => {
     expect(render(dictionary, memory).rows().map((row) => row.focused)).toEqual([false, false]);
   });
 });
+
+describe("property page keys and drafts", () => {
+  it("saves the settings on Enter in the label", async () => {
+    const page = render();
+    page.root.field("Display label").value = "State";
+    page.root.field("Display label").fire("keydown", { key: "Enter" });
+    await vi.waitFor(() => expect(page.payload().properties[0].label).toBe("State"));
+  });
+
+  it("keeps the typed new value until it is added", async () => {
+    const memory: PageMemory = {};
+    const first = render(dictionary, memory);
+    first.root.field("New value").value = "blocked";
+    first.root.field("New value").fire("input");
+    const back = render(dictionary, memory);
+    expect(back.root.field("New value").value).toBe("blocked");
+    expect(back.save).not.toHaveBeenCalled();
+    back.addForm().fire("submit");
+    await vi.waitFor(() => expect(back.go).toHaveBeenCalled());
+    expect(render(dictionary, memory).root.field("New value").value).toBe("");
+  });
+});

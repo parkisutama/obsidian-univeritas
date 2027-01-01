@@ -12,12 +12,13 @@ const SECTIONS = [
   { page: "docs", icon: "book-open" },
 ] as const;
 
-export function renderShell(container: HTMLElement, go: (route: Route) => void): {
+export function renderShell(container: HTMLElement, go: (route: Route, viaCrumb?: boolean) => void): {
   body: HTMLElement;
   show(route: Route, dictionary: Dictionary): void;
   /** Refreshes the sidebar, title and breadcrumbs, keeping the page's body and action. */
   retitle(route: Route, dictionary: Dictionary): void;
-  action(text: string, run: () => void): HTMLElement;
+  /** While a run() that returns a promise is pending, the button is disabled and ignores clicks. */
+  action(text: string, run: () => unknown): HTMLElement;
   /** Removes the page's body and header action; the title stays until the next show(). */
   clear(): void;
   /** Focuses the heading on the next show(). */
@@ -74,7 +75,7 @@ export function renderShell(container: HTMLElement, go: (route: Route) => void):
       if (middle) button.createSpan({ text: "…", cls: "unitie-crumb-more", attr: { "aria-hidden": "true" } });
       button.addEventListener("click", () => {
         focusTitle = true;
-        go(crumb.route);
+        go(crumb.route, true);
       });
       crumbs.createSpan({ text: "›", cls: "unitie-crumb-separator", attr: { "aria-hidden": "true" } });
     });
@@ -96,7 +97,19 @@ export function renderShell(container: HTMLElement, go: (route: Route) => void):
     action(text, run) {
       actions.empty();
       const button = actions.createEl("button", { text, cls: "mod-cta", attr: { type: "button" } });
-      button.addEventListener("click", run);
+      let running = false;
+      button.addEventListener("click", () => {
+        if (running) return;
+        const work = run();
+        if (!(work instanceof Promise)) return;
+        running = true;
+        // Not the disabled attribute, which would drop focus.
+        button.setAttribute("aria-disabled", "true");
+        void work.finally(() => {
+          running = false;
+          button.removeAttribute("aria-disabled");
+        });
+      });
       return button;
     },
   };

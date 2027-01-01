@@ -52,7 +52,7 @@ describe("workspace shell", () => {
     shell.show({ page: "value", propertyId: "s", optionId: "h", from: { page: "object", id: "p" } }, d);
     expect(heading().focused).toBe(false);
     root.button("Project").fire("click");
-    expect(go).toHaveBeenCalledWith({ page: "object", id: "p" });
+    expect(go).toHaveBeenCalledWith({ page: "object", id: "p" }, true);
     shell.show({ page: "object", id: "p" }, d);
     expect(heading().focused).toBe(true);
   });
@@ -78,5 +78,23 @@ describe("workspace shell", () => {
     const { root, shell } = setup();
     shell.show({ page: "value", propertyId: "s", optionId: "h" }, d);
     expect(root.all().filter((element) => element.attrs["aria-label"]).map((element) => element.tag)).toEqual(["select"]);
+  });
+});
+
+describe("header button", () => {
+  it("is marked disabled and ignores clicks while its work runs, keeping focus", async () => {
+    const { shell } = setup();
+    let finish = () => {};
+    const run = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const button = shell.action("Scan vault", run) as unknown as ElementStub;
+    button.fire("click");
+    expect(button.attrs["aria-disabled"]).toBe("true");
+    expect(button.disabled).toBe(false);
+    button.fire("click");
+    expect(run).toHaveBeenCalledOnce();
+    finish();
+    await vi.waitFor(() => expect(button.attrs["aria-disabled"]).toBeUndefined());
+    button.fire("click");
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });

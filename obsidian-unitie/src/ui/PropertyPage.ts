@@ -2,7 +2,7 @@ import { usedBy } from "../domain/Dictionary";
 import type { PropertyDefinition, ValueOption } from "../domain/Model";
 import { moveOption, updateProperty } from "../domain/Options";
 import { renderColorDot } from "./ColorPicker";
-import { renderDraft, type DraftValues } from "./Draft";
+import { keepForm, renderDraft, saveOnEnter, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext, Route } from "./routes";
@@ -34,6 +34,7 @@ export function renderPropertyPage(
   const value = addForm.createEl("label", { text: "New value" }).createEl("input", { attr: { autocomplete: "off" } });
   addForm.createEl("button", { text: "Add option", attr: { type: "submit" } });
   const addStatus = addForm.createDiv({ attr: { role: "status" } });
+  const newValue = keepForm(context.memory(), "new-value", { value });
 
   const settings = container.createEl("details");
   settings.createEl("summary", { text: "Settings" });
@@ -147,6 +148,7 @@ export function renderPropertyPage(
 
   addForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const submitted = newValue.read();
     const entered = value.value.trim();
     const option: ValueOption = { id: crypto.randomUUID(), value: entered };
     const saved = await save((stored) => {
@@ -156,10 +158,12 @@ export function renderPropertyPage(
       if (stored.options.some((entry) => entry.value === entered)) throw new Error("This value already exists.");
       return { ...stored, options: [...stored.options, option] };
     }, addStatus);
-    if (saved) open(option.id);
+    if (!saved) return;
+    newValue.saved(submitted);
+    open(option.id);
   });
 
-  context.action("Save", async () => {
+  const saveButton = context.action("Save", async () => {
     const submitted = read();
     const saved = await save((stored) => {
       if (!label.value.trim()) throw new Error("Display label is required.");
@@ -184,6 +188,7 @@ export function renderPropertyPage(
       ? "Settings saved. The new value was not added: press Add option." : "Saved.");
   });
 
+  saveOnEnter(label, saveButton);
   renderSummary();
   const remembered = context.memory().focus;
   context.memory().focus = undefined;

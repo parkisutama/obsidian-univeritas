@@ -27,7 +27,9 @@ export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
     memory: () => memory,
     action: (text, run) => {
       actions.set(text, run);
-      return header.createEl("button", { text }) as unknown as HTMLElement;
+      const button = header.createEl("button", { text });
+      button.addEventListener("click", run);
+      return button as unknown as HTMLElement;
     },
   };
   const root = new ElementStub();

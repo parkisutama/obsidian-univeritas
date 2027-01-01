@@ -127,8 +127,52 @@ describe("workspace view", () => {
     root.button("Properties").fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(search().value).toBe("stat");
+    expect(root.scrollTop).toBe(0);
+    root.button("Status (status)").fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Status"));
+    // Returning by breadcrumb is what restores the scroll.
+    root.all().find((element) => element.classes.includes("unitie-crumb"))!.fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Properties"));
+    root.scrollTop = 120;
+    root.button("Status (status)").fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Status"));
+    root.all().find((element) => element.classes.includes("unitie-crumb"))!.fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(root.scrollTop).toBe(120);
     expect(root.button("Status (status)").focused).toBe(true);
+  });
+
+  it("keeps the scroll when a page reloads itself", async () => {
+    load.mockResolvedValue(withValue);
+    await view.onOpen();
+    await view.showProperty("s", "a");
+    root.field("Label").value = "Half typed";
+    root.field("Label").fire("input");
+    root.scrollTop = 80;
+    root.button("Discard changes").fire("click");
+    await vi.waitFor(() => expect(root.field("Label").value).toBe("Planned"));
+    expect(root.scrollTop).toBe(80);
+  });
+
+  it("keeps drafts when the tab is closed and opened again", async () => {
+    load.mockResolvedValue(withValue);
+    const memories = new Map();
+    const open = async () => {
+      const store = { load, commit } as unknown as Store<Dictionary>;
+      const next = new UnitieWorkspace({} as never, () => store, {} as never, undefined, memories);
+      root = new ElementStub();
+      (next as unknown as { contentEl: unknown }).contentEl = root;
+      await next.onOpen();
+      await next.showProperty("s", "a");
+      return next;
+    };
+    const first = await open();
+    root.field("Label").value = "Half typed";
+    root.field("Label").fire("input");
+    await first.onClose();
+    await open();
+    expect(root.field("Label").value).toBe("Half typed");
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it("keeps unsaved text across sidebar navigation without writing it", async () => {

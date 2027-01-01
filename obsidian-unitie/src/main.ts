@@ -1,5 +1,6 @@
 import { Plugin } from "obsidian";
 import { UnitieWorkspace, WORKSPACE_TYPE } from "./ui/Workspace";
+import type { PageMemory } from "./ui/routes";
 
 import { parseDictionary, type Dictionary } from "./domain/Model";
 import { createObsidianStoreIO } from "./platform/ObsidianStoreIO";
@@ -9,9 +10,11 @@ export default class UnitiePlugin extends Plugin {
   private openingWorkspace?: Promise<void>;
 
   private store?: Store<Dictionary>;
+  /** Per page, for this session: unsaved typing outlives the tab. */
+  private readonly memories = new Map<string, PageMemory>();
 
   onload(): void {
-    this.registerView(WORKSPACE_TYPE, (leaf) => new UnitieWorkspace(leaf, () => this.getStore(), this.app, this.manifest.dir));
+    this.registerView(WORKSPACE_TYPE, (leaf) => new UnitieWorkspace(leaf, () => this.getStore(), this.app, this.manifest.dir, this.memories));
     this.registerObsidianProtocolHandler("unitie", async (params) => {
       await this.openWorkspace();
       const view = this.app.workspace.getLeavesOfType(WORKSPACE_TYPE)[0]?.view;

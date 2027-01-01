@@ -10,7 +10,8 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
   const remembered = context.memory().focus;
   context.memory().focus = undefined;
   const holder = container.createDiv();
-  holder.hidden = true;
+  // Typing kept from before the page was left reopens the form.
+  holder.hidden = !context.memory().forms?.["new-object"];
   const list = container.createEl("ul", { cls: "unitie-rows" });
 
   function row(id: string, title: string, description: string, count: number): void {
@@ -35,7 +36,7 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
   }, () => {
     holder.hidden = true;
     newObject?.focus();
-  });
+  }, { memory: context.memory(), name: "new-object" });
 
   const newObject = context.action("New object", () => {
     holder.hidden = false;

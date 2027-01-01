@@ -443,3 +443,23 @@
 .unitie-icon-suggestion .unitie-icon {
   display: flex;
 }
+
+/* A header button whose work is running. */
+.unitie-view button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Forced colours would blank the swatches and drop the shadow that marks the chosen one. */
+@media (forced-colors: active) {
+  .unitie-view button.unitie-swatch,
+  .unitie-view .unitie-dot {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+
+  .unitie-view button.unitie-swatch[aria-pressed="true"] {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}

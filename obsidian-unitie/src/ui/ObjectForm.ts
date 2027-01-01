@@ -1,4 +1,6 @@
 import type { ObjectDefinition } from "../domain/Model";
+import { keepForm } from "./Draft";
+import type { PageMemory } from "./routes";
 
 /** Render a create/edit form for an object definition. Returns the name field, so a caller can focus it. */
 export function renderObjectForm(
@@ -8,6 +10,8 @@ export function renderObjectForm(
   save: (object: ObjectDefinition) => Promise<void>,
   /** Called after Cancel has reset the form, so the page can close it. */
   onCancel?: () => void,
+  /** Where typing is kept until the form is saved or cancelled. */
+  draft?: { memory: PageMemory; name: string },
 ): HTMLElement {
   const form = container.createEl("form");
   const initial = existing;
@@ -38,6 +42,7 @@ export function renderObjectForm(
   });
   const cancel = actions.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status", "aria-live": "polite" } });
+  const kept = draft && keepForm(draft.memory, draft.name, { name, guidance, markerKey, markerValue });
 
   cancel.addEventListener("click", () => {
     if (submit.disabled) return;
@@ -48,6 +53,7 @@ export function renderObjectForm(
     markerKey.value = initial?.marker.key ?? "type";
     markerValue.value = initial?.marker.value ?? "";
     status.setText("");
+    kept?.clear();
     onCancel?.();
   });
 
@@ -80,8 +86,10 @@ export function renderObjectForm(
       properties: initial?.properties ?? [],
     };
     submit.disabled = true;
+    const submitted = kept?.read();
     try {
       await save(candidate);
+      if (submitted) kept?.saved(submitted);
       status.setText(initial ? "Object saved." : "Object created.");
     } catch (error) {
       status.setText(error instanceof Error ? error.message : String(error));

@@ -74,6 +74,7 @@ export function renderCreateDialog(
       const resolved = () => first.conflicts.every((conflict) => conflict.key === definition.marker.key || chosen.has(conflict.key));
       const create = confirm.createEl("button", { text: "Create note", attr: { type: "button" } });
       create.disabled = !resolved();
+      confirm.scrollIntoView({ block: "nearest" });
       create.addEventListener("click", async () => {
         create.disabled = true;
         creating = true;

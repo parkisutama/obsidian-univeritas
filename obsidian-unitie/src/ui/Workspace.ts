@@ -18,7 +18,6 @@ export const WORKSPACE_TYPE = "unitie-workspace";
 
 export class UnitieWorkspace extends ItemView {
   private route: Route = { page: "overview" };
-  private readonly memories = new Map<string, PageMemory>();
   private renderVersion = 0;
   private pageController?: AbortController;
   /** Memory of the page on screen, so its scroll position is kept when it is left. */
@@ -32,7 +31,9 @@ export class UnitieWorkspace extends ItemView {
       : { page: "property", id: propertyId });
   }
 
-  constructor(leaf: WorkspaceLeaf, private readonly getStore: () => Store<Dictionary>, private readonly host: App, private readonly directory?: string) {
+  constructor(leaf: WorkspaceLeaf, private readonly getStore: () => Store<Dictionary>, private readonly host: App, private readonly directory?: string,
+    /** Shared by the plugin's views, so drafts survive closing the tab. */
+    private readonly memories = new Map<string, PageMemory>()) {
     super(leaf);
   }
 
@@ -47,7 +48,7 @@ export class UnitieWorkspace extends ItemView {
   async onOpen(): Promise<void> {
     this.contentEl.empty();
     this.contentEl.addClass("unitie-view");
-    this.shell = renderShell(this.contentEl, (route) => void this.show(route));
+    this.shell = renderShell(this.contentEl, (route, viaCrumb) => void this.show(route, viaCrumb));
     await this.show({ page: "overview" });
   }
 
@@ -59,7 +60,8 @@ export class UnitieWorkspace extends ItemView {
     this.contentEl.empty();
   }
 
-  private async show(route: Route): Promise<void> {
+  /** Scroll is restored by a breadcrumb, or when a page renders itself again (the same route object). */
+  private async show(route: Route, restoreScroll = route === this.route): Promise<void> {
     const shell = this.shell;
     if (!shell) return;
     this.route = route;
@@ -78,7 +80,7 @@ export class UnitieWorkspace extends ItemView {
       // A fresh element per page: a late save from the previous page renders into a detached one.
       this.renderPage(shell.body.createDiv(), this.createContext(store, snapshot, version, controller.signal), store.commit.bind(store), controller.signal);
       this.rendered = this.memoryOf(route);
-      this.contentEl.scrollTop = this.rendered.scroll ?? 0;
+      this.contentEl.scrollTop = restoreScroll ? this.rendered.scroll ?? 0 : 0;
     } catch (error) {
       if (version !== this.renderVersion) return;
       // The detail may well exist, so name the section instead. sectionOf never returns a detail page.

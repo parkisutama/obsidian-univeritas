@@ -34,12 +34,13 @@ export function renderColorPicker(
   const none = group.createEl("button", { text: "No color", attr: { type: "button" } });
   none.addEventListener("click", () => pick(""));
   const custom = group.createEl("label", { text: "Custom color" }).createEl("input", { attr: { type: "color" } });
-  // The native input only holds #rrggbb.
-  if (/^#[0-9a-f]{6}$/i.test(current)) custom.value = current;
-  custom.addEventListener("input", () => pick(custom.value));
+  for (const type of ["input", "change"]) custom.addEventListener(type, () => pick(custom.value));
   const other = group.createSpan({ cls: "unitie-hint" });
 
   function show(): void {
+    // The native input only holds #rrggbb, and choosing the value it already has reports nothing,
+    // so it rests on grey rather than its default black.
+    custom.value = /^#[0-9a-f]{6}$/i.test(value) ? value : "#808080";
     for (const { name, button } of swatches) button.setAttribute("aria-pressed", String(name === value));
     none.setAttribute("aria-pressed", String(value === ""));
     other.setText(value && !NAMES.includes(value) ? `Current color: ${value}` : "");

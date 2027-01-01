@@ -6,7 +6,7 @@ import { updateProperty } from "../domain/Options";
 import { scanMetadata, type MetadataEntry } from "../platform/MetadataIndex";
 import { colorBorder, renderColorDot, renderColorPicker } from "./ColorPicker";
 import { confirmDelete } from "./Confirm";
-import { renderDraft, type DraftValues } from "./Draft";
+import { renderDraft, saveOnEnter, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import type { PageContext, Route } from "./routes";
 
@@ -94,7 +94,7 @@ export function renderValuePage(
   container.createEl("p", { text: users.length ? `Used by: ${users.join(", ")}` : "No objects use this property.", cls: "unitie-hint" });
 
   let busy = false;
-  context.action("Save", async () => {
+  const saveButton = context.action("Save", async () => {
     if (busy) {
       status.setText("A change is already being saved.");
       return;
@@ -129,6 +129,8 @@ export function renderValuePage(
       busy = false;
     }
   });
+
+  saveOnEnter(label, saveButton);
 
   const remove = container.createEl("button", {
     text: "Delete value", cls: "mod-warning", attr: { type: "button" },

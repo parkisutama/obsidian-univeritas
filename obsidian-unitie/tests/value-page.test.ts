@@ -302,3 +302,16 @@ describe("deleting a value", () => {
     expect(page.save).not.toHaveBeenCalled();
   });
 });
+
+describe("Enter on the value page", () => {
+  it("saves like the header button, but not while composing text", async () => {
+    const page = render();
+    page.root.field("Label").value = "Queued";
+    page.root.field("Label").fire("keydown", { key: "a" });
+    page.root.field("Label").fire("keydown", { key: "Enter", isComposing: true });
+    expect(page.save).not.toHaveBeenCalled();
+    page.root.field("Label").fire("keydown", { key: "Enter" });
+    await vi.waitFor(() => expect(page.root.texts()).toContain("Saved."));
+    expect(page.payload().properties[0].options[0].label).toBe("Queued");
+  });
+});

@@ -15,6 +15,8 @@ export interface PageMemory {
   /** Unsaved field values (see Draft.ts). */
   draft?: Record<string, string>;
   draftOwner?: symbol;
+  /** What was typed into the page's forms, by form name. */
+  forms?: Record<string, Record<string, string>>;
 }
 
 export interface PageContext {
@@ -35,7 +37,7 @@ export interface PageContext {
   /** Kept per route, so returning to a page can restore it. */
   memory(): PageMemory;
   /** The single primary button in the page header. Returns it, unless the page has been left. */
-  action(text: string, run: () => void): HTMLElement | undefined;
+  action(text: string, run: () => unknown): HTMLElement | undefined;
 }
 
 export const PAGE_TITLES = {

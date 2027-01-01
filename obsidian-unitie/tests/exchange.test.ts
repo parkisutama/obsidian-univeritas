@@ -29,23 +29,48 @@ describe("package page", () => {
     expect(root.all().filter((element) => element.tag === "h2").map((element) => element.text))
       .toEqual(["Export", "Import"]);
     const exported = section("Export").all();
-    expect(exported.filter((element) => element.tag === "button").map((element) => element.text)).toEqual(["Export package"]);
+    expect(exported.filter((element) => element.tag === "button").map((element) => element.text)).toEqual(["Export package", "Copy"]);
     expect(exported.some((element) => element.tag === "select")).toBe(true);
     expect(section("Import").field("Unitie package JSON").rows).toBe(12);
     expect(section("Import").button("Review import")).toBeDefined();
     expect(root.all().some((element) => element.classes.includes("mod-cta"))).toBe(false);
   });
 
-  it("writes the export into the package box", () => {
+  const exported = (section: ReturnType<typeof render>["section"]) => section("Export").field("Exported package");
+
+  it("writes the export to its own read-only box, leaving the import box alone", () => {
     const { section } = render();
+    section("Import").field("Unitie package JSON").value = "pasted";
     section("Export").button("Export package").fire("click");
-    expect(section("Import").field("Unitie package JSON").value).toBe(exportPackage(local));
+    expect(exported(section).value).toBe(exportPackage(local));
+    expect(exported(section).readOnly).toBe(true);
+    expect(section("Import").field("Unitie package JSON").value).toBe("pasted");
   });
 
-  it("says where the export was written", () => {
+  it("copies the exported package and says so", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
     const { root, section } = render();
     section("Export").button("Export package").fire("click");
-    expect(root.texts()).toContain("Package written to the box under Import.");
+    section("Export").button("Copy").fire("click");
+    await vi.waitFor(() => expect(root.texts()).toContain("Copied."));
+    expect(writeText).toHaveBeenCalledWith(exportPackage(local));
+    writeText.mockRejectedValueOnce(new Error("Denied."));
+    section("Export").button("Copy").fire("click");
+    await vi.waitFor(() => expect(root.texts()).toContain("Denied."));
+    vi.unstubAllGlobals();
+  });
+
+  it("clears messages and the stale export when the input changes", () => {
+    const { root, section, review } = render();
+    section("Export").button("Export package").fire("click");
+    section("Export").all().find((element) => element.tag === "select")!.fire("change");
+    expect(exported(section).parentElement!.parentElement!.hidden).toBe(true);
+    review("not json");
+    const messages = () => root.all().filter((element) => element.attrs.role === "status" && element.text);
+    expect(messages()).toHaveLength(1);
+    section("Import").field("Unitie package JSON").fire("input");
+    expect(messages()).toHaveLength(0);
   });
 
   it("puts Apply and Cancel above the previews, applying the chosen definition", async () => {

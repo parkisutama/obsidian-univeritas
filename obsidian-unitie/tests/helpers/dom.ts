@@ -52,6 +52,11 @@ export class ElementStub {
   focus(): void { this.focused = true; }
   reset(): void {}
   requestSubmit(): void { this.fire("submit"); }
+  get type(): string { return this.attrs.type ?? ""; }
+  scrolled = false;
+  scrollIntoView(): void { this.scrolled = true; }
+  select(): void {}
+  click(): void { this.fire("click"); }
   appendText(text: string): void { this.text += text; }
 
   /** This element and all its descendants, in document order. */
@@ -68,7 +73,9 @@ export class ElementStub {
     if (!found) throw new Error(`No field "${label}".`);
     return found.children[0];
   }
-  fire(type: string): void {
-    for (const listener of this.listeners[type] ?? []) listener({ preventDefault() {}, stopPropagation() {}, currentTarget: this });
+  fire(type: string, extra: Record<string, unknown> = {}): void {
+    for (const listener of this.listeners[type] ?? []) {
+      listener({ preventDefault() {}, stopPropagation() {}, currentTarget: this, ...extra });
+    }
   }
 }

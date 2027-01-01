@@ -1,3 +1,5 @@
+// @ts-expect-error The project has no Node types.
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderColorPicker } from "../src/ui/ColorPicker";
 import { ElementStub } from "./helpers/dom";
@@ -65,5 +67,26 @@ describe("colour picker", () => {
 
   it("shows a stored hex in the native input", () => {
     expect(render("#336699").custom().value).toBe("#336699");
+  });
+});
+
+describe("black and forced colours", () => {
+  it("starts the native input away from black, so choosing black is a change", () => {
+    const { custom, picker, swatch, root } = render();
+    expect(custom().value).toBe("#808080");
+    custom().value = "#000000";
+    custom().fire("change");
+    expect(picker.value).toBe("#000000");
+    swatch("red").fire("click");
+    expect(custom().value).toBe("#808080");
+    root.button("No color").fire("click");
+    expect(custom().value).toBe("#808080");
+  });
+
+  it("keeps swatches painted and the choice marked in forced-colours mode", () => {
+    const css: string = readFileSync("styles.css", "utf8");
+    const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
+    expect(forced).toMatch(/unitie-swatch[^}]*forced-color-adjust: none/s);
+    expect(forced).toMatch(/aria-pressed="true"\][^}]*outline/s);
   });
 });

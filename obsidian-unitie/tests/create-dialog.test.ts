@@ -74,3 +74,11 @@ describe("create note page", () => {
     expect(go).toHaveBeenCalledWith({ page: "objects" });
   });
 });
+
+describe("create note preview", () => {
+  it("scrolls into view", () => {
+    const { root, preview } = render();
+    preview();
+    expect(root.all().some((element) => element.scrolled)).toBe(true);
+  });
+});

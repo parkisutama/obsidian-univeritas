@@ -15,21 +15,45 @@ export function renderExchange(
   selection.createEl("option", { text: "Entire dictionary", value: "" });
   for (const item of snapshot.payload.objects) selection.createEl("option", { text: item.name, value: item.id });
   const exportButton = exporting.createEl("button", { text: "Export package" });
+  const exported = exporting.createDiv();
+  exported.hidden = true;
+  const packageText = exported.createEl("label", { text: "Exported package" }).createEl("textarea");
+  packageText.rows = 12;
+  packageText.readOnly = true;
+  const copyButton = exported.createEl("button", { text: "Copy" });
+  const exportStatus = exporting.createDiv({ attr: { role: "status" } });
   const importing = container.createEl("section");
   importing.createEl("h2", { text: "Import" });
   const output = importing.createEl("label", { text: "Unitie package JSON" }).createEl("textarea");
   output.rows = 12;
   const reviewButton = importing.createEl("button", { text: "Review import" });
   const review = importing.createDiv();
-  const status = container.createDiv({ attr: { role: "status" } });
-  output.addEventListener("input", () => review.empty());
-  exportButton.addEventListener("click", () => {
-    output.value = exportPackage(snapshot.payload, selection.value ? [selection.value] : undefined);
+  const status = importing.createDiv({ attr: { role: "status" } });
+  output.addEventListener("input", () => {
     review.empty();
-    status.setText("Package written to the box under Import.");
+    status.setText("");
+  });
+  selection.addEventListener("change", () => {
+    exported.hidden = true;
+    exportStatus.setText("");
+  });
+  exportButton.addEventListener("click", () => {
+    packageText.value = exportPackage(snapshot.payload, selection.value ? [selection.value] : undefined);
+    exported.hidden = false;
+    exportStatus.setText("");
+  });
+  copyButton.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(packageText.value);
+      exportStatus.setText("Copied.");
+    } catch (error) {
+      packageText.select();
+      exportStatus.setText(error instanceof Error ? error.message : String(error));
+    }
   });
   reviewButton.addEventListener("click", () => {
     review.empty();
+    status.setText("");
     try {
       const incoming = parsePackage(output.value);
       const choices = new Map<string, ImportDecision>();

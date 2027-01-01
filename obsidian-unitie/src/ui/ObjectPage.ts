@@ -72,7 +72,7 @@ export function renderObjectPage(
   /** Open usage forms; they move with their row, so a re-render keeps what was typed. */
   const drafts = new Map<string, HTMLElement>();
 
-  function openUsage(parent: HTMLElement, definition: PropertyDefinition, usage: PropertyUsage): void {
+  function openUsage(parent: HTMLElement, definition: PropertyDefinition, usage: PropertyUsage): HTMLElement {
     const holder = parent.createDiv({ cls: "unitie-usage-draft" });
     drafts.set(usage.ref, holder);
     renderUsageForm(holder, definition, usage, async (updated) => {
@@ -84,10 +84,14 @@ export function renderObjectPage(
       drafts.delete(updated.ref);
       status.setText("");
       renderProperties({ ref: updated.ref });
+    }, context.memory(), () => {
+      drafts.delete(usage.ref);
+      renderProperties({ ref: usage.ref, control: "edit" });
     });
+    return holder;
   }
 
-  function renderProperties(focus?: { ref: string; step?: -1 | 1 }): void {
+  function renderProperties(focus?: { ref: string; step?: -1 | 1; control?: "edit" }): void {
     list.empty();
     const dictionary = context.snapshot().payload;
     const usages = effective();
@@ -116,15 +120,18 @@ export function renderObjectPage(
         return button;
       });
       const edit = control("Edit usage");
-      const draft = drafts.get(usage.ref);
+      let draft = drafts.get(usage.ref);
+      // Typing kept from before the page was left reopens its form.
+      if (draft) item.appendChild(draft);
+      else if (context.memory().forms?.[`usage:${usage.ref}`]) draft = openUsage(item, definition, usage);
       edit.disabled = !!draft;
       edit.addEventListener("click", () => {
         edit.disabled = true;
         openUsage(item, definition, usage);
       });
-      if (draft) item.appendChild(draft);
       if (focus?.ref !== usage.ref) continue;
-      if (!focus.step) row.focus({ preventScroll: true });
+      if (focus.control === "edit") edit.focus();
+      else if (!focus.step) row.focus({ preventScroll: true });
       else {
         const [pressed, other] = focus.step === -1 ? moves : [moves[1], moves[0]];
         (pressed.disabled ? other : pressed).focus();
@@ -148,16 +155,29 @@ export function renderObjectPage(
     }
   }
 
-  const picker = addForm.createEl("label", { text: "Property to add" }).createEl("select");
-  picker.createEl("option", { text: "Choose a property", value: "" });
-  for (const definition of context.snapshot().payload.properties) {
-    picker.createEl("option", { text: `${definition.label} (${definition.key})`, value: definition.id });
+  const hasProperties = context.snapshot().payload.properties.length > 0;
+  let first: HTMLElement;
+  let picker: HTMLSelectElement | undefined;
+  let submit: HTMLButtonElement | undefined;
+  if (hasProperties) {
+    picker = addForm.createEl("label", { text: "Property to add" }).createEl("select");
+    picker.createEl("option", { text: "Choose a property", value: "" });
+    for (const definition of context.snapshot().payload.properties) {
+      picker.createEl("option", { text: `${definition.label} (${definition.key})`, value: definition.id });
+    }
+    submit = addForm.createEl("button", { text: "Add to schema", attr: { type: "submit" } });
+    first = picker;
+  } else {
+    addForm.createEl("p", { text: "No properties are defined yet." });
+    const link = addForm.createEl("button", { text: "Go to Properties", attr: { type: "button" } });
+    link.addEventListener("click", () => context.go({ page: "properties" }));
+    first = link;
   }
-  const submit = addForm.createEl("button", { text: "Add to schema", attr: { type: "submit" } });
+  const cancel = addForm.createEl("button", { text: "Cancel", attr: { type: "button" } });
   addForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const ref = picker.value;
-    if (!ref) return;
+    const ref = picker?.value;
+    if (!ref || !submit) return;
     if (effective().some((entry) => entry.ref === ref)) {
       status.setText("This property is already in the effective schema.");
       return;
@@ -166,7 +186,7 @@ export function renderObjectPage(
     try {
       await saveUsages((local) => [...local, { ref }]);
       status.setText("");
-      picker.value = "";
+      picker!.value = "";
       addForm.hidden = true;
       renderProperties({ ref });
     } catch (error) {
@@ -176,9 +196,16 @@ export function renderObjectPage(
     }
   });
 
-  context.action("Add property", () => {
+  const addProperty = context.action("Add property", () => {
     addForm.hidden = false;
-    picker.focus();
+    first.focus();
+  });
+  cancel.addEventListener("click", () => {
+    if (submit?.disabled) return;
+    addForm.hidden = true;
+    if (picker) picker.value = "";
+    status.setText("");
+    addProperty?.focus();
   });
 
   const remembered = context.memory().focus;
@@ -188,30 +215,32 @@ export function renderObjectPage(
 
   container.createEl("h2", { text: "Guidance" });
   const guidance = container.createEl("p");
-  function renderSummary(): HTMLElement {
+  function renderSummary(): HTMLButtonElement {
     const object = find()!;
     summary.empty();
     summary.createEl("p", { text: `${object.marker.key}: ${object.marker.value}`, cls: "unitie-hint" });
     guidance.setText(object.guidance || "No guidance yet.");
     const edit = summary.createEl("button", { text: "Edit object", attr: { type: "button" } });
-    edit.addEventListener("click", () => {
-      edit.disabled = true;
-      const name = renderObjectForm(editHolder, find(), context.snapshot().payload.objects, async (updated) => {
-        // The form's copy of the properties may be older than a reorder made while it was open.
-        await save((dictionary) => ({ ...dictionary, objects: dictionary.objects.map((entry) =>
-          entry.id === updated.id ? { ...updated, properties: entry.properties } : entry) }));
-        editHolder.empty();
-        renderSummary().focus();
-      }, () => {
-        editHolder.empty();
-        edit.disabled = false;
-        edit.focus();
-      });
-      name.focus();
-    });
+    edit.addEventListener("click", () => openEdit(edit).focus());
     return edit;
   }
-  renderSummary();
+  /** Returns the name field. */
+  function openEdit(edit: HTMLButtonElement): HTMLElement {
+    edit.disabled = true;
+    return renderObjectForm(editHolder, find(), context.snapshot().payload.objects, async (updated) => {
+      // The form's copy of the properties may be older than a reorder made while it was open.
+      await save((dictionary) => ({ ...dictionary, objects: dictionary.objects.map((entry) =>
+        entry.id === updated.id ? { ...updated, properties: entry.properties } : entry) }));
+      editHolder.empty();
+      renderSummary().focus();
+    }, () => {
+      editHolder.empty();
+      edit.disabled = false;
+      edit.focus();
+    }, { memory: context.memory(), name: "edit-object" });
+  }
+  const edit = renderSummary();
+  if (context.memory().forms?.["edit-object"]) openEdit(edit);
 
   container.createEl("h2", { text: "Template" });
   const currentTemplate = () => context.snapshot().payload.templates.find((entry) => entry.objectId === route.id);

@@ -308,3 +308,71 @@ describe("deleting an object", () => {
     expect(page.go).not.toHaveBeenCalled();
   });
 });
+
+describe("object page forms", () => {
+  const usageForm = (page: ReturnType<typeof render>) => page.root.all()
+    .find((element) => element.classes.includes("unitie-usage-draft"));
+
+  it("cancels Add property and refocuses the header button", () => {
+    const page = render();
+    page.run("Add property");
+    const form = page.formWith("Add to schema");
+    page.root.field("Property to add").value = "o";
+    form.button("Cancel").fire("click");
+    expect(form.hidden).toBe(true);
+    expect(page.header.button("Add property").focused).toBe(true);
+    expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("explains an empty dictionary and links to Properties", () => {
+    const page = fakeContext({ ...emptyDictionary(), objects: [dictionary.objects[1]] });
+    renderObjectPage(page.element, page.context, { page: "object", id: "t" });
+    page.run("Add property");
+    expect(page.root.texts()).toContain("No properties are defined yet.");
+    expect(page.root.all().some((element) => element.tag === "select")).toBe(false);
+    page.root.button("Go to Properties").fire("click");
+    expect(page.go).toHaveBeenCalledWith({ page: "properties" });
+  });
+
+  it("cancels Edit usage, dropping what was typed and refocusing its button", () => {
+    const memory: PageMemory = {};
+    const page = render("p", memory);
+    page.buttons("Edit usage")[1].fire("click");
+    page.root.field("Default value").value = "Typed";
+    page.root.field("Default value").fire("input");
+    usageForm(page)!.button("Cancel").fire("click");
+    expect(usageForm(page)).toBeUndefined();
+    expect(page.buttons("Edit usage")[1].disabled).toBe(false);
+    expect(page.buttons("Edit usage")[1].focused).toBe(true);
+    expect(usageForm(render("p", memory))).toBeUndefined();
+  });
+
+  it("reopens a usage form with what was typed", async () => {
+    const memory: PageMemory = {};
+    const first = render("p", memory);
+    first.buttons("Edit usage")[1].fire("click");
+    first.root.field("Default value").value = "Friday";
+    first.root.field("Recommended").checked = true;
+    for (const name of ["Default value", "Recommended"]) first.root.field(name).fire("input");
+    const back = render("p", memory);
+    expect(back.root.field("Default value").value).toBe("Friday");
+    expect(back.root.field("Recommended").checked).toBe(true);
+    expect(back.save).not.toHaveBeenCalled();
+    usageForm(back)!.all().find((element) => element.tag === "form")!.fire("submit");
+    await vi.waitFor(() => expect(back.save).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(usageForm(render("p", memory))).toBeUndefined());
+  });
+
+  it("reopens the object form with what was typed until Cancel", () => {
+    const memory: PageMemory = {};
+    const first = render("p", memory);
+    first.root.button("Edit object").fire("click");
+    first.root.field("Object name").value = "Programme";
+    first.root.field("Object name").fire("input");
+    const back = render("p", memory);
+    expect(back.root.field("Object name").value).toBe("Programme");
+    expect(back.root.button("Edit object").disabled).toBe(true);
+    back.root.button("Cancel").fire("click");
+    expect(render("p", memory).root.texts()).not.toContain("Object name");
+  });
+});

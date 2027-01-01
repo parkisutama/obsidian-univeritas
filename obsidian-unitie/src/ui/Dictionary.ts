@@ -1,5 +1,6 @@
 import { addProperty, searchProperties, usedBy } from "../domain/Dictionary";
 import type { Dictionary, PropertyDefinition } from "../domain/Model";
+import { keepForm } from "./Draft";
 import { renderIcon } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext } from "./routes";
@@ -17,7 +18,8 @@ function details(dictionary: Dictionary, property: PropertyDefinition): string[]
 export function renderDictionary(container: HTMLElement, context: PageContext): void {
   const memory = context.memory();
   const form = container.createEl("form");
-  form.hidden = true;
+  // Typing kept from before the page was left reopens the form.
+  form.hidden = !memory.forms?.["new-property"];
   const search = container.createEl("input", { attr: {
     type: "search", placeholder: "Search properties", "aria-label": "Search properties",
   } });
@@ -61,14 +63,18 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
   });
   const label = form.createEl("label", { text: "Display label" }).createEl("input", { attr: { required: "" } });
   const submit = form.createEl("button", { text: "Add property", attr: { type: "submit" } });
+  const cancel = form.createEl("button", { text: "Cancel", attr: { type: "button" } });
   const status = form.createDiv({ attr: { role: "status" } });
+  const kept = keepForm(memory, "new-property", { key, label });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submit.disabled) return;
     submit.disabled = true;
+    const submitted = kept.read();
     try {
       const candidate = addProperty(context.snapshot().payload, key.value, label.value);
       await context.save(candidate);
+      kept.saved(submitted);
       // The filter could hide the new property.
       memory.query = undefined;
       open(candidate.properties[candidate.properties.length - 1].id);
@@ -79,8 +85,17 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
     }
   });
 
-  context.action("New property", () => {
+  const trigger = context.action("New property", () => {
     form.hidden = false;
     key.focus();
+  });
+  cancel.addEventListener("click", () => {
+    if (submit.disabled) return;
+    form.hidden = true;
+    key.value = "";
+    label.value = "";
+    status.setText("");
+    kept.clear();
+    trigger?.focus();
   });
 }
