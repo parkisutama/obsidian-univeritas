@@ -1,15 +1,16 @@
 # Obsidian Univeritas
 
-The shared home of three Obsidian plugins by [Parkis Utama](https://github.com/parkisutama): one engineering standard, the files that implement it, and the guides for people who use or develop the plugins.
+The shared home of four Obsidian plugins by [Parkis Utama](https://github.com/parkisutama): one engineering standard, the files that implement it, and the guides for people who use or develop the plugins.
 
 | Plugin | What it does | Repository |
 | --- | --- | --- |
 | Unimian | Calendar, Swimlane, Gantt, and Timeline views for Bases | [obsidian-unimian](https://github.com/parkisutama/obsidian-unimian) |
 | Unisastra | A drafting environment: typewriter scrolling, whitespace display, outliner focus | [obsidian-unisastra](https://github.com/parkisutama/obsidian-unisastra) |
 | Unistoria | Folder-scoped threaded conversations, one Markdown file per message | [obsidian-unistoria](https://github.com/parkisutama/obsidian-unistoria) |
+| Unitie | Shared property definitions, object schemas and Markdown documentation | [Local source](obsidian-unitie/README.md) |
 
-The plugin source code, specifications, and decision records live in each plugin's own repository.
-This repository holds what the plugins share.
+Unitie is still tracked here. Its workflows become active after [extraction](docs/unitie-extraction.md).
+The other three plugins keep their code, specifications and decisions in their own repositories.
 
 ## What is here
 
@@ -26,7 +27,7 @@ This repository holds what the plugins share.
 
 ## Starting a new plugin
 
-Follow the "New plugin checklist" in the [engineering standard](docs/obsidian-plugin-engineering-standard.md), then install the shared files from the new repository's root:
+Follow the "New plugin checklist" in the [engineering standard](docs/obsidian-plugin-engineering-standard.md), define the `verify` script, then install the shared files from the new repository's root:
 
 ```bash
 node ../templates/tools/apply-plugin-template.mjs <github repository name> <bootstrap commit sha>
@@ -36,12 +37,13 @@ node ../templates/tools/apply-plugin-template.mjs <github repository name> <boot
 
 ## Working on the plugins together
 
-Clone the plugin repositories next to `docs/` and `templates/`; this repository ignores those folders.
+Clone the three independent repositories next to `docs/` and `templates/`. Git ignores those checkouts. Leave the tracked Unitie directory in place.
 
 ```text
 obsidian-univeritas/
 ├── docs/
 ├── templates/
+├── obsidian-unitie/ (tracked)
 ├── obsidian-unimian/
 ├── obsidian-unisastra/
 └── obsidian-unistoria/

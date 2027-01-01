@@ -210,6 +210,11 @@ test("the release configuration tags the plugin version without a prefix", () =>
 	const config = readJson("release-please-config.json");
 	const releaseManifest = readJson(".release-please-manifest.json");
 	assert.equal(config["include-v-in-tag"], false);
+	assert.equal(config["include-component-in-tag"], false);
+	if (releaseManifest["."] === "0.0.0") {
+		// The Node strategy treats 0.0.0 as no release and otherwise starts at 1.0.0.
+		assert.equal(config.packages["."]["initial-version"], "0.0.1");
+	}
 	assert.equal(config.packages["."]["package-name"], pkg.name);
 	assert.deepEqual(config.packages["."]["extra-files"], [
 		{ type: "json", path: "manifest.json", jsonpath: "$.version" },

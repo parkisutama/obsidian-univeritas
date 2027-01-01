@@ -1,31 +1,52 @@
+---
+title: Unitie
+created: 2027-01-01T19:00:00+07:00
+tags: [unitie, obsidian-plugin]
+status: active
+authority: guide
+owner: Parkis Utama
+---
+
 # Unitie
 
-Unitie adalah plugin Obsidian untuk menyusun kamus data bersama, skema objek, dan dokumentasi vault. Catatan dibuat sebagai Markdown dengan frontmatter biasa dan tetap dapat dibaca melalui Obsidian Bases.
+[Bahasa Indonesia](README.id.md)
 
-## Pemasangan lokal
+Define shared properties, compose object schemas and generate Markdown guides for an Obsidian vault.
+Notes use ordinary frontmatter and stay readable in Bases with Unitie disabled.
 
-Jalankan `pnpm install --frozen-lockfile` lalu `pnpm build`. Salin `main.js`, `manifest.json`, dan `styles.css` ke folder `.obsidian/plugins/unitie` di vault. Muat ulang vault, aktifkan Unitie di Community plugins, lalu buka **Settings → Unitie** atau jalankan **Unitie: Open Unitie settings**.
+## Install from source
 
-Gunakan **Properties** untuk mendefinisikan properti. Di **Objects**, pilih skema dasar atau objek, tambahkan properti dari kamus, lalu simpan templat Markdown. **Create note** menampilkan pratinjau konflik. Gunakan **Data quality** untuk membaca metadata, **Packages** untuk menyalin paket JSON Unitie, dan **Docs** untuk menghasilkan panduan Markdown.
+Use Obsidian 1.14.4 or later. For a local build with Node.js 24 and pnpm 12.10.1, run the following in the plugin folder.
 
-Di editor Markdown, **Unitie: Link or create object** mencari catatan bertipe objek atau membuatnya lewat pratinjau, lalu menyisipkan tautan. Folder bawaan dapat diatur per objek. Untuk membuka pemilih saat mengetik, aktifkan pemicu di **Settings → Unitie → Objects**.
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run build
+```
 
-Editor **progress** menampilkan indikator 0–100. Detail properti juga menyediakan format tanggal dan aturan visibilitas. Jalankan **Unitie: Reveal or hide hidden properties** untuk meninjau properti yang disembunyikan.
+Copy `main.js`, `manifest.json` and `styles.css` **from `dist/`** to `.obsidian/plugins/unitie/` in a test vault.
+Reload Obsidian and enable Unitie under Community plugins.
+See [Contributing](CONTRIBUTING.md) for watch mode, deployment and verification.
 
-Di properti catatan, nilai yang terdaftar di kamus tampil dengan warna dan ikonnya. Tombol di baris properti membuka pemilih nilai; untuk daftar dan tag, memilih nilai menambah atau menghapusnya. Di mode sumber atau di ponsel, jalankan **Unitie: Set property value**. Catatan hanya ditulis setelah Anda memilih.
+## Use Unitie
 
-Di view Table, Cards, dan List bawaan Obsidian Bases, nilai yang sama tampil sebagai badge berwarna dengan ikon, progres 0–100, dan format tanggal dari kamus. Arahkan kursor ke nilai, header kolom, atau label kartu untuk membaca deskripsinya. Atur view yang memakai gaya ini dan bentuk nilainya per properti di **Show styling in Bases**. Sel tetap disunting dengan kontrol bawaan Obsidian, dan kolom formula serta properti file tidak diberi gaya.
+1. Open **Settings → Unitie → Properties**. Define a key, its meaning, the allowed values, colors and icons.
+2. In **Objects**, combine properties into a schema and save a Markdown template.
+3. Preview conflicts in **Create note** before writing. Use **Link or create object** in the editor to link an existing note or create one.
+4. Pick values in the note properties or use **Set property value** in source mode or on mobile. Inspect badges in Bases Table, Cards and List views.
+5. Use **Data quality** to inspect metadata, **Packages** to exchange Unitie JSON and **Docs** to generate Markdown guides.
 
-[API metadata baca-saja v1](docs/metadata-api.md) memungkinkan plugin lain dan skrip membaca definisi properti, pilihan berurutan, label, warna, dan deskripsi dari kamus Unitie.
+Avoid running Pretty Properties or Objects on the same surfaces. Other plugins can read definitions through the optional [metadata API](docs/metadata-api.md).
 
-Pretty Properties dan Objects tidak didukung saat digunakan bersamaan dengan Unitie dalam MVP. Jika dua plugin menangani permukaan yang sama, nonaktifkan salah satunya. Paket Unitie hanya mendukung format Unitie.
+## Data and recovery
 
-## Penyimpanan dan pemulihan
+Unitie makes no network requests and collects no telemetry. Review packages before copying them outside the vault.
+Only run trusted Templater templates. They execute through a separate plugin.
 
-Unitie mengasumsikan satu penulis aktif. Tutup penyuntingan pada perangkat pertama dan tunggu sinkronisasi sebelum berpindah perangkat. Saat terjadi konflik, salin draf yang masih dibutuhkan dan muat ulang halaman Unitie sebelum mencoba kembali. Snapshot dan cadangan berada di folder plugin. Jika snapshot rusak, simpan salinan berkas yang rusak dan pulihkan snapshot terdahulu yang diketahui valid saat Unitie dinonaktifkan.
+Use one writer at a time and wait for sync before switching devices. On conflict, copy any draft you need and reload Unitie.
+Snapshots and backups live in the plugin directory. Disable Unitie and preserve the damaged file before restoring a known good backup.
+Regeneration replaces only unchanged output. Choose a separate copy to keep manual edits.
 
-Regenerasi hanya mengganti keluaran Markdown yang masih cocok dengan hash saat dibuat. Untuk mempertahankan suntingan sekaligus mendapatkan versi terbaru, aktifkan pilihan pembuatan salinan.
+## Stability and license
 
-Verifikasi perubahan dengan `pnpm typecheck`, `pnpm test`, dan `pnpm build`. Hasil verifikasi langsung tercatat di [laporan QA](docs/qa.md).
-
-[Lisensi GPL-3.0-only](LICENSE).
+Before 1.0.0 the public contract may change in any release. Features raise the patch version and breaking changes raise the minor version.
+See [QA evidence](docs/qa.md), [security reporting](SECURITY.md), [GPL-3.0-only](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -20,6 +20,7 @@
 	"packages": {
 		".": {
 			"release-type": "node",
+			"initial-version": "0.0.1",
 			"package-name": "__NAME__",
 			"changelog-path": "CHANGELOG.md",
 			"extra-files": [{ "type": "json", "path": "manifest.json", "jsonpath": "$.version" }]

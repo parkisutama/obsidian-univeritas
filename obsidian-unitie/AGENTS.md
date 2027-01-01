@@ -23,3 +23,47 @@ Pilih model yang tersedia dan terautentikasi. Untuk Claude CLI gunakan alias `op
 6. Bila tidak ada cadangan yang sesuai, simpan status terhambat dan lanjutkan tugas independen yang siap. Pada awal sesi berikutnya, baca semua catatan serah terima yang masih aktif sebelum membagikan pekerjaan. Tutup catatan setelah integrasi terverifikasi.
 
 Prosedur ini membutuhkan koordinator aktif. Jika sesi induk berhenti, catatan digunakan untuk melanjutkan saat koordinator berikutnya aktif. Tidak ada proses latar yang memulai ulang sesi induk.
+
+## Read first
+
+Read [Unitie.md](Unitie.md), [the engineering proposal](ENGINEERING.md), [accepted decisions](docs/decisions/), [the plan](tasks/plan.md), and [the task list](tasks/todo.md).
+Keep decisions, status and [QA evidence](docs/qa.md) in their own records.
+Use [CONTRIBUTING.md](CONTRIBUTING.md) for the shared engineering and release process.
+
+## Product invariants and architecture
+
+- Keep dictionary identities stable across renames, exports and repeat imports. Preserve unknown note properties and user edits.
+- Keep domain logic independent of Obsidian in `src/domain/`. Route writes through `src/platform/`. UI belongs in `src/ui/`.
+- Treat vault and imported data as untrusted. Follow the [threat model](docs/threat-model.md). Never read secrets or deploy to a working vault.
+- Use the owning document and window, remove listeners on unload, preserve mobile fallback commands and scope CSS to Unitie.
+
+## Workflow and commands
+
+Check Git status first. Preserve other writers' changes. Include a regression test with every fix.
+Use Conventional Commits and short-lived branches. Run `pnpm run check` per change and `pnpm run verify` before pushing.
+Run `pnpm run build` for local artifacts. Only `dev` and `deploy` may copy to a test vault.
+Do not commit, push or change remotes without maintainer authorization.
+
+## Licensing and documentation
+
+Keep SPDX and copyright headers on source, scripts and tests. Record upstream files and adaptations in [third-party notices](THIRD_PARTY_NOTICES.md).
+Write technical documentation in English with frontmatter. Preserve the Indonesian coordination rules above.
+
+## Native acceptance
+
+Test Obsidian 1.14.4 on desktop, in a popout and on mobile with synthetic data.
+Record actual results and unchecked cases separately. Automated tests cannot establish native acceptance.
+
+## Release
+
+Releases follow the workspace engineering standard. The human release gate is merging the Release PR.
+
+- Never merge a Release PR, create a tag, or publish a release. Never edit `version` in `package.json` or `manifest.json` by hand; the Release PR does it.
+- Write pull request titles as Conventional Commits: the title becomes the commit on `main` and decides the next version and the changelog entry.
+- When a Release PR for a **minor or major** version is open and the maintainer asks for the release record:
+    1. Copy `docs/releases/TEMPLATE.md` to `docs/releases/X.Y.Z.md` on the Release PR branch.
+    2. Fill the evidence summary from the CI run of that pull request and link the changelog section.
+    3. Under native acceptance, list only what the maintainer reports having checked in Obsidian; list everything else under "Not checked". Automated checks are not native acceptance.
+    4. Leave `Decision: pending`. Only the maintainer sets `approved`.
+- When `minAppVersion` changes, add `"<next version>": "<new minAppVersion>"` to `versions.json` in the Release PR. `pnpm run verify` fails until it is there.
+- A patch release needs no release record; the Release PR description is enough.
