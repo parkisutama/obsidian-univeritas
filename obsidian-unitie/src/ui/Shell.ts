@@ -3,6 +3,7 @@ import type { Dictionary } from "../domain/Model";
 import { crumbsOf, PAGE_TITLES, sectionOf, titleOf, type Route } from "./routes";
 
 const SECTIONS = [
+  { page: "overview", icon: "layout-dashboard" },
   { page: "objects", icon: "boxes" },
   { page: "properties", icon: "list" },
   { page: "quality", icon: "shield-check" },
@@ -15,6 +16,10 @@ export function renderShell(container: HTMLElement, go: (route: Route) => void):
   body: HTMLElement;
   show(route: Route, dictionary: Dictionary): void;
   action(text: string, run: () => void): void;
+  /** Removes the page's body and header action; the title stays until the next show(). */
+  clear(): void;
+  /** Focuses the heading on the next show(). */
+  focusTitle(): void;
 } {
   const shell = container.createDiv({ cls: "unitie-shell" });
   const sidebar = shell.createEl("nav", { cls: "unitie-sidebar" });
@@ -44,9 +49,17 @@ export function renderShell(container: HTMLElement, go: (route: Route) => void):
   const body = main.createDiv({ cls: "unitie-body" });
   // A followed crumb is removed by the next show(), which would drop focus.
   let focusTitle = false;
+  const clear = (): void => {
+    actions.empty();
+    body.empty();
+  };
 
   return {
     body,
+    clear,
+    focusTitle() {
+      focusTitle = true;
+    },
     show(route, dictionary) {
       for (const { page, button } of items) {
         if (page === sectionOf(route)) button.setAttribute("aria-current", "page");
@@ -69,8 +82,7 @@ export function renderShell(container: HTMLElement, go: (route: Route) => void):
         });
         crumbs.createSpan({ text: "›", cls: "unitie-crumb-separator", attr: { "aria-hidden": "true" } });
       });
-      actions.empty();
-      body.empty();
+      clear();
       if (focusTitle) title.focus();
       focusTitle = false;
     },

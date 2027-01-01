@@ -1,8 +1,9 @@
 import { ItemView, type App, type WorkspaceLeaf } from "obsidian";
 import { emptyDictionary, type Dictionary } from "../domain/Model";
 import type { Snapshot, Store } from "../platform/Store";
-import { routeKey, type PageContext, type PageMemory, type Route } from "./routes";
+import { routeKey, sectionOf, type PageContext, type PageMemory, type Route } from "./routes";
 import { renderShell } from "./Shell";
+import { renderOverviewPage } from "./OverviewPage";
 import { renderObjectPage } from "./ObjectPage";
 import { renderDictionary } from "./Dictionary";
 import { renderAuditPage } from "./AuditPage";
@@ -13,7 +14,7 @@ import { renderExchange } from "./Exchange";
 export const WORKSPACE_TYPE = "unitie-workspace";
 
 export class UnitieWorkspace extends ItemView {
-  private route: Route = { page: "properties" };
+  private route: Route = { page: "overview" };
   private readonly memories = new Map<string, PageMemory>();
   private renderVersion = 0;
   private pageController?: AbortController;
@@ -41,7 +42,7 @@ export class UnitieWorkspace extends ItemView {
     this.contentEl.empty();
     this.contentEl.addClass("unitie-view");
     this.shell = renderShell(this.contentEl, (route) => void this.show(route));
-    await this.show({ page: "properties" });
+    await this.show({ page: "overview" });
   }
 
   async onClose(): Promise<void> {
@@ -59,7 +60,7 @@ export class UnitieWorkspace extends ItemView {
     this.pageController?.abort();
     const controller = new AbortController();
     this.pageController = controller;
-    shell.body.empty();
+    shell.clear();
     try {
       const store = this.getStore();
       const snapshot = await store.load(emptyDictionary());
@@ -69,7 +70,8 @@ export class UnitieWorkspace extends ItemView {
       this.renderPage(shell.body.createDiv(), this.createContext(store, snapshot, version), store.commit.bind(store), controller.signal);
     } catch (error) {
       if (version !== this.renderVersion) return;
-      shell.show(route, emptyDictionary());
+      // The detail may well exist, so name the section instead. sectionOf never returns a detail page.
+      shell.show({ page: sectionOf(route) } as Route, emptyDictionary());
       const message = error instanceof Error ? error.message : String(error);
       shell.body.createEl("p", { text: message, attr: { role: "alert" } });
     }
@@ -88,7 +90,10 @@ export class UnitieWorkspace extends ItemView {
         snapshot = await store.commit(snapshot, candidate);
       },
       go: (route) => {
-        if (current()) void this.show(route);
+        if (!current()) return;
+        // The control that was used is removed with the page.
+        this.shell?.focusTitle();
+        void this.show(route);
       },
       memory: () => memory,
       action: (text, run) => {
@@ -107,6 +112,7 @@ export class UnitieWorkspace extends ItemView {
     const route = this.route;
     const snapshot = context.snapshot();
     switch (route.page) {
+      case "overview": renderOverviewPage(page, context); break;
       case "objects":
       case "object": renderObjectPage(page, snapshot, commit); break;
       case "quality": renderAuditPage(page, this.host, snapshot, commit, signal); break;

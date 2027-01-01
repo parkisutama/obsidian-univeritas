@@ -262,3 +262,61 @@
 .unitie-view button.unitie-note-link:focus-visible {
   box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
+
+.unitie-view ul.unitie-rows {
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unitie-view .unitie-rows li {
+  margin: 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.unitie-view button.unitie-row {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--size-4-3);
+  width: 100%;
+  height: auto;
+  padding: var(--size-4-2);
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+}
+
+.unitie-view button.unitie-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.unitie-view button.unitie-row:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.unitie-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.unitie-row-description {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.unitie-row-badge {
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-2);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.unitie-row-chevron {
+  color: var(--text-faint);
+}

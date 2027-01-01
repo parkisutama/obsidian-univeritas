@@ -68,7 +68,7 @@ Ikuti [rencana](plan.md) dan [U01–U13](../Unitie.md). Gunakan [urutan model da
 
 Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Implementasi L oleh Claude Sonnet, tinjauan R per tugas oleh Claude Sonnet, tinjauan akhir oleh Claude Opus.
 
-- [ ] T29 Kerangka, rute, sidebar
+- [x] T29 Kerangka, rute, sidebar
 - [ ] T30 Baris daftar dan Overview
 - [ ] T31 Halaman properti dan nilai
 - [ ] T32 Halaman objek
