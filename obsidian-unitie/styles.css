@@ -76,3 +76,60 @@
 .unitie-view textarea {
   width: 100%;
 }
+
+.unitie-view [hidden] {
+  display: none !important;
+}
+
+.unitie-view table.unitie-usage {
+  margin: var(--size-4-3) 0;
+  border-collapse: collapse;
+}
+
+.unitie-usage :is(th, td) {
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: var(--size-2-2) var(--size-4-3);
+  text-align: left;
+}
+
+.unitie-view section {
+  max-width: 40rem;
+}
+
+.unitie-view .unitie-hint {
+  margin-top: 0;
+  color: var(--text-muted);
+}
+
+.unitie-finding {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: var(--size-4-2) 0;
+}
+
+.unitie-finding details {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.unitie-finding summary {
+  cursor: pointer;
+}
+
+.unitie-view button.unitie-note-link {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-accent);
+  text-align: left;
+  white-space: normal;
+}
+
+.unitie-view button.unitie-note-link:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}

@@ -24,7 +24,8 @@ class ElementStub {
   empty(): void { this.children = []; }
   setText(text: string): void { this.text = text; }
   addEventListener(type: string, listener: () => unknown): void { this.listeners.set(type, listener); }
-  focus(): void {}
+  focused = false;
+  focus(): void { this.focused = true; }
   all(): ElementStub[] { return [this, ...this.children.flatMap((child) => child.all())]; }
   button(text: string): ElementStub | undefined { return this.all().find((item) => item.tag === "button" && item.text === text); }
 }
@@ -42,5 +43,45 @@ describe("audit page", () => {
     expect(commit.mock.calls[0][1].properties[0]).toMatchObject({ key: "due", storage: "date" });
     expect(root.button("Add to dictionary")).toBeUndefined();
     expect(root.all().some((item) => item.text === "Added due to the dictionary.")).toBe(true);
+    // The pressed button is gone; keyboard users continue from the filter, not the top of the window.
+    expect(root.all().find((item) => item.tag === "input")!.focused).toBe(true);
+  });
+});
+
+describe("audit page layout", () => {
+  async function scanned() {
+    const root = new ElementStub();
+    const open = vi.fn();
+    renderAuditPage(root as unknown as HTMLElement, { workspace: { openLinkText: open } } as never,
+      { revision: "1", payload: emptyDictionary() } as never, vi.fn(), new AbortController().signal);
+    await root.button("Scan vault")!.listeners.get("click")!();
+    return { root, open };
+  }
+
+  it("summarises the scan and sections findings by kind of problem", async () => {
+    const { root } = await scanned();
+    const texts = root.all().map((item) => item.text);
+
+    expect(texts).toContain("Scanned 1 notes · 1 findings.");
+    expect(texts).toContain("Property not in the dictionary (1)");
+    expect(texts).toContain("due · 1 note");
+  });
+
+  it("opens a note from its finding", async () => {
+    const { root, open } = await scanned();
+
+    root.button("a.md")!.listeners.get("click")!();
+
+    expect(open).toHaveBeenCalledWith("a.md", "", "tab");
+  });
+
+  it("filters findings by property name and hides empty sections", async () => {
+    const { root } = await scanned();
+    const search = root.all().find((item) => item.tag === "input")!;
+    search.value = "zzz";
+
+    search.listeners.get("input")!();
+
+    expect(root.all().find((item) => item.tag === "section")!.hidden).toBe(true);
   });
 });

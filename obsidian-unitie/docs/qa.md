@@ -17,7 +17,7 @@ Uji langsung melalui Obsidian CLI dengan data sintetis. Folder hasil uji dipinda
 
 Suite otomatis memeriksa validasi tipe, referensi, duplikasi, urutan, kegagalan simpan, format paket, dan kebijakan perlindungan keluaran. Uji di perangkat seluler masih terbuka. Konflik sinkronisasi lintas perangkat belum diuji di Obsidian. Simulasi urutan penulisan tersedia pada ADR-001.
 
-Build terakhir lulus 64 tes otomatis. Tinjauan langsung perlu dilengkapi untuk perangkat seluler, kegagalan I/O di Obsidian, dan vault kosong terpisah.
+Build terakhir lulus 78 tes otomatis. Tinjauan langsung perlu dilengkapi untuk perangkat seluler, kegagalan I/O di Obsidian, dan vault kosong terpisah.
 
 Injeksi kegagalan `saveData` pada instance Obsidian memverifikasi bahwa perubahan ditolak dan data serta ID revisi sebelumnya tetap utuh. Uji ini menyuntikkan kegagalan sebelum penulisan. Simulasi blok tulis parsial dilakukan dengan adapter palsu.
 
@@ -54,3 +54,7 @@ Nama berkas panduan sekarang memakai label atau nama (`Status.md`), dengan pembe
 ## Perbaikan kemudahan pakai
 
 Diperiksa di Univault pada tema terang: deskripsi properti bisa diisi, catatan baru memuat semua properti skema, dialog pembuatan memperingatkan anjuran yang kosong, temuan Data quality dikelompokkan (maksimal 50 baris per kelompok), dan tombol Packages berada di atas pratinjau. Kolom deskripsi hanya diuji otomatis.
+
+## Adopsi properti dari audit
+
+Diperiksa di Univault (498 catatan): ringkasan, tabel pemakaian, temuan per jenis masalah, tombol **Add to dictionary**, lebar 320 px, dan tema gelap. `awal` ditambahkan sebagai tanggal tanpa temuan tipe keliru. Saringan, tautan catatan, dan pemulihan fokus diuji otomatis.
