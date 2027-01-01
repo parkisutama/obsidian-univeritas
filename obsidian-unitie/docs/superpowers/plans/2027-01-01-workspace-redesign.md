@@ -1,0 +1,128 @@
+# Workspace Redesign Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task.
+
+**Goal:** The Unitie tab gets a sidebar, breadcrumbs, one title and at most one primary action per page, and separate list and detail pages.
+
+**Architecture:** A pure route module (`src/ui/routes.ts`) names every page; `Workspace.ts` owns the current route, per-route memory and the shell (`src/ui/Shell.ts`); each page renders into the shell body through one `PageContext`.
+
+**Tech Stack:** TypeScript 6, Obsidian 1.14 API, esbuild, Vitest 5. No new dependencies.
+
+**Spec:** `obsidian-unitie/docs/superpowers/specs/2027-01-01-workspace-redesign-design.md`
+
+## Global Constraints
+
+- All paths below are relative to `obsidian-unitie/`. Run commands there.
+- No new dependencies. Dictionary and package formats do not change.
+- UI text is English. Styling uses only Obsidian CSS variables, in `styles.css`, scoped under `.unitie-view`.
+- Never put `aria-label` on a non-interactive container: Obsidian shows it as a tooltip.
+- Every action works by keyboard; rows and nav items are real `<button>` elements.
+- Keep existing behaviour: focus lands on a useful control after navigation or re-render; returning to a list restores filter, scroll and focus; `obsidian://unitie?property=…&option=…` still opens that property or value.
+- UI tests use DOM stubs (no jsdom). Mock `obsidian` with `vi.mock` in any test that imports a module importing it.
+- Done means `pnpm typecheck`, `pnpm test` and `pnpm build` all pass; read the FAIL lines, not only the test count.
+- One commit per task, only files under `obsidian-unitie/`. Git identity is unset: commit with
+  `git -c user.name="$(git log -1 --format=%an)" -c user.email="$(git log -1 --format=%ae)" commit`.
+  Never push. Never touch `univault/` or drive the Obsidian app; the controller does visual checks.
+
+## Review Focus
+
+- A route pointing to a deleted or unknown object, property or value shows a "not found" line with a working breadcrumb, never a blank page or crash.
+- Unsaved typing on a value or property page is not silently written when the user leaves by breadcrumb or sidebar.
+- A failed save (stale revision, write error) shows the message on the page and keeps what was typed.
+- Very long labels and keys wrap inside rows and breadcrumbs at 320 px.
+- Switching pages during a vault scan aborts it and never renders its results onto the new page.
+
+---
+
+### Task 1: Shell, routes and sidebar
+
+**Files:** Create `src/ui/routes.ts`, `src/ui/Shell.ts`, `tests/helpers/dom.ts`, `tests/routes.test.ts`, `tests/shell.test.ts`. Modify `src/ui/Workspace.ts`, `styles.css`.
+
+**Interfaces — Produces:**
+
+```ts
+export type Route =
+  | { page: "overview" } | { page: "objects" } | { page: "object"; id: string }   // id "" = base schema
+  | { page: "properties" } | { page: "property"; id: string; from?: Route }
+  | { page: "value"; propertyId: string; optionId: string; from?: Route }
+  | { page: "quality" } | { page: "create" } | { page: "packages" } | { page: "docs" };
+export interface Crumb { readonly label: string; readonly route: Route }
+export function sectionOf(route: Route): Route["page"];            // sidebar item to mark
+export function titleOf(route: Route, dictionary: Dictionary): string;  // unknown ids → "Not found"
+export function crumbsOf(route: Route, dictionary: Dictionary): Crumb[]; // ancestors only, root first
+export function routeKey(route: Route): string;                    // stable, ignores `from`
+
+export interface PageMemory { query?: string; focus?: string; scroll?: number }
+export interface PageContext {
+  snapshot(): Snapshot<Dictionary>;
+  save(candidate: Dictionary): Promise<void>;       // commits, updates snapshot()
+  go(route: Route): void;
+  memory(): PageMemory;                             // for the current route
+  action(text: string, run: () => void): void;      // the single mod-cta header button
+}
+export function renderShell(container: HTMLElement, go: (route: Route) => void): {
+  body: HTMLElement;
+  show(route: Route, dictionary: Dictionary): void; // title, crumbs, current nav; empties body and action
+  action(text: string, run: () => void): void;
+};
+```
+
+`property` under `from: {page:"object"}` has crumbs Objects → object name; otherwise Properties. `value` has its property's crumbs plus the property label.
+
+- [ ] **Step 1:** Write `tests/helpers/dom.ts` exporting `ElementStub` with `createEl, createDiv, createSpan, empty, setText, addClass, addEventListener, setAttribute, focus, all(), button(text), texts(), fire(type)`.
+- [ ] **Step 2:** Write failing tests:
+  - `routes.test.ts`: `crumbsOf({page:"value",propertyId:"s",optionId:"h",from:{page:"object",id:"p"}}, d)` labels equal `["Objects","Project","Status"]` and `titleOf` is `"On hold"`; without `from` they are `["Properties","Status"]`; `titleOf({page:"property",id:"gone"}, d)` is `"Not found"` and its crumbs are `["Properties"]`; `sectionOf` of a value from an object is `"objects"`.
+  - `shell.test.ts`: nav renders buttons `Objects, Properties, Data quality, Create note, Packages, Documentation`; after `show({page:"objects"}, d)` only that button has `aria-current="page"`; the heading is `Objects`; clicking a crumb calls `go` with its route; calling `action` twice leaves one action button; `show` clears it.
+- [ ] **Step 3:** Run `pnpm test` — expect FAIL (modules missing).
+- [ ] **Step 4:** Implement. Sidebar items get a Lucide icon via `setIcon`. Render both the sidebar and a `<select>` with the same entries; CSS container query (`container-type: inline-size` on the view content, breakpoint 600px) shows exactly one. Below the breakpoint, middle crumbs collapse to `…`. `Workspace` keeps `route`, a `Map<string, PageMemory>`, the abort controller and render version; existing page renderers are called inside `body` unchanged (start route: properties). Replace the old top nav and the `h1`.
+- [ ] **Step 5:** Run `pnpm typecheck && pnpm test && pnpm build` — expect all pass.
+- [ ] **Step 6:** Commit `feat(unitie): add sidebar, breadcrumbs and routes`.
+
+### Task 2: List rows and Overview
+
+**Files:** Create `src/ui/List.ts`, `src/ui/OverviewPage.ts`, `tests/overview.test.ts`. Modify `routes.ts` (no type change), `Shell.ts` (add `Overview` as first nav item), `Workspace.ts` (start route: overview), `styles.css`.
+
+**Interfaces — Consumes:** `PageContext`, `Route`. **Produces:**
+
+```ts
+export function renderRow(list: HTMLElement, row: {
+  title: string; description?: string; badge?: string; id?: string; onOpen: () => void;
+}): HTMLElement;   // <li><button> with title, muted description, badge, "›"; sets dataset.rowId = id
+export function renderOverviewPage(container: HTMLElement, context: PageContext): void;
+```
+
+- [ ] **Step 1:** Write failing tests: with 2 objects, 3 properties of which 1 has no description and no guidance, and 1 object without either, texts contain `Objects` with badge `2`, `Properties` with badge `3`, `Missing description` with badge `2`; header action is `Open dictionary` and calls `go({page:"properties"})`; each row's click calls `go` with its route; an empty dictionary shows `Start by adding a property.`
+- [ ] **Step 2:** `pnpm test` — FAIL. **Step 3:** implement. **Step 4:** typecheck, test, build pass. **Step 5:** commit `feat(unitie): add the overview page`.
+
+### Task 3: Properties, property and value pages
+
+**Files:** Rewrite `src/ui/Dictionary.ts`, `src/ui/PropertyPage.ts`, `src/ui/ValuePage.ts`; modify `Workspace.ts`, `styles.css`; delete `src/ui/Navigation.ts` if unused. Update `tests/dictionary-ui.test.ts`, `tests/property-page.test.ts`; create `tests/value-page.test.ts`.
+
+**Interfaces — Consumes:** `PageContext`, `renderRow`, `updateProperty`, `moveOption`, `usedBy`, `searchProperties`, `addProperty`. **Produces:** `renderDictionary(container, context)`, `renderPropertyPage(container, context, route)`, `renderValuePage(container, context, route)`.
+
+- [ ] **Step 1:** Write failing tests:
+  - List: rows keep meaning, `Values: Planned, On hold, Doing, …` and `Used by: Project, Task`; action `New property` reveals the add form (hidden until then) and focuses `Property key`; a successful add navigates to the new property; `memory().query` is written on input and applied on re-render, and the row named by `memory().focus` is focused.
+  - Property: options render as rows (not inline fieldsets) that go to `{page:"value",…}` carrying `from`; `Move up`/`Move down` buttons save immediately through `context.save`; header action `Save` saves label, description, guidance, icon, storage, editor; `Add option` saves a new option with the typed value and goes to its value page; empty or duplicate value shows an error and does not save.
+  - Value: shows fields When to use this value, Stored value (read-only), Label, Description, Color, Icon, Archived, a preview with that border colour, and `Used by: …`; header action `Save` writes all of them to the dictionary in one commit and stays on the page with status `Saved.`; nothing is saved without it; a rejected save shows the error and keeps the typed text; unknown option id shows `This value was not found.`
+- [ ] **Step 2:** `pnpm test` — FAIL. **Step 3:** implement. Property settings sit under a `<details>` titled `Settings`. **Step 4:** typecheck, test, build pass. **Step 5:** commit `feat(unitie): separate property and value pages`.
+
+### Task 4: Objects and object pages
+
+**Files:** Rewrite `src/ui/ObjectPage.ts`; create `src/ui/ObjectsPage.ts`; modify `Workspace.ts`, `styles.css`. Update `tests/object-page.test.ts`; create `tests/objects-page.test.ts`.
+
+**Interfaces — Consumes:** `PageContext`, `renderRow`, `renderObjectForm(container, existing, objects, save)`, `renderUsageForm(parent, property, usage, save)`, `effectiveSchema`. **Produces:** `renderObjectsPage(container, context)`, `renderObjectPage(container, context, route)`.
+
+- [ ] **Step 1:** Write failing tests:
+  - List: one row `Base schema` (goes to `{page:"object",id:""}`) then one row per object with its marker `type: project` and a property-count badge; action `New object` reveals the object form; a successful create navigates to that object.
+  - Object: sections `Properties` first, then `Guidance`, `Template`; each property row has `Move up`, `Move down`, `Edit usage` and an open button going to `{page:"property",id,from:{page:"object",id}}`; action `Add property` reveals the picker; adding an already effective property shows `This property is already in the effective schema.`; base schema page shows `Affects Project, Task.`; `Edit object` reveals the form; unknown id shows `This object was not found.`
+  - The existing ordering, usage-save and template-save behaviour stays as in the current `ObjectPage.ts`.
+- [ ] **Step 2:** `pnpm test` — FAIL. **Step 3:** implement. **Step 4:** typecheck, test, build pass. **Step 5:** commit `feat(unitie): separate object list and object pages`.
+
+### Task 5: Remaining pages use the header
+
+**Files:** Modify `src/ui/AuditPage.ts`, `CreateDialog.ts`, `Exchange.ts`, `Generate.ts`, `Workspace.ts`, `styles.css`; update their tests.
+
+**Interfaces — Consumes:** `PageContext.action`.
+
+- [ ] **Step 1:** Update tests first: Data quality header action `Scan vault`; Documentation action `Generate`; Create note action `Preview note`, with `Create note` staying next to the preview; Packages shows headings `Export` and `Import`, no header action, `Export package` under Export, and textarea, `Review import`, `Apply package`, `Cancel import` under Import, actions above the dictionary previews. Create note with no objects shows `Create an object first.` and a button to `{page:"objects"}`.
+- [ ] **Step 2:** `pnpm test` — FAIL. **Step 3:** implement. **Step 4:** typecheck, test, build pass. **Step 5:** commit `feat(unitie): give the remaining pages the shared header`.

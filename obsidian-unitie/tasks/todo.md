@@ -63,3 +63,13 @@ Ikuti [rencana](plan.md) dan [U01–U13](../Unitie.md). Gunakan [urutan model da
 - [x] T27 · K · T25,T26 · platform/WriteDocs.ts, ui/Generate.ts, main.ts. Pilih folder, periksa ulang isi saat menulis dan tawarkan salinan. Uji edit bersamaan, kegagalan parsial serta regenerasi U13.
 - [x] T28 · K · T27 · ./README.md, ./docs/qa.md. Dokumentasikan pemasangan, batas dukungan plugin lain dan pemulihan. Jalankan U01–U13 di vault uji kosong dan berisi data, simpan bukti serta catat skenario yang belum bisa dijalankan.
   - Panduan pemasangan dan hasil QA tersedia. U01–U13 dijalankan di Univault atas keputusan pemilik. Bukti dan batasnya ada di [laporan QA](../docs/qa.md).
+
+## Desain ulang ruang kerja
+
+Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Implementasi L oleh Claude Sonnet, tinjauan R per tugas oleh Claude Sonnet, tinjauan akhir oleh Claude Opus.
+
+- [ ] T29 Kerangka, rute, sidebar
+- [ ] T30 Baris daftar dan Overview
+- [ ] T31 Halaman properti dan nilai
+- [ ] T32 Halaman objek
+- [ ] T33 Header halaman lainnya
