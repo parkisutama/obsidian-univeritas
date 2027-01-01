@@ -1,5 +1,21 @@
 /** Stands in for the parts of "obsidian" the pickers use: vi.mock("obsidian", () => import("./helpers/obsidian")). */
-import type { ElementStub } from "./dom";
+import { ElementStub } from "./dom";
+
+export const parseYaml = (text: string): unknown => JSON.parse(text);
+
+export class Modal {
+  static last?: any;
+  contentEl = new ElementStub();
+  titleEl = new ElementStub();
+  isOpen = false;
+  constructor(readonly app: unknown) {}
+  open(this: any): void { Modal.last = this; this.isOpen = true; this.onOpen(); }
+  close(this: any): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.onClose();
+  }
+}
 
 export const setIcon = (element: ElementStub, id: string): void => { element.dataset.icon = id; };
 export const getIconIds = (): string[] => ["lucide-flag", "lucide-clock", "custom-mark"];
@@ -13,4 +29,9 @@ export class FuzzySuggestModal {
   renderSuggestion(this: any, match: { item: string }, element: ElementStub): void {
     element.setText(this.getItemText(match.item));
   }
+}
+
+export class TFile {
+  path = "";
+  extension = "";
 }

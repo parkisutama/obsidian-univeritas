@@ -5,6 +5,9 @@ import { emptyDictionary, type Dictionary } from "../src/domain/Model";
 import type { PageMemory } from "../src/ui/routes";
 import { renderObjectPage } from "../src/ui/ObjectPage";
 import { fakeContext } from "./helpers/context";
+import { Modal } from "./helpers/obsidian";
+
+vi.mock("obsidian", () => import("./helpers/obsidian"));
 
 const dictionary: Dictionary = {
   ...emptyDictionary(),
@@ -242,5 +245,66 @@ describe("object page", () => {
     const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     const narrow = css.slice(css.indexOf("@container (max-width: 600px)"), css.indexOf(".unitie-view li {"));
     expect(narrow).toMatch(/\.unitie-row-actions \{\s*flex-basis: 100%;/);
+  });
+});
+
+describe("deleting an object", () => {
+  const templated = { ...dictionary, templates: [{ id: "tp", name: "Project", objectId: "p", markdown: "Body" }] };
+  function setup() {
+    const page = fakeContext(templated);
+    renderObjectPage(page.element, page.context, { page: "object", id: "p" });
+    Modal.last = undefined;
+    const button = () => page.root.button("Delete object");
+    const answer = (text: string) => Modal.last!.contentEl.button(text).fire("click");
+    return { ...page, button, answer };
+  }
+
+  it("is not offered for the base schema", () => {
+    expect(render("").buttons("Delete object")).toEqual([]);
+  });
+
+  it("names the object and deletes nothing on Cancel", async () => {
+    const page = setup();
+    expect(page.button().classes).not.toContain("mod-cta");
+    page.button().fire("click");
+    expect(Modal.last!.titleEl.text).toBe('Delete object "Project"?');
+    expect(Modal.last!.contentEl.button("Cancel").focused).toBe(true);
+    page.answer("Cancel");
+    await vi.waitFor(() => expect(page.button().disabled).toBe(false));
+    expect(page.update).not.toHaveBeenCalled();
+    expect(page.save).not.toHaveBeenCalled();
+    expect(page.button().focused).toBe(true);
+  });
+
+  it("removes the object and its template in one save, drops the draft and lists objects", async () => {
+    const page = setup();
+    page.button().fire("click");
+    page.answer("Delete");
+    await vi.waitFor(() => expect(page.go).toHaveBeenCalledWith({ page: "objects" }));
+    expect(page.save).toHaveBeenCalledOnce();
+    expect(page.payload().objects.map((entry) => entry.id)).toEqual(["t"]);
+    expect(page.payload().templates).toEqual([]);
+    expect(page.payload().properties).toHaveLength(3);
+    expect(page.forget).toHaveBeenCalledOnce();
+  });
+
+  it("removes from the stored dictionary, keeping what another writer added", async () => {
+    const page = setup();
+    page.button().fire("click");
+    page.replace({ ...templated, base: [] });
+    page.answer("Delete");
+    await vi.waitFor(() => expect(page.go).toHaveBeenCalled());
+    expect(page.payload().base).toEqual([]);
+  });
+
+  it("stays and reports when the save is stale", async () => {
+    const page = setup();
+    page.save.mockRejectedValueOnce(new Error("Storage changed."));
+    page.button().fire("click");
+    page.answer("Delete");
+    await vi.waitFor(() => expect(page.root.texts()).toContain("Storage changed."));
+    expect(page.payload().objects).toHaveLength(2);
+    expect(page.forget).not.toHaveBeenCalled();
+    expect(page.go).not.toHaveBeenCalled();
   });
 });

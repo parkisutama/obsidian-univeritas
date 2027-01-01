@@ -7,6 +7,25 @@ export interface ComposeConflict {
   readonly templateValue: unknown;
 }
 
+/** A template's frontmatter and the text after it. Throws when it is not closed or not a mapping. */
+export function templateFrontmatter(template: string, parse: (text: string) => unknown): {
+  frontmatter: Record<string, unknown>; body: string;
+} {
+  const split = /^---\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(template);
+  if (template.startsWith("---\n") || template.startsWith("---\r\n")) {
+    if (split?.index !== 0) throw new Error("Template frontmatter is not closed.");
+  }
+  const hasFrontmatter = split?.index === 0;
+  const raw = hasFrontmatter ? parse(split[1]) : null;
+  if (raw != null && (typeof raw !== "object" || Array.isArray(raw))) {
+    throw new Error("Template frontmatter must be a mapping.");
+  }
+  return {
+    frontmatter: (raw ?? {}) as Record<string, unknown>,
+    body: hasFrontmatter ? template.slice(split[0].length) : template,
+  };
+}
+
 export function composeNote(
   dictionary: Dictionary,
   object: ObjectDefinition,
@@ -14,16 +33,8 @@ export function composeNote(
   yaml: { parse(text: string): unknown; stringify(value: unknown): string },
   resolve: (conflict: ComposeConflict) => "schema" | "template" | undefined,
 ): { markdown: string; conflicts: ComposeConflict[]; missing: string[] } {
-  const split = /^---\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(template);
-  if (template.startsWith("---\n") || template.startsWith("---\r\n")) {
-    if (split?.index !== 0) throw new Error("Template frontmatter is not closed.");
-  }
-  const hasFrontmatter = split?.index === 0;
-  const raw = hasFrontmatter ? yaml.parse(split[1]) : null;
-  if (raw != null && (typeof raw !== "object" || Array.isArray(raw))) {
-    throw new Error("Template frontmatter must be a mapping.");
-  }
-  const entries = new Map(Object.entries((raw ?? {}) as Record<string, unknown>));
+  const { frontmatter, body } = templateFrontmatter(template, yaml.parse);
+  const entries = new Map(Object.entries(frontmatter));
   const conflicts: ComposeConflict[] = [];
   function merge(key: string, schemaValue: PropertyValue): void {
     if (entries.has(key) && JSON.stringify(entries.get(key)) !== JSON.stringify(schemaValue)) {
@@ -52,6 +63,5 @@ export function composeNote(
     return value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)
       ? [property.label] : [];
   });
-  const body = hasFrontmatter ? template.slice(split[0].length) : template;
   return { markdown: `---\n${yaml.stringify(Object.fromEntries(entries)).trimEnd()}\n---\n${body}`, conflicts, missing };
 }

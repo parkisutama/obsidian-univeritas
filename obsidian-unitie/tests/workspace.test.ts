@@ -4,6 +4,7 @@ const obsidian = vi.hoisted(() => ({
   normalizePath: (path: string) => path,
   Notice: class {},
   FuzzySuggestModal: class {},
+  Modal: class {},
   ItemView: class {},
   Plugin: class {
     app: unknown;

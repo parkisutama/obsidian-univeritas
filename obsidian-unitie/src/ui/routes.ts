@@ -22,6 +22,15 @@ export interface PageContext {
   snapshot(): Snapshot<Dictionary>;
   /** Commits the candidate; snapshot() returns the result afterwards. */
   save(candidate: Dictionary): Promise<void>;
+  /**
+   * Reads the stored dictionary again and commits change(latest). Returns false, writing nothing,
+   * when change gives undefined.
+   */
+  update(change: (latest: Dictionary) => Dictionary | undefined): Promise<boolean>;
+  /** Drops what is kept for this page, drafts included. */
+  forget(): void;
+  /** Aborted once this page is left. */
+  readonly signal: AbortSignal;
   go(route: Route): void;
   /** Kept per route, so returning to a page can restore it. */
   memory(): PageMemory;

@@ -76,7 +76,7 @@ export class UnitieWorkspace extends ItemView {
       if (version !== this.renderVersion) return;
       shell.show(route, snapshot.payload);
       // A fresh element per page: a late save from the previous page renders into a detached one.
-      this.renderPage(shell.body.createDiv(), this.createContext(store, snapshot, version), store.commit.bind(store), controller.signal);
+      this.renderPage(shell.body.createDiv(), this.createContext(store, snapshot, version, controller.signal), store.commit.bind(store), controller.signal);
       this.rendered = this.memoryOf(route);
       this.contentEl.scrollTop = this.rendered.scroll ?? 0;
     } catch (error) {
@@ -96,18 +96,30 @@ export class UnitieWorkspace extends ItemView {
   }
 
   /** What one rendered page may do; navigation and the header ignore a page that has been left. */
-  private createContext(store: Store<Dictionary>, initial: Snapshot<Dictionary>, version: number): PageContext {
+  private createContext(store: Store<Dictionary>, initial: Snapshot<Dictionary>, version: number,
+    signal: AbortSignal): PageContext {
     let snapshot = initial;
     const memory = this.memoryOf(this.route);
     const current = (): boolean => version === this.renderVersion;
+    const route = this.route;
+    const save = async (base: Snapshot<Dictionary>, candidate: Dictionary): Promise<void> => {
+      snapshot = await store.commit(base, candidate);
+      // A label or name in the header may have changed.
+      if (current()) this.shell?.retitle(this.route, snapshot.payload);
+    };
     return {
       app: this.host,
+      signal,
       snapshot: () => snapshot,
-      save: async (candidate) => {
-        snapshot = await store.commit(snapshot, candidate);
-        // A label or name in the header may have changed.
-        if (current()) this.shell?.retitle(this.route, snapshot.payload);
+      save: (candidate) => save(snapshot, candidate),
+      update: async (change) => {
+        const latest = await store.load(emptyDictionary());
+        const candidate = change(latest.payload);
+        if (!candidate) return false;
+        await save(latest, candidate);
+        return true;
       },
+      forget: () => { this.memories.delete(routeKey(route)); },
       go: (route) => {
         if (!current()) return;
         // The control that was used is removed with the page.

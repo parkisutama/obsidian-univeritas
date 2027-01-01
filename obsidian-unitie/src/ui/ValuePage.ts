@@ -1,12 +1,28 @@
+import { parseYaml } from "obsidian";
+import { isUsed, removeOption, valueUsage, type ValueUsage } from "../domain/Delete";
 import { usedBy } from "../domain/Dictionary";
-import type { ValueOption } from "../domain/Model";
+import type { Dictionary, ValueOption } from "../domain/Model";
 import { updateProperty } from "../domain/Options";
+import { scanMetadata, type MetadataEntry } from "../platform/MetadataIndex";
 import { colorBorder, renderColorDot, renderColorPicker } from "./ColorPicker";
+import { confirmDelete } from "./Confirm";
 import { renderDraft, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import type { PageContext, Route } from "./routes";
 
 const TEXT_FIELDS = ["guidance", "label", "description", "color", "icon"] as const;
+const PATHS_SHOWN = 5;
+
+function usedMessage({ notes, objects, unreadable }: ValueUsage): string {
+  const more = notes.length - PATHS_SHOWN;
+  return [
+    "Not deleted: this value is in use.",
+    notes.length ? `Notes: ${notes.slice(0, PATHS_SHOWN).join(", ")}${more > 0 ? ` and ${more} more` : ""}.` : "",
+    objects.length ? `Objects: ${objects.join(", ")}.` : "",
+    unreadable.length ? `The template of ${unreadable.join(", ")} cannot be read, so it may set this value.` : "",
+    "To stop offering it, tick Archived and save.",
+  ].filter(Boolean).join(" ");
+}
 
 export function renderValuePage(
   container: HTMLElement,
@@ -111,6 +127,61 @@ export function renderValuePage(
       status.setText(error instanceof Error ? error.message : String(error));
     } finally {
       busy = false;
+    }
+  });
+
+  const remove = container.createEl("button", {
+    text: "Delete value", cls: "mod-warning", attr: { type: "button" },
+  });
+  const removeStatus = container.createDiv({ attr: { role: "status" } });
+
+  /** Every note's properties, or an error: deleting on a partial scan could orphan a note's value. */
+  async function scanAll(): Promise<MetadataEntry[]> {
+    const missed: string[] = [];
+    const notes = await scanMetadata(context.app,
+      (done, total) => removeStatus.setText(`Checking ${done} of ${total} notes`),
+      context.signal, (path) => missed.push(path));
+    if (missed.length) {
+      throw new Error(`Not deleted: ${missed.length} notes could not be read (${missed.slice(0, PATHS_SHOWN).join(", ")}). Try again once Obsidian has indexed the vault.`);
+    }
+    return notes;
+  }
+
+  /** Reports a use and answers true. */
+  function blocked(dictionary: Dictionary, notes: readonly MetadataEntry[]): boolean {
+    const usage = valueUsage(dictionary, route.propertyId, route.optionId, notes, parseYaml);
+    if (isUsed(usage)) removeStatus.setText(usedMessage(usage));
+    return isUsed(usage);
+  }
+
+  remove.addEventListener("click", async () => {
+    if (remove.disabled) return;
+    if (busy) {
+      removeStatus.setText("A change is already being saved.");
+      return;
+    }
+    busy = true;
+    remove.disabled = true;
+    try {
+      if (blocked(context.snapshot().payload, await scanAll())) return;
+      removeStatus.setText("");
+      const current = find()!.option;
+      if (!await confirmDelete(context.app, `Delete value "${current.label || current.value || "New value"}"?`,
+        "No note or schema uses it. It is removed from the dictionary.", context.signal)) return;
+      // Notes and the dictionary may have changed while the question was open.
+      const notes = await scanAll();
+      removeStatus.setText("");
+      const deleted = await context.update((latest) => blocked(latest, notes)
+        ? undefined : removeOption(latest, route.propertyId, route.optionId));
+      if (!deleted) return;
+      context.forget();
+      context.go({ page: "property", id: route.propertyId, from: route.from });
+    } catch (error) {
+      if (!context.signal.aborted) removeStatus.setText(error instanceof Error ? error.message : String(error));
+    } finally {
+      busy = false;
+      remove.disabled = false;
+      if (!context.signal.aborted) remove.focus();
     }
   });
 }

@@ -1,5 +1,7 @@
 import type { Dictionary, ObjectDefinition, PropertyDefinition, PropertyUsage } from "../domain/Model";
+import { removeObject } from "../domain/Delete";
 import { effectiveSchema } from "../domain/Schema";
+import { confirmDelete } from "./Confirm";
 import { renderDraft } from "./Draft";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
@@ -249,6 +251,36 @@ export function renderObjectPage(
       templateStatus.setText(message(error));
     } finally {
       saveTemplate.disabled = false;
+    }
+  });
+
+  const remove = container.createEl("button", {
+    text: "Delete object", cls: "mod-warning", attr: { type: "button" },
+  });
+  const removeStatus = container.createDiv({ attr: { role: "status" } });
+  remove.addEventListener("click", async () => {
+    if (remove.disabled) return;
+    remove.disabled = true;
+    removeStatus.setText("");
+    try {
+      const confirmed = await confirmDelete(context.app, `Delete object "${find()!.name}"?`,
+        "The object and its template are removed from the dictionary. Notes and properties are not changed.",
+        context.signal);
+      if (!confirmed) return;
+      if (busy) throw new Error("A change is already being saved.");
+      busy = true;
+      try {
+        await context.update((latest) => removeObject(latest, route.id));
+      } finally {
+        busy = false;
+      }
+      context.forget();
+      context.go({ page: "objects" });
+    } catch (error) {
+      removeStatus.setText(message(error));
+    } finally {
+      remove.disabled = false;
+      if (!context.signal.aborted) remove.focus();
     }
   });
 }

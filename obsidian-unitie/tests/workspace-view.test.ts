@@ -4,11 +4,20 @@ import type { Store } from "../src/platform/Store";
 import { UnitieWorkspace } from "../src/ui/Workspace";
 import { ElementStub } from "./helpers/dom";
 
+const modals = vi.hoisted(() => [] as any[]);
+
 vi.mock("obsidian", () => ({
   normalizePath: (path: string) => path,
   setIcon: () => {},
+  parseYaml: JSON.parse,
   Notice: class {},
-  Modal: class {},
+  Modal: class {
+    contentEl = new ElementStub();
+    titleEl = new ElementStub();
+    constructor() { modals.push(this); }
+    open(this: any) { this.onOpen(); }
+    close(this: any) { this.onClose(); }
+  },
   FuzzySuggestModal: class {},
   ItemView: class {},
 }));
@@ -27,7 +36,7 @@ describe("workspace view", () => {
     load.mockReset().mockResolvedValue(snapshot);
     commit.mockReset().mockImplementation(async (_base, payload) => ({ revision: 1, payload }));
     const store = { load, commit } as unknown as Store<Dictionary>;
-    view = new UnitieWorkspace({} as never, () => store, {} as never);
+    view = new UnitieWorkspace({} as never, () => store, { vault: { getMarkdownFiles: () => [] } } as never);
     root = new ElementStub();
     (view as unknown as { contentEl: unknown }).contentEl = root;
   });
@@ -86,6 +95,21 @@ describe("workspace view", () => {
     actions()[0].fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Queued"));
     expect(root.texts()).toContain("Saved.");
+  });
+
+  it("drops the draft of a deleted value", async () => {
+    load.mockResolvedValue(withValue);
+    await view.onOpen();
+    await view.showProperty("s", "a");
+    root.field("Label").value = "Half typed";
+    root.field("Label").fire("input");
+    root.button("Delete value").fire("click");
+    await vi.waitFor(() => expect(modals).toHaveLength(1));
+    modals[0].contentEl.button("Delete").fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Status"));
+    expect(commit.mock.calls[0][1].properties[0].options).toEqual([]);
+    await view.showProperty("s", "a");
+    expect(root.field("Label").value).toBe("Planned");
   });
 
   it("restores a list's filter, scroll and focused row", async () => {

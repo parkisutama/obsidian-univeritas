@@ -146,3 +146,20 @@ export function renderIconPicker(container: HTMLElement, app: App, current: stri
 
 - [ ] **Step 1:** Write failing tests for the above, including: pick swatch then header Save stores `"blue"`; `No color` stores no colour; untouched unknown colour and icon survive Save; the property Settings guard for `Add option` also sees an icon change.
 - [ ] **Step 2:** `pnpm test` — FAIL. **Step 3:** implement. **Step 4:** typecheck, test, build pass. **Step 5:** tick T34 in `tasks/todo.md`, commit `feat(unitie): add icon and colour pickers`.
+
+### Task 7: Delete objects and unused values (T35)
+
+- Object page: a `Delete object` button (not the primary action) asks for confirmation naming the object, then removes the object and its templates in one save and goes to the Objects list. Notes and properties are never touched. The base schema cannot be deleted.
+- Value page: a `Delete value` button. It scans note frontmatter first. A value is used if any note holds it under the property's key (case-insensitive key; scalar or list item), any schema usage has it as `defaultOption` or `defaultValue`, or any template frontmatter sets it. Used: nothing is deleted; the page says where (up to 5 note paths, object names) and suggests `Archived`. Unused: confirm, delete in one save, return to the property page. A failed or incomplete scan deletes nothing.
+- A pure function in `src/domain/` decides usage and is tested on its own; deleting also drops any draft for the removed object or value.
+
+### Task 8: Deferred shortcomings (T36)
+
+- Enter in a text input on the property and value pages saves, same as header `Save`.
+- `New property`, `Add property` and `Edit usage` have a `Cancel` that closes the form and refocuses the trigger.
+- With no properties defined, `Add property` explains it and links to Properties.
+- `Export package` writes to its own read-only box under Export with a `Copy` button; the Import box is never overwritten; status messages clear when the input changes.
+- The Create note preview scrolls into view; header buttons are disabled while their work runs and focus is kept.
+- Opening a page afresh starts at the top; scroll is restored only when returning by breadcrumb.
+- Custom colour: black can be picked; swatches stay visible in forced-colours mode.
+- Drafts survive closing the Unitie tab (kept on the plugin instance for the session) and also cover the object form, new-property form, usage form and `New value` box.

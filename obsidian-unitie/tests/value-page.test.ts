@@ -3,9 +3,10 @@ import { emptyDictionary, type Dictionary } from "../src/domain/Model";
 import type { PageMemory } from "../src/ui/routes";
 import { renderValuePage } from "../src/ui/ValuePage";
 import { fakeContext } from "./helpers/context";
-import { FuzzySuggestModal } from "./helpers/obsidian";
+import { FuzzySuggestModal, Modal, TFile } from "./helpers/obsidian";
 
 vi.mock("obsidian", () => import("./helpers/obsidian"));
+
 
 const dictionary: Dictionary = {
   ...emptyDictionary(),
@@ -167,5 +168,137 @@ describe("value page", () => {
     again.run("Save");
     await vi.waitFor(() => expect(again.root.texts()).toContain("Saved."));
     expect(memory.draft).toBeUndefined();
+  });
+});
+
+/** A vault holding these notes; `null` stands for a note Obsidian has not indexed. */
+function vault(notes: Record<string, Record<string, unknown> | null>) {
+  const files = Object.keys(notes).map((path) => Object.assign(new TFile(), { path, extension: "md" }));
+  return {
+    vault: { getMarkdownFiles: () => files, getAbstractFileByPath: (path: string) => files.find((file) => file.path === path) },
+    metadataCache: { getFileCache: ({ path }: { path: string }) => notes[path] && { frontmatter: notes[path] } },
+  };
+}
+
+describe("deleting a value", () => {
+  function setup(notes: Record<string, Record<string, unknown> | null> = {}, payload = dictionary) {
+    const page = render("a", payload);
+    Object.assign(page.context.app, vault(notes));
+    Modal.last = undefined;
+    const press = () => page.root.button("Delete value").fire("click");
+    const asked = () => vi.waitFor(() => expect(Modal.last?.isOpen).toBe(true));
+    const answer = (text: string) => Modal.last!.contentEl.button(text).fire("click");
+    const text = () => page.root.texts().join(" | ");
+    return { ...page, press, asked, answer, text };
+  }
+
+  it("asks first with Cancel focused, and Cancel deletes nothing", async () => {
+    const page = setup({ "a.md": { status: "done" } });
+    page.press();
+    await page.asked();
+    expect(Modal.last!.titleEl.text).toBe('Delete value "Planned"?');
+    expect(Modal.last!.contentEl.button("Cancel").focused).toBe(true);
+    page.answer("Cancel");
+    await vi.waitFor(() => expect(page.root.button("Delete value").disabled).toBe(false));
+    expect(page.update).not.toHaveBeenCalled();
+    expect(page.save).not.toHaveBeenCalled();
+    expect(page.root.button("Delete value").focused).toBe(true);
+  });
+
+  it("deletes nothing when the dialog is closed without an answer", async () => {
+    const page = setup();
+    page.press();
+    await page.asked();
+    Modal.last!.close();
+    await vi.waitFor(() => expect(page.root.button("Delete value").disabled).toBe(false));
+    expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("deletes an unused value in one save, drops the draft and returns to the property", async () => {
+    const page = setup();
+    page.press();
+    await page.asked();
+    page.answer("Delete");
+    await vi.waitFor(() => expect(page.go).toHaveBeenCalledWith({ page: "property", id: "s", from: undefined }));
+    expect(page.save).toHaveBeenCalledOnce();
+    expect(page.payload().properties[0].options).toEqual([]);
+    expect(page.forget).toHaveBeenCalledOnce();
+  });
+
+  it("says where a used value is and does not ask", async () => {
+    const notes = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`n${n}.md`, { Status: ["planned"] }]));
+    const used = { ...dictionary, objects: [{ ...dictionary.objects[0], properties: [{ ref: "s", defaultOption: "a" }] }] };
+    const page = setup(notes, used);
+    page.press();
+    await vi.waitFor(() => expect(page.text()).toContain("Not deleted"));
+    expect(page.text()).toContain("n1.md, n2.md, n3.md, n4.md, n5.md and 2 more");
+    expect(page.text()).not.toContain("n6.md");
+    expect(page.text()).toContain("Objects: Project");
+    expect(page.text()).toContain("Archived");
+    expect(Modal.last).toBeUndefined();
+    expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing when the scan fails", async () => {
+    const page = setup();
+    Object.assign(page.context.app, { vault: { getMarkdownFiles: () => { throw new Error("Cannot list notes."); } } });
+    page.press();
+    await vi.waitFor(() => expect(page.text()).toContain("Cannot list notes."));
+    expect(Modal.last).toBeUndefined();
+    expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing while a note is not indexed", async () => {
+    const page = setup({ "new.md": null });
+    page.press();
+    await vi.waitFor(() => expect(page.text()).toContain("Not deleted"));
+    expect(page.text()).toContain("new.md");
+    expect(Modal.last).toBeUndefined();
+    expect(page.save).not.toHaveBeenCalled();
+  });
+
+  it("scans again after the answer, so a note that took the value meanwhile keeps it", async () => {
+    const notes: Record<string, Record<string, unknown>> = { "a.md": {} };
+    const page = setup(notes);
+    page.press();
+    await page.asked();
+    notes["a.md"] = { status: "planned" };
+    page.answer("Delete");
+    await vi.waitFor(() => expect(page.text()).toContain("a.md"));
+    expect(page.save).not.toHaveBeenCalled();
+    expect(page.go).not.toHaveBeenCalled();
+  });
+
+  it("checks the stored dictionary again at the moment of deleting", async () => {
+    const page = setup();
+    page.press();
+    await page.asked();
+    page.replace({ ...dictionary, objects: [{ ...dictionary.objects[0], properties: [{ ref: "s", defaultOption: "a" }] }] });
+    page.answer("Delete");
+    await vi.waitFor(() => expect(page.text()).toContain("Objects: Project"));
+    expect(page.save).not.toHaveBeenCalled();
+    expect(page.go).not.toHaveBeenCalled();
+  });
+
+  it("stays on the page when the save is stale", async () => {
+    const page = setup();
+    page.save.mockRejectedValueOnce(new Error("Storage changed."));
+    page.press();
+    await page.asked();
+    page.answer("Delete");
+    await vi.waitFor(() => expect(page.text()).toContain("Storage changed."));
+    expect(page.payload().properties[0].options).toHaveLength(1);
+    expect(page.forget).not.toHaveBeenCalled();
+    expect(page.go).not.toHaveBeenCalled();
+  });
+
+  it("closes the dialog and deletes nothing when the page is left", async () => {
+    const page = setup();
+    page.press();
+    await page.asked();
+    page.leave();
+    expect(Modal.last!.isOpen).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(page.save).not.toHaveBeenCalled();
   });
 });

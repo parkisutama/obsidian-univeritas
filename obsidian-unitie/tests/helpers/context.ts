@@ -9,8 +9,19 @@ export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
   const actions = new Map<string, () => void>();
   const save = vi.fn(async (candidate: Dictionary) => { payload = parseDictionary(candidate); });
   const go = vi.fn();
+  // What the store holds; a test changes it to stand in for another writer.
+  const replace = (next: Dictionary): void => { payload = next; };
+  const update = vi.fn(async (change: (latest: Dictionary) => Dictionary | undefined) => {
+    const candidate = change(payload);
+    if (!candidate) return false;
+    await save(candidate);
+    return true;
+  });
+  const forget = vi.fn();
+  const left = new AbortController();
   const context: PageContext = {
     app: {} as PageContext["app"],
+    update, forget, signal: left.signal,
     snapshot: () => ({ formatVersion: 1, revisionId: "1", parentRevisionId: null, payload }),
     save, go,
     memory: () => memory,
@@ -22,7 +33,7 @@ export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
   const root = new ElementStub();
   const header = new ElementStub();
   return {
-    context, save, go, memory, actions, root, header,
+    context, save, update, forget, replace, leave: () => left.abort(), go, memory, actions, root, header,
     element: root as unknown as HTMLElement,
     payload: () => payload,
     run: (text: string) => actions.get(text)!(),
