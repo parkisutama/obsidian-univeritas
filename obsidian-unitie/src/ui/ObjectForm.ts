@@ -40,6 +40,7 @@ export function renderObjectForm(
   const status = form.createDiv({ attr: { role: "status", "aria-live": "polite" } });
 
   cancel.addEventListener("click", () => {
+    if (submit.disabled) return;
     form.reset();
     // Inputs are populated through value so reset to the captured starting state explicitly.
     name.value = initial?.name ?? "";

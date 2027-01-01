@@ -74,6 +74,28 @@ describe("object form", () => {
     expect(form.find("marker-key")!.value).toBe("kind");
   });
 
+  it("ignores Cancel while a save is in flight", async () => {
+    const root = new ElementStub();
+    let finish = () => {};
+    const save = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const cancelled = vi.fn();
+    renderObjectForm(root as unknown as HTMLElement, undefined, [], save, cancelled);
+    const form = root.children[0];
+    form.find("name")!.value = "Task";
+    form.find("marker-value")!.value = "task";
+    form.find("marker-key")!.value = "type";
+    const submitted = form.listeners.get("submit")!({ preventDefault() {} });
+
+    form.findButton("Cancel")!.listeners.get("click")!({ preventDefault() {} });
+
+    expect(cancelled).not.toHaveBeenCalled();
+    expect(form.find("name")!.value).toBe("Task");
+    finish();
+    await submitted;
+    form.findButton("Cancel")!.listeners.get("click")!({ preventDefault() {} });
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
   it("saves a new object with its configured marker and guidance", async () => {
     const root = new ElementStub();
     const save = vi.fn(async () => {});

@@ -26,6 +26,7 @@ export function renderExchange(
   exportButton.addEventListener("click", () => {
     output.value = exportPackage(snapshot.payload, selection.value ? [selection.value] : undefined);
     review.empty();
+    status.setText("Package written to the box under Import.");
   });
   reviewButton.addEventListener("click", () => {
     review.empty();

@@ -126,3 +126,23 @@ export function renderOverviewPage(container: HTMLElement, context: PageContext)
 
 - [ ] **Step 1:** Update tests first: Data quality header action `Scan vault`; Documentation action `Generate`; Create note action `Preview note`, with `Create note` staying next to the preview; Packages shows headings `Export` and `Import`, no header action, `Export package` under Export, and textarea, `Review import`, `Apply package`, `Cancel import` under Import, actions above the dictionary previews. Create note with no objects shows `Create an object first.` and a button to `{page:"objects"}`.
 - [ ] **Step 2:** `pnpm test` — FAIL. **Step 3:** implement. **Step 4:** typecheck, test, build pass. **Step 5:** commit `feat(unitie): give the remaining pages the shared header`.
+
+### Task 6: Icon and colour pickers
+
+**Files:** Create `src/ui/ColorPicker.ts`, `src/ui/IconPicker.ts`, `tests/color-picker.test.ts`, `tests/icon-picker.test.ts`. Modify `src/ui/PropertyPage.ts`, `ValuePage.ts`, `Dictionary.ts`, `styles.css`, their tests; also `Exchange.ts` and `ObjectForm.ts` for the two carried fixes.
+
+**Interfaces — Produces:**
+
+```ts
+// Values stay what they are today: colour = CSS colour string, icon = Lucide icon id. "" = none.
+export function renderColorPicker(container: HTMLElement, current: string, onChange: (color: string) => void): { readonly value: string };
+export function renderIconPicker(container: HTMLElement, app: App, current: string, onChange: (icon: string) => void): { readonly value: string };
+```
+
+- Colour: a group of `<button>` swatches for `red, orange, yellow, green, cyan, blue, purple, pink` (each named by its `title`, the chosen one `aria-pressed="true"`), a `No color` button, and a native `<input type="color">` labelled `Custom colour`. A stored value outside the swatches (for example `teal` or `#336699`) is kept and shown as text until the user picks another.
+- Icon: a button showing the icon (via `setIcon`) and its id, or `Choose icon`; it opens a `FuzzySuggestModal` over `getIconIds()` whose suggestions draw the icon beside its name (`lucide-` prefix hidden, stored id as Obsidian accepts it); a `Remove icon` button when one is set. An unknown stored id is kept and shown as text.
+- Use them on the value page (colour and icon) and under Settings on the property page (icon). The value preview and the value rows on the property page show the colour dot and icon; property rows on the Properties list show the property icon. Saving stays as today (header `Save`); the pickers only change the pending field.
+- Carried: after `Export package`, the status reads `Package written to the box under Import.`; `ObjectForm` Cancel does nothing while a save is in flight.
+
+- [ ] **Step 1:** Write failing tests for the above, including: pick swatch then header Save stores `"blue"`; `No color` stores no colour; untouched unknown colour and icon survive Save; the property Settings guard for `Add option` also sees an icon change.
+- [ ] **Step 2:** `pnpm test` — FAIL. **Step 3:** implement. **Step 4:** typecheck, test, build pass. **Step 5:** tick T34 in `tasks/todo.md`, commit `feat(unitie): add icon and colour pickers`.

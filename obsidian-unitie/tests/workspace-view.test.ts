@@ -9,6 +9,7 @@ vi.mock("obsidian", () => ({
   setIcon: () => {},
   Notice: class {},
   Modal: class {},
+  FuzzySuggestModal: class {},
   ItemView: class {},
 }));
 

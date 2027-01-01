@@ -101,6 +101,7 @@ export class UnitieWorkspace extends ItemView {
     const memory = this.memoryOf(this.route);
     const current = (): boolean => version === this.renderVersion;
     return {
+      app: this.host,
       snapshot: () => snapshot,
       save: async (candidate) => {
         snapshot = await store.commit(snapshot, candidate);

@@ -3,6 +3,9 @@ import { emptyDictionary, type Dictionary, type PropertyDefinition } from "../sr
 import type { PageMemory, Route } from "../src/ui/routes";
 import { renderPropertyPage } from "../src/ui/PropertyPage";
 import { fakeContext } from "./helpers/context";
+import { FuzzySuggestModal } from "./helpers/obsidian";
+
+vi.mock("obsidian", () => import("./helpers/obsidian"));
 
 const status: PropertyDefinition = {
   id: "s", key: "status", label: "Status", description: "Old.", storage: "text", editor: "select",
@@ -20,10 +23,16 @@ function render(payload = dictionary, memory: PageMemory = {}, id = "s") {
   return { ...page, rows, addForm, moves };
 }
 
+function chooseIcon(root: ReturnType<typeof render>["root"], id: string): void {
+  root.button("Choose icon").fire("click");
+  FuzzySuggestModal.last!.onChooseItem(id);
+}
+
 describe("property page", () => {
   it("lists values as rows that open the value page", () => {
     const { rows, root, go, memory } = render();
-    expect(root.all().some((element) => element.tag === "fieldset")).toBe(false);
+    const values = root.all().find((element) => element.classes.includes("unitie-values"))!;
+    expect(values.all().some((element) => element.tag === "fieldset")).toBe(false);
     rows()[1].fire("click");
     expect(go).toHaveBeenCalledWith({ page: "value", propertyId: "s", optionId: "b", from });
     expect(memory.focus).toBe("b");
@@ -53,8 +62,9 @@ describe("property page", () => {
     expect(details.children[0].text).toBe("Settings");
     expect(details.field("Description").value).toBe("Old.");
     const typed = { "Display label": " Stage ", Description: "Stage of the work.", Guidance: "Keep current.",
-      Icon: "flag", "Storage type": "list", Editor: "multi-select" };
+      "Storage type": "list", Editor: "multi-select" };
     for (const [label, value] of Object.entries(typed)) root.field(label).value = value;
+    chooseIcon(root, "flag");
     run("Save");
     await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
     expect(payload().properties[0]).toMatchObject({
@@ -94,7 +104,7 @@ describe("property page", () => {
 
   it.each([
     ["Display label", "Stage"], ["Description", "New."], ["Guidance", "Keep current."],
-    ["Icon", "flag"], ["Storage type", "list"], ["Editor", "multi-select"],
+    ["Storage type", "list"], ["Editor", "multi-select"],
   ])("refuses to add a value while %s is unsaved, keeping both texts", async (field, typed) => {
     const { root, addForm, save, go } = render();
     root.field(field).value = typed;
@@ -105,6 +115,33 @@ describe("property page", () => {
     expect(root.field("New value").value).toBe("blocked");
     expect(save).not.toHaveBeenCalled();
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it("refuses to add a value while the icon is unsaved", async () => {
+    const { root, addForm, save, go } = render();
+    chooseIcon(root, "flag");
+    root.field("New value").value = "blocked";
+    addForm().fire("submit");
+    await vi.waitFor(() => expect(root.texts()).toContain("Save or discard your settings changes before adding a value."));
+    expect(root.button("flag")).toBeDefined();
+    expect(save).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unknown icon that was not touched", async () => {
+    const { root, run, payload } = render({ ...dictionary, properties: [{ ...status, icon: "no-such-icon" }] });
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
+    expect(payload().properties[0].icon).toBe("no-such-icon");
+  });
+
+  it("shows each value's colour dot and icon in its row", () => {
+    const { rows } = render({ ...dictionary, properties: [{ ...status,
+      options: [{ id: "a", value: "planned", color: "#336699", icon: "flag" }, { id: "b", value: "done" }] }] });
+    const marks = (row: number) => rows()[row].all();
+    expect(marks(0).find((element) => element.classes.includes("unitie-dot"))!.style.backgroundColor).toBe("#336699");
+    expect(marks(0).find((element) => element.classes.includes("unitie-icon"))!.dataset.icon).toBe("flag");
+    expect(marks(1).some((element) => element.classes.includes("unitie-dot") || element.classes.includes("unitie-icon"))).toBe(false);
   });
 
   it("adds a value once the settings are saved", async () => {

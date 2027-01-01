@@ -1,5 +1,7 @@
 .unitie-view .unitie-option-preview {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
   border: 2px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
   padding: 0.15em 0.45em;
@@ -356,4 +358,70 @@
   width: 100%;
   max-width: 40rem;
   margin-bottom: var(--size-4-2);
+}
+
+.unitie-view fieldset.unitie-picker {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.unitie-view button.unitie-swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.unitie-view button.unitie-swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 4px var(--text-normal);
+}
+
+.unitie-view .unitie-picker button[aria-pressed="true"]:not(.unitie-swatch) {
+  color: var(--text-accent);
+}
+
+.unitie-view .unitie-picker :is(button, input):focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 4px;
+}
+
+.unitie-view .unitie-picker label {
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+}
+
+.unitie-view .unitie-picker label > input[type="color"] {
+  width: 3rem;
+}
+
+.unitie-view .unitie-icon-button {
+  gap: var(--size-4-2);
+}
+
+.unitie-view .unitie-dot {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+.unitie-view .unitie-icon {
+  display: flex;
+  flex: none;
+}
+
+.unitie-icon-suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.unitie-icon-suggestion .unitie-icon {
+  display: flex;
 }

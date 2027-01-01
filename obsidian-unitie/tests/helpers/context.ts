@@ -10,6 +10,7 @@ export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
   const save = vi.fn(async (candidate: Dictionary) => { payload = parseDictionary(candidate); });
   const go = vi.fn();
   const context: PageContext = {
+    app: {} as PageContext["app"],
     snapshot: () => ({ formatVersion: 1, revisionId: "1", parentRevisionId: null, payload }),
     save, go,
     memory: () => memory,

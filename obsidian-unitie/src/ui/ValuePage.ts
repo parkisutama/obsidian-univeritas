@@ -1,6 +1,8 @@
 import { usedBy } from "../domain/Dictionary";
 import type { ValueOption } from "../domain/Model";
 import { updateProperty } from "../domain/Options";
+import { colorBorder, renderColorDot, renderColorPicker } from "./ColorPicker";
+import { renderIcon, renderIconPicker } from "./IconPicker";
 import type { PageContext, Route } from "./routes";
 
 const TEXT_FIELDS = ["guidance", "label", "description", "color", "icon"] as const;
@@ -34,20 +36,20 @@ export function renderValuePage(
   stored.readOnly = true;
   const label = field("Label", "input", option.label);
   const description = field("Description", "textarea", option.description);
-  const color = field("Color", "input", option.color);
-  const icon = field("Icon", "input", option.icon);
+  const color = renderColorPicker(fields, option.color ?? "", () => renderPreview());
+  const icon = renderIconPicker(fields, context.app, option.icon ?? "", () => renderPreview());
   const archived = fields.createEl("label", { text: "Archived" }).createEl("input", { attr: { type: "checkbox" } });
   archived.checked = option.archived ?? false;
 
   const preview = container.createEl("p").createSpan({ cls: "unitie-option-preview" });
   function renderPreview(): void {
-    preview.setText(label.value || option.value || "Preview");
-    // An unknown color is ignored by the browser, so clear the previous one first.
-    preview.style.borderColor = "";
-    preview.style.borderColor = color.value;
+    preview.empty();
+    if (color.value) renderColorDot(preview, color.value);
+    if (icon.value) renderIcon(preview, icon.value);
+    preview.createSpan({ text: label.value || option.value || "Preview" });
+    colorBorder(preview, color.value);
   }
   label.addEventListener("input", renderPreview);
-  color.addEventListener("input", renderPreview);
   renderPreview();
 
   const users = usedBy(context.snapshot().payload, property.id);
@@ -66,7 +68,7 @@ export function renderValuePage(
       const updated: { -readonly [K in keyof ValueOption]: ValueOption[K] } = { ...current.option };
       const typed: Record<(typeof TEXT_FIELDS)[number], string> = {
         guidance: guidance.value, label: label.value.trim(), description: description.value.trim(),
-        color: color.value.trim(), icon: icon.value.trim(),
+        color: color.value, icon: icon.value,
       };
       // An empty field is left out rather than stored as "".
       for (const key of TEXT_FIELDS) {

@@ -1,6 +1,8 @@
 import { usedBy } from "../domain/Dictionary";
 import type { PropertyDefinition, ValueOption } from "../domain/Model";
 import { moveOption, updateProperty } from "../domain/Options";
+import { renderColorDot } from "./ColorPicker";
+import { renderIcon, renderIconPicker } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext, Route } from "./routes";
 
@@ -39,8 +41,7 @@ export function renderPropertyPage(
   description.value = property.description ?? "";
   const guidance = fields.createEl("label", { text: "Guidance" }).createEl("textarea");
   guidance.value = property.guidance ?? "";
-  const icon = fields.createEl("label", { text: "Icon" }).createEl("input");
-  icon.value = property.icon ?? "";
+  const icon = renderIconPicker(fields, context.app, property.icon ?? "", () => {});
   const storage = fields.createEl("label", { text: "Storage type" }).createEl("select");
   for (const type of STORAGE_TYPES) storage.createEl("option", { value: type, text: type });
   storage.value = property.storage;
@@ -100,6 +101,10 @@ export function renderPropertyPage(
       const row = renderRow(list, {
         title: name, description: option.description || option.guidance,
         badge: option.archived ? "Archived" : undefined, id: option.id, onOpen: () => open(option.id),
+        mark: (button) => {
+          if (option.color) renderColorDot(button, option.color);
+          if (option.icon) renderIcon(button, option.icon);
+        },
       });
       const moves = ([-1, 1] as const).map((step) => {
         const text = step === -1 ? "Move up" : "Move down";
@@ -141,7 +146,7 @@ export function renderPropertyPage(
         ...stored, label: label.value.trim(),
         storage: storage.value as PropertyDefinition["storage"], editor: editor.value as PropertyDefinition["editor"],
       };
-      const typed = { description: description.value.trim(), guidance: guidance.value, icon: icon.value.trim() };
+      const typed = { description: description.value.trim(), guidance: guidance.value, icon: icon.value };
       // An empty field is left out rather than stored as "".
       for (const key of TEXT_FIELDS) {
         if (typed[key]) updated[key] = typed[key];

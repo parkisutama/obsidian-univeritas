@@ -42,6 +42,12 @@ describe("package page", () => {
     expect(section("Import").field("Unitie package JSON").value).toBe(exportPackage(local));
   });
 
+  it("says where the export was written", () => {
+    const { root, section } = render();
+    section("Export").button("Export package").fire("click");
+    expect(root.texts()).toContain("Package written to the box under Import.");
+  });
+
   it("puts Apply and Cancel above the previews, applying the chosen definition", async () => {
     const { root, commit, section, review } = render();
     review(exportPackage(incoming));

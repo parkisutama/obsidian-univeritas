@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const obsidian = vi.hoisted(() => ({
   normalizePath: (path: string) => path,
   Notice: class {},
+  FuzzySuggestModal: class {},
   ItemView: class {},
   Plugin: class {
     app: unknown;

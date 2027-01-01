@@ -1,5 +1,6 @@
 import { addProperty, searchProperties, usedBy } from "../domain/Dictionary";
 import type { Dictionary, PropertyDefinition } from "../domain/Model";
+import { renderIcon } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext } from "./routes";
 
@@ -42,6 +43,7 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
       const row = renderRow(list, {
         title: `${property.label} (${property.key})`, description: details(dictionary, property),
         id: property.id, onOpen: () => open(property.id),
+        mark: (button) => { if (property.icon) renderIcon(button, property.icon); },
       });
       if (restore === property.id) row.focus({ preventScroll: true });
     }

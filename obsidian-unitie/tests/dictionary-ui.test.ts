@@ -4,6 +4,8 @@ import type { PageMemory } from "../src/ui/routes";
 import { renderDictionary } from "../src/ui/Dictionary";
 import { fakeContext } from "./helpers/context";
 
+vi.mock("obsidian", () => import("./helpers/obsidian"));
+
 const status = {
   id: "s", key: "status", label: "Status", guidance: "Stage of the work.", storage: "text" as const, editor: "select" as const,
   options: [
@@ -42,6 +44,12 @@ describe("properties page", () => {
     expect(texts).toContain("No description yet.");
     expect(texts).toContain("No objects use this property.");
     expect(texts.some((text) => text.startsWith("Values:"))).toBe(false);
+  });
+
+  it("shows a property's icon in its row", () => {
+    const { rows } = render({ ...emptyDictionary(), properties: [{ ...due, icon: "clock" }, { ...status, options: [] }] });
+    expect(rows().map((row) => row.all().find((element) => element.classes.includes("unitie-icon"))?.dataset.icon))
+      .toEqual(["clock", undefined]);
   });
 
   it("opens a property and remembers the row", () => {

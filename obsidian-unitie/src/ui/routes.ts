@@ -1,3 +1,4 @@
+import type { App } from "obsidian";
 import type { Dictionary } from "../domain/Model";
 import type { Snapshot } from "../platform/Store";
 
@@ -12,6 +13,7 @@ export interface Crumb { readonly label: string; readonly route: Route }
 export interface PageMemory { query?: string; focus?: string; scroll?: number }
 
 export interface PageContext {
+  readonly app: App;
   snapshot(): Snapshot<Dictionary>;
   /** Commits the candidate; snapshot() returns the result afterwards. */
   save(candidate: Dictionary): Promise<void>;
