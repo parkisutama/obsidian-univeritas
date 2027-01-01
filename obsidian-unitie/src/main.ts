@@ -1,40 +1,101 @@
-import { Notice, Plugin } from "obsidian";
+import { MarkdownView, Notice, Plugin, type App } from "obsidian";
 import { createValueDecorator, setPropertyValue } from "./ui/PropertyValues";
-import { UnitieWorkspace, WORKSPACE_TYPE } from "./ui/Workspace";
-import type { PageMemory } from "./ui/routes";
+import { UnitieSettings } from "./ui/Settings";
+import { openObjectLinkPicker } from "./ui/ObjectLinkPicker";
+import { registerObjectTrigger } from "./ui/ObjectTrigger";
 
-import { parseDictionary, type Dictionary } from "./domain/Model";
+import { emptyDictionary, parseDictionary, type Dictionary } from "./domain/Model";
 import { createObsidianStoreIO } from "./platform/ObsidianStoreIO";
 import { Store } from "./platform/Store";
+import { createMetadataApi, type UnitieMetadataApiV1 } from "./platform/MetadataApi";
+
+// Obsidian exposes registration publicly, but not programmatic navigation to a settings tab.
+type SettingsNavigator = {
+  open?(): void;
+  openTabById?(id: string): void;
+  close?(): void;
+};
+
+function settingsOf(app: App): SettingsNavigator | undefined {
+  return (app as App & { setting?: SettingsNavigator }).setting;
+}
 
 export default class UnitiePlugin extends Plugin {
-  private openingWorkspace?: Promise<void>;
+  private metadata?: ReturnType<typeof createMetadataApi>;
+
+  get api(): UnitieMetadataApiV1 | undefined {
+    return this.metadata?.api;
+  }
 
   private store?: Store<Dictionary>;
+  private objectDictionary?: Dictionary;
+  private objectRead = 0;
   private values?: ReturnType<typeof createValueDecorator>;
-  /** Per page, for this session: unsaved typing outlives the tab. */
-  private readonly memories = new Map<string, PageMemory>();
 
   onload(): void {
-    this.registerView(WORKSPACE_TYPE, (leaf) => new UnitieWorkspace(leaf, () => this.getStore(), this.app, this.manifest.dir, this.memories));
+    const metadata = this.metadata = createMetadataApi(() => this.readDictionary());
+    this.register(() => {
+      this.metadata = undefined;
+      metadata.dispose();
+      this.app.workspace.trigger?.("unitie:metadata-api-changed");
+    });
+    const settings = new UnitieSettings(this, () => this.getStore(), () => settingsOf(this.app)?.close?.());
+    this.addSettingTab(settings);
+    this.register(() => settings.hide());
     this.registerObsidianProtocolHandler("unitie", async (params) => {
-      await this.openWorkspace();
-      const view = this.app.workspace.getLeavesOfType(WORKSPACE_TYPE)[0]?.view;
-      if (view instanceof UnitieWorkspace && params.property) {
-        await view.showProperty(params.property, params.option);
+      if (this.openSettings() && params.property) {
+        await settings.showProperty(params.property, params.option);
       }
     });
     this.addCommand({
       id: "open-unitie",
-      name: "Open Unitie",
-      callback: () => this.openWorkspace(),
+      name: "Open Unitie settings",
+      callback: () => { this.openSettings(); },
     });
     this.decorateProperties();
+    this.registerObjectTools();
+    void this.reloadObjects();
+    this.app.workspace.trigger?.("unitie:metadata-api-changed");
+  }
+
+  private registerObjectTools(): void {
+    const lifecycle = new AbortController();
+    this.addCommand({
+      id: "link-or-create-object",
+      name: "Link or create object",
+      editorCallback: (editor, view) => {
+        if (!(view instanceof MarkdownView)) return;
+        const dictionary = this.objectDictionary;
+        if (!dictionary?.objects.length) {
+          new Notice("Unitie: define an object in Settings first.");
+          return;
+        }
+        openObjectLinkPicker(this.app, dictionary, editor, view, undefined, undefined, lifecycle.signal);
+      },
+    });
+    registerObjectTrigger(this.app, () => this.objectDictionary ?? emptyDictionary(),
+      () => this.objectDictionary?.objectTrigger, lifecycle.signal);
+    this.register(() => {
+      lifecycle.abort();
+      this.objectRead++;
+      this.objectDictionary = undefined;
+    });
+  }
+
+  private async reloadObjects(): Promise<void> {
+    const read = ++this.objectRead;
+    const dictionary = await this.readDictionary().catch(() => undefined);
+    if (read === this.objectRead) this.objectDictionary = dictionary;
   }
 
   private decorateProperties(): void {
     const values = this.values = createValueDecorator(this.app, () => this.readDictionary());
     this.register(() => values.destroy());
+    this.addCommand({
+      id: "toggle-hidden-properties",
+      name: "Reveal or hide hidden properties",
+      callback: () => { values.toggleHiddenProperties(); },
+    });
     const { workspace } = this.app;
     for (const event of [
       workspace.on("layout-change", () => values.attach()),
@@ -68,7 +129,7 @@ export default class UnitiePlugin extends Plugin {
 
   onExternalSettingsChange(): void {
     this.store?.invalidate();
-    void this.values?.reload();
+    this.refreshMetadata();
   }
 
   private getStore(): Store<Dictionary> {
@@ -76,31 +137,24 @@ export default class UnitiePlugin extends Plugin {
     const io = createObsidianStoreIO<Dictionary>(this);
     return this.store = new Store({
       ...io,
-      // Every dictionary change is written here, so open notes follow it.
-      save: async (snapshot) => {
-        await io.save(snapshot);
-        void this.values?.reload();
-      },
+      onVerifiedWrite: () => this.refreshMetadata(),
     }, parseDictionary);
   }
 
-  private openWorkspace(): Promise<void> {
-    this.openingWorkspace ??= this.showWorkspace().finally(() => {
-      this.openingWorkspace = undefined;
-    });
-    return this.openingWorkspace;
+  private refreshMetadata(): void {
+    this.metadata?.changed();
+    void this.values?.reload();
+    void this.reloadObjects();
   }
 
-  private async showWorkspace(): Promise<void> {
-    const { workspace } = this.app;
-    const existingLeaf = workspace.getLeavesOfType(WORKSPACE_TYPE)[0];
-    if (existingLeaf) {
-      await workspace.revealLeaf(existingLeaf);
-      return;
+  private openSettings(): boolean {
+    const settings = settingsOf(this.app);
+    if (typeof settings?.open !== "function" || typeof settings.openTabById !== "function") {
+      new Notice("Open Settings → Unitie to configure the plugin.");
+      return false;
     }
-
-    const leaf = workspace.getLeaf("tab");
-    await leaf.setViewState({ type: WORKSPACE_TYPE, active: true });
-    await workspace.revealLeaf(leaf);
+    settings.open();
+    settings.openTabById(this.manifest.id);
+    return true;
   }
 }

@@ -75,6 +75,30 @@ describe("create note page", () => {
   });
 });
 
+describe("editor object creation", () => {
+  it("reports the completed file before opening it so the source editor can accept its link", async () => {
+    const page = fakeContext(dictionary);
+    const events: string[] = [];
+    const created = vi.fn((file: { path: string }) => events.push(`created:${file.path}`));
+    const app = {
+      vault: {},
+      fileManager: { getNewFileParent: () => ({ path: "/" }) },
+      workspace: { getLeaf: () => ({ openFile: async (file: { path: string }) => { events.push(`open:${file.path}`); } }) },
+    };
+    renderCreateDialog(page.element, app as never, dictionary, page.context,
+      { objectId: "p", onCreated: created, localPreview: true });
+    page.root.field("Note name").value = "Plan";
+    page.root.all().find((element) => element.tag === "form")!.fire("submit");
+    const create = page.root.button("Create note");
+    const choice = page.root.all().find((element) => element.attrs["aria-label"] === "Choose value for status")!;
+    choice.value = "schema";
+    choice.fire("input");
+    create.fire("click");
+    await vi.waitFor(() => expect(created).toHaveBeenCalled());
+    expect(events).toEqual(["created:Plan.md", "open:Plan.md"]);
+  });
+});
+
 describe("create note preview", () => {
   it("scrolls into view", () => {
     const { root, preview } = render();

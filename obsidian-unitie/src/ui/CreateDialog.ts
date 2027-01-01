@@ -1,4 +1,4 @@
-import { parseYaml, stringifyYaml, type App } from "obsidian";
+import { Modal, TFolder, parseYaml, stringifyYaml, type App, type TFile } from "obsidian";
 import { composeNote, ensuredProperties, ensureFrontmatter } from "../domain/Compose";
 import type { Dictionary, ObjectDefinition } from "../domain/Model";
 import { assertFree, createNote, noteTarget } from "../platform/CreateNote";
@@ -10,7 +10,8 @@ export function renderCreateDialog(
   container: HTMLElement,
   app: App,
   dictionary: Dictionary,
-  context: Pick<PageContext, "action" | "go" | "signal">,
+  context: Pick<PageContext, "action" | "go" | "signal" | "closeSettings">,
+  options: { objectId?: string; onCreated?: (file: TFile) => void; localPreview?: boolean } = {},
 ): void {
   if (!dictionary.objects.length) {
     container.createEl("p", { text: "Create an object first." });
@@ -51,8 +52,16 @@ export function renderCreateDialog(
   }
 
   function populateTemplate(): void {
-    const { file, problem } = source(dictionary.objects.find((entry) => entry.id === object.value));
-    notice.setText(problem ? `${problem} The Markdown template below is used instead.` : "");
+    const definition = dictionary.objects.find((entry) => entry.id === object.value);
+    const { file, problem } = source(definition);
+    const configuredFolder = definition?.outputFolder;
+    const folderItem = configuredFolder ? app.vault.getAbstractFileByPath(configuredFolder) : undefined;
+    const validFolder = !!configuredFolder && folderItem instanceof TFolder;
+    folder.value = validFolder ? configuredFolder : "";
+    const folderProblem = configuredFolder && !validFolder
+      ? `Configured folder ${configuredFolder} is unavailable. The note will use Obsidian's default location unless you choose another folder.`
+      : "";
+    notice.setText([problem ? `${problem} The Markdown template below is used instead.` : "", folderProblem].filter(Boolean).join(" "));
     templateField.hidden = !!file;
     template.value = dictionary.templates.find((entry) => entry.objectId === object.value)?.markdown ?? "";
   }
@@ -61,11 +70,19 @@ export function renderCreateDialog(
     populateTemplate();
   });
   // The first option is what the select shows before any change.
-  object.value = dictionary.objects[0].id;
+  object.value = dictionary.objects.some((entry) => entry.id === options.objectId)
+    ? options.objectId! : dictionary.objects[0].id;
   const confirm = form.createEl("div");
   const status = form.createDiv({ attr: { role: "status" } });
   populateTemplate();
   let creating = false;
+  const openCreated = async (file: TFile, differs: string[] = []): Promise<void> => {
+    options.onCreated?.(file);
+    confirm.empty();
+    status.setText(`Created ${file.path}.${differs.length ? ` Different from the defaults: ${differs.join("; ")}.` : ""}`);
+    await app.workspace.getLeaf("tab").openFile(file);
+    context.closeSettings?.();
+  };
   function previewTemplater(definition: ObjectDefinition, file: string, target: string): void {
     confirm.createEl("p", { text: `Note: ${target}` });
     confirm.createEl("p", { text: `Templater template: ${file}` });
@@ -116,13 +133,13 @@ export function renderCreateDialog(
       throw new Error(`${file.path} was created, but its properties could not be updated: ${
         error instanceof Error ? error.message : String(error)}`);
     }
-    confirm.empty();
-    status.setText(`Created ${file.path}.${differs.length ? ` Different from the defaults: ${differs.join("; ")}.` : ""}`);
-    await app.workspace.getLeaf("tab").openFile(file);
+    await openCreated(file, differs);
   }
 
   // The header button is outside the form; requestSubmit keeps the required-path check.
-  context.action("Preview note", () => form.requestSubmit());
+  if (options.localPreview) {
+    form.createEl("button", { text: "Preview note", attr: { type: "submit" } });
+  } else context.action("Preview note", () => form.requestSubmit());
   const yaml = { parse: parseYaml, stringify: stringifyYaml };
   form.addEventListener("input", () => confirm.empty());
   form.addEventListener("submit", (event) => {
@@ -178,9 +195,7 @@ export function renderCreateDialog(
         creating = true;
         try {
           const file = await createNote(app.vault, pathAtPreview, compose().markdown);
-          confirm.empty();
-          status.setText(`Created ${file.path}.`);
-          await app.workspace.getLeaf("tab").openFile(file);
+          await openCreated(file);
         } catch (error) {
           status.setText(error instanceof Error ? error.message : String(error));
         } finally {
@@ -192,4 +207,43 @@ export function renderCreateDialog(
       status.setText(error instanceof Error ? error.message : String(error));
     }
   });
+}
+
+/** Open the regular create preview in a modal for a selected editor object type. */
+export function openObjectCreateDialog(
+  app: App,
+  dictionary: Dictionary,
+  object: ObjectDefinition,
+  onCreated: (file: TFile) => void,
+  lifecycle?: AbortSignal,
+): void {
+  class ObjectCreateModal extends Modal {
+    private controller?: AbortController;
+    private detachLifecycle: () => void = () => {};
+    constructor() { super(app); }
+    onOpen(): void {
+      if (lifecycle?.aborted) { this.close(); return; }
+      if (lifecycle) {
+        const close = () => this.close();
+        lifecycle.addEventListener("abort", close, { once: true });
+        this.detachLifecycle = () => lifecycle.removeEventListener("abort", close);
+      }
+      this.titleEl.setText(`Create ${object.name}`);
+      this.controller = new AbortController();
+      renderCreateDialog(this.contentEl, app, dictionary, {
+        action: () => undefined,
+        go: () => undefined,
+        signal: this.controller.signal,
+        closeSettings: () => this.close(),
+      }, { objectId: object.id, onCreated, localPreview: true });
+    }
+    onClose(): void {
+      this.detachLifecycle();
+      this.detachLifecycle = () => {};
+      this.controller?.abort();
+      this.controller = undefined;
+      this.contentEl.empty();
+    }
+  }
+  new ObjectCreateModal().open();
 }

@@ -43,6 +43,24 @@ describe("the object's Templater file in the dictionary", () => {
     expect(parsePackage(text).objects[0].templaterFile).toBeUndefined();
   });
 
+  it("keeps destination folders and editor triggers local during exchange", () => {
+    const local: Dictionary = {
+      ...dictionary,
+      objects: [{ ...project, outputFolder: "Private/Projects" }],
+      objectTrigger: { enabled: true, symbol: "!" },
+    };
+    const exported = exportPackage(local);
+    expect(exported).not.toContain("Private/Projects");
+    expect(exported).not.toContain("objectTrigger");
+    const incoming = parsePackage(JSON.stringify({ schemaVersion: 1, dictionary: local }));
+    expect(incoming.objects[0].outputFolder).toBeUndefined();
+    expect(incoming.objectTrigger).toBeUndefined();
+    const merged = mergePackage(local, incoming, () => undefined);
+    expect(merged.conflicts).toEqual([]);
+    expect(merged.candidate.objects[0].outputFolder).toBe("Private/Projects");
+    expect(merged.candidate.objectTrigger).toEqual(local.objectTrigger);
+  });
+
   it("keeps the local value on import, without reporting a difference for it", () => {
     const same = mergePackage(dictionary, parsePackage(exportPackage(dictionary)), () => undefined);
     expect(same.conflicts).toEqual([]);

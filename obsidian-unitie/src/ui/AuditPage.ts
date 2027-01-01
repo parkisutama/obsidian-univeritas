@@ -57,6 +57,7 @@ export function renderAuditPage(
   commit: (base: Snapshot<Dictionary>, candidate: Dictionary) => Promise<Snapshot<Dictionary>>,
   signal: AbortSignal,
   action: PageContext["action"],
+  closeSettings?: PageContext["closeSettings"],
 ): void {
   let snapshot = initial;
   let notes: readonly AuditNote[] = [];
@@ -144,7 +145,10 @@ export function renderAuditPage(
       const path = line.path;
       if (path === undefined) item.setText(line.text);
       else item.createEl("button", { text: line.text, cls: "unitie-note-link" })
-        .addEventListener("click", () => void app.workspace.openLinkText(path, "", "tab"));
+        .addEventListener("click", () => {
+          closeSettings?.();
+          void app.workspace.openLinkText(path, "", "tab");
+        });
     }
     if (group.lines.length > SHOWN) details.createEl("p", { text: `${group.lines.length - SHOWN} more not shown.` });
     if (group.kind === "unknown-key") {

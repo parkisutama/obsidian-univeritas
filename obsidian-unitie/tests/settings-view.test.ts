@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDictionary, type Dictionary } from "../src/domain/Model";
 import type { Store } from "../src/platform/Store";
-import { UnitieWorkspace } from "../src/ui/Workspace";
+import { UnitieSettings } from "../src/ui/Settings";
 import { ElementStub } from "./helpers/dom";
 
 const modals = vi.hoisted(() => [] as any[]);
@@ -21,50 +21,61 @@ vi.mock("obsidian", () => ({
   FuzzySuggestModal: class {},
   AbstractInputSuggest: class {},
   TFolder: class {},
-  ItemView: class {},
+  PluginSettingTab: class {
+    containerEl = new ElementStub();
+    constructor(readonly app: unknown) {}
+  },
 }));
 
 const snapshot = { revision: 0, payload: emptyDictionary() };
 
-describe("workspace view", () => {
+describe("settings panel", () => {
   const load = vi.fn();
   const commit = vi.fn();
-  let view: UnitieWorkspace;
+  let view: UnitieSettings;
   let root: ElementStub;
   const actions = () => root.all().filter((element) => element.classes.includes("mod-cta"));
+  const choose = (page: string) => {
+    const tab = root.all().find((element) => element.attrs.id === `unitie-settings-tab-${page}`)!;
+    tab.fire("click");
+  };
+  const show = async (panel = view) => {
+    panel.display();
+    await vi.waitFor(() => expect(heading().text).toBeTruthy());
+  };
   const heading = () => root.all().find((element) => element.tag === "h1")!;
 
   beforeEach(() => {
     load.mockReset().mockResolvedValue(snapshot);
     commit.mockReset().mockImplementation(async (_base, payload) => ({ revision: 1, payload }));
     const store = { load, commit } as unknown as Store<Dictionary>;
-    view = new UnitieWorkspace({} as never, () => store, { vault: { getMarkdownFiles: () => [] } } as never);
-    root = new ElementStub();
-    (view as unknown as { contentEl: unknown }).contentEl = root;
+    const plugin = { app: { vault: { getMarkdownFiles: () => [] } }, manifest: {} };
+    view = new UnitieSettings(plugin as never, () => store);
+    root = view.containerEl as unknown as ElementStub;
   });
 
   it("starts on the overview", async () => {
-    await view.onOpen();
+    await show();
     expect(heading().text).toBe("Overview");
     expect(actions().map((button) => button.text)).toEqual(["Open dictionary"]);
   });
 
   it("removes the left page's action while the next page loads", async () => {
-    await view.onOpen();
+    await show();
     load.mockReturnValue(new Promise(() => {}));
-    root.button("Objects").fire("click");
+    choose("objects");
     expect(actions()).toEqual([]);
   });
 
   it("focuses the heading after a page's own control navigates", async () => {
-    await view.onOpen();
+    await show();
     actions()[0].fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(heading().focused).toBe(true);
   });
 
   it("titles a failed detail route with its section", async () => {
-    await view.onOpen();
+    await show();
     load.mockRejectedValue(new Error("Cannot read."));
     await view.showProperty("gone");
     expect(heading().text).toBe("Properties");
@@ -80,7 +91,7 @@ describe("workspace view", () => {
 
   it("opens a linked property or value with the heading focused", async () => {
     load.mockResolvedValue(withValue);
-    await view.onOpen();
+    await show();
     await view.showProperty("s", "a");
     expect(heading().text).toBe("Planned");
     expect(heading().focused).toBe(true);
@@ -89,9 +100,20 @@ describe("workspace view", () => {
     expect(heading().text).toBe("Status");
   });
 
+  it("shows property fields directly and puts Delete property beside Save", async () => {
+    load.mockResolvedValue(withValue);
+    await show();
+    await view.showProperty("s");
+    expect(root.field("Display label").value).toBe("Status");
+    expect(root.all().some((element) => element.tag === "details")).toBe(false);
+    const actions = root.all().find((element) => element.classes.includes("unitie-actions"))!;
+    expect(actions.button("Save")).toBeDefined();
+    expect(actions.button("Delete property")).toBeDefined();
+  });
+
   it("renames the heading and crumbs after a save", async () => {
     load.mockResolvedValue(withValue);
-    await view.onOpen();
+    await show();
     await view.showProperty("s", "a");
     root.field("Label").value = "Queued";
     actions()[0].fire("click");
@@ -101,7 +123,7 @@ describe("workspace view", () => {
 
   it("drops the draft of a deleted value", async () => {
     load.mockResolvedValue(withValue);
-    await view.onOpen();
+    await show();
     await view.showProperty("s", "a");
     root.field("Label").value = "Half typed";
     root.field("Label").fire("input");
@@ -116,8 +138,8 @@ describe("workspace view", () => {
 
   it("restores a list's filter, scroll and focused row", async () => {
     load.mockResolvedValue(withValue);
-    await view.onOpen();
-    root.button("Properties").fire("click");
+    await show();
+    choose("properties");
     const search = () => root.all().find((element) => element.attrs.type === "search")!;
     await vi.waitFor(() => expect(search()).toBeDefined());
     search().value = "stat";
@@ -126,7 +148,7 @@ describe("workspace view", () => {
     root.button("Status (status)").fire("click");
     await vi.waitFor(() => expect(heading().text).toBe("Status"));
     expect(root.scrollTop).toBe(0);
-    root.button("Properties").fire("click");
+    choose("properties");
     await vi.waitFor(() => expect(heading().text).toBe("Properties"));
     expect(search().value).toBe("stat");
     expect(root.scrollTop).toBe(0);
@@ -146,7 +168,7 @@ describe("workspace view", () => {
 
   it("keeps the scroll when a page reloads itself", async () => {
     load.mockResolvedValue(withValue);
-    await view.onOpen();
+    await show();
     await view.showProperty("s", "a");
     root.field("Label").value = "Half typed";
     root.field("Label").fire("input");
@@ -156,34 +178,26 @@ describe("workspace view", () => {
     expect(root.scrollTop).toBe(80);
   });
 
-  it("keeps drafts when the tab is closed and opened again", async () => {
+  it("keeps drafts when settings close and reopen", async () => {
     load.mockResolvedValue(withValue);
-    const memories = new Map();
-    const open = async () => {
-      const store = { load, commit } as unknown as Store<Dictionary>;
-      const next = new UnitieWorkspace({} as never, () => store, {} as never, undefined, memories);
-      root = new ElementStub();
-      (next as unknown as { contentEl: unknown }).contentEl = root;
-      await next.onOpen();
-      await next.showProperty("s", "a");
-      return next;
-    };
-    const first = await open();
+    await show();
+    await view.showProperty("s", "a");
     root.field("Label").value = "Half typed";
     root.field("Label").fire("input");
-    await first.onClose();
-    await open();
+    view.hide();
+    expect(root.children).toEqual([]);
+    await show();
     expect(root.field("Label").value).toBe("Half typed");
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it("keeps unsaved text across sidebar navigation without writing it", async () => {
+  it("keeps unsaved text across section navigation without writing it", async () => {
     load.mockResolvedValue(withValue);
-    await view.onOpen();
+    await show();
     await view.showProperty("s", "a");
     root.field("Label").value = "Half typed";
     root.field("Label").fire("input");
-    root.button("Overview").fire("click");
+    choose("overview");
     await vi.waitFor(() => expect(heading().text).toBe("Overview"));
     await view.showProperty("s", "a");
     expect(root.field("Label").value).toBe("Half typed");

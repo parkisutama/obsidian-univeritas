@@ -1,4 +1,4 @@
-import { withoutTemplaterFile, type Dictionary } from "./Model";
+import { withoutLocalObjectSettings, type Dictionary } from "./Model";
 
 export function exportPackage(dictionary: Dictionary, objectIds?: readonly string[]): string {
   let selected = dictionary;
@@ -17,7 +17,7 @@ export function exportPackage(dictionary: Dictionary, objectIds?: readonly strin
     schemaVersion: 1,
     properties: selected.properties,
     base: selected.base,
-    objects: selected.objects.map(withoutTemplaterFile),
+    objects: selected.objects.map(withoutLocalObjectSettings),
     templates: selected.templates,
   }, null, 2);
 }

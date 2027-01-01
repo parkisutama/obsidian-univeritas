@@ -1,69 +1,87 @@
-import { setIcon } from "obsidian";
 import type { Dictionary } from "../domain/Model";
 import { crumbsOf, PAGE_TITLES, sectionOf, titleOf, type Route } from "./routes";
-
-const SECTIONS = [
-  { page: "overview", icon: "layout-dashboard" },
-  { page: "properties", icon: "list" },
-  { page: "standard", icon: "file-check" },
-  { page: "objects", icon: "boxes" },
-  { page: "create", icon: "file-plus" },
-  { page: "quality", icon: "shield-check" },
-  { page: "packages", icon: "package" },
-  { page: "docs", icon: "book-open" },
-] as const;
 
 export function renderShell(container: HTMLElement, go: (route: Route, viaCrumb?: boolean) => void): {
   body: HTMLElement;
   show(route: Route, dictionary: Dictionary): void;
-  /** Refreshes the sidebar, title and breadcrumbs, keeping the page's body and action. */
+  /** Refreshes the section, title and breadcrumbs, keeping the page contents. */
   retitle(route: Route, dictionary: Dictionary): void;
   /** While a run() that returns a promise is pending, the button is disabled and ignores clicks. */
-  action(text: string, run: () => unknown): HTMLElement;
+  action(text: string, run: () => unknown): HTMLButtonElement;
+  secondaryAction(text: string, run: () => unknown): HTMLButtonElement;
   /** Removes the page's body and header action; the title stays until the next show(). */
   clear(): void;
   /** Focuses the heading on the next show(). */
   focusTitle(): void;
 } {
-  const shell = container.createDiv({ cls: "unitie-shell" });
-  const sidebar = shell.createEl("nav", { cls: "unitie-sidebar" });
-  // Narrow panes show this instead of the sidebar (see styles.css).
-  const select = shell.createEl("select", {
-    cls: "dropdown unitie-section-select", attr: { "aria-label": "Unitie section" },
+  const panelId = "unitie-settings-panel";
+  const tabList = container.createDiv({
+    cls: "unitie-tabs", attr: { role: "tablist", "aria-label": "Unitie sections" },
   });
-  const items = SECTIONS.map(({ page, icon }) => {
-    const button = sidebar.createEl("button", { cls: "unitie-nav-item", attr: { type: "button" } });
-    setIcon(button.createSpan({ cls: "unitie-nav-icon", attr: { "aria-hidden": "true" } }), icon);
-    button.createSpan({ text: PAGE_TITLES[page] });
+  const tabs = (Object.keys(PAGE_TITLES) as (keyof typeof PAGE_TITLES)[]).map((page) => {
+    const button = tabList.createEl("button", {
+      cls: "unitie-tab",
+      text: PAGE_TITLES[page],
+      attr: {
+        id: `unitie-settings-tab-${page}`, type: "button", role: "tab",
+        "aria-controls": panelId, "aria-selected": "false", tabindex: "-1",
+      },
+    });
     button.addEventListener("click", () => go({ page }));
-    select.createEl("option", { text: PAGE_TITLES[page], value: page });
     return { page, button };
   });
-  select.addEventListener("change", () => {
-    const section = SECTIONS.find((entry) => entry.page === select.value);
-    if (section) go({ page: section.page });
+
+  for (const [index, { button }] of tabs.entries()) {
+    button.addEventListener("keydown", (event) => {
+      let next: number;
+      switch (event.key) {
+        case "ArrowLeft": next = (index - 1 + tabs.length) % tabs.length; break;
+        case "ArrowRight": next = (index + 1) % tabs.length; break;
+        case "Home": next = 0; break;
+        case "End": next = tabs.length - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      button.setAttribute("tabindex", "-1");
+      tabs[next].button.setAttribute("tabindex", "0");
+      tabs[next].button.focus();
+    });
+  }
+
+  tabList.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && tabs.some(({ button }) => button === event.relatedTarget)) return;
+    for (const { button } of tabs) {
+      button.setAttribute("tabindex", button.getAttribute("aria-selected") === "true" ? "0" : "-1");
+    }
   });
 
-  const main = shell.createDiv({ cls: "unitie-main" });
-  const header = main.createDiv({ cls: "unitie-header" });
+  const panel = container.createDiv({ attr: { id: panelId, role: "tabpanel", tabindex: "0" } });
+  const header = panel.createDiv({ cls: "unitie-header" });
   const crumbs = header.createEl("nav", { cls: "unitie-crumbs" });
   const titleRow = header.createDiv({ cls: "unitie-title-row" });
   const title = titleRow.createEl("h1", { attr: { tabindex: "-1" } });
-  const actions = titleRow.createDiv();
-  const body = main.createDiv({ cls: "unitie-body" });
+  const actions = titleRow.createDiv({ cls: "unitie-actions" });
+  const primary = actions.createDiv();
+  const secondary = actions.createDiv();
+  const body = panel.createDiv({ cls: "unitie-body" });
   // A followed crumb is removed by the next show(), which would drop focus.
   let focusTitle = false;
   const clear = (): void => {
-    actions.empty();
+    primary.empty();
+    secondary.empty();
     body.empty();
   };
 
   function retitle(route: Route, dictionary: Dictionary): void {
-    for (const { page, button } of items) {
-      if (page === sectionOf(route)) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
+    const section = sectionOf(route);
+    const focusedTab = tabs.find(({ button }) => button === container.ownerDocument.activeElement);
+    for (const { page, button } of tabs) {
+      const selected = page === section;
+      button.setAttribute("aria-selected", String(selected));
+      button.setAttribute("tabindex", (focusedTab ? focusedTab.page === page : selected) ? "0" : "-1");
     }
-    select.value = sectionOf(route);
+    panel.setAttribute("aria-labelledby", `unitie-settings-tab-${section}`);
     title.setText(titleOf(route, dictionary));
     crumbs.empty();
     const ancestors = crumbsOf(route, dictionary);
@@ -96,8 +114,8 @@ export function renderShell(container: HTMLElement, go: (route: Route, viaCrumb?
       focusTitle = false;
     },
     action(text, run) {
-      actions.empty();
-      const button = actions.createEl("button", { text, cls: "mod-cta", attr: { type: "button" } });
+      primary.empty();
+      const button = primary.createEl("button", { text, cls: "mod-cta", attr: { type: "button" } });
       let running = false;
       button.addEventListener("click", () => {
         if (running) return;
@@ -111,6 +129,12 @@ export function renderShell(container: HTMLElement, go: (route: Route, viaCrumb?
           button.removeAttribute("aria-disabled");
         });
       });
+      return button;
+    },
+    secondaryAction(text, run) {
+      secondary.empty();
+      const button = secondary.createEl("button", { text, cls: "mod-warning", attr: { type: "button" } });
+      button.addEventListener("click", () => { void run(); });
       return button;
     },
   };

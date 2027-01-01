@@ -82,3 +82,38 @@ Ikuti [rencana](../docs/superpowers/plans/2027-01-01-workspace-redesign.md). Imp
 - [x] T40 Create note dengan Templater
 - [x] T41 Pemilih nilai berwarna di properti catatan
 - [x] T42 Nilai di catatan ditampilkan sesuai tipe properti
+
+- [ ] T43 · Pindahkan konfigurasi ke Settings, padatkan editor properti, dan bandingkan fitur dengan tiga plugin rujukan.
+  - Implementasi terintegrasi. Typecheck, build, dan 398 tes lulus. QA visual Obsidian Desktop masih terbuka. [Serah terima T43](handoff-T43.md).
+
+## 8 · Kesenjangan esensial Objects dan Pretty Properties
+
+Ikuti [rencana tahap 8](plan.md#tahap-8--kesenjangan-esensial-objects-dan-pretty-properties). Property Presets berada di luar tahap ini.
+
+- [x] T44 · L · T15,T39 · Tautkan objek yang sudah ada dari editor.
+- [x] T45 · K · T44,T40 · Buat objek dari editor dan sisipkan tautan setelah berhasil.
+- [x] Titik pemeriksaan T44–T45 · Uji pakai ulang, pembuatan, batal, konflik, dan Templater.
+- [x] T46 · L · T45 · Atur folder bawaan per objek.
+- [x] T47 · L · T44,T45 · Tambahkan pemicu objek yang dapat dikonfigurasi.
+- [x] Titik pemeriksaan T46–T47 · Uji rentang editor dan folder tujuan.
+- [x] T48 · L · T41,T42 · Tampilkan progress bar pada properti angka.
+- [x] T49 · L · T42,T48 · Tambahkan format tanggal dan waktu per properti.
+- [x] T50 · L · T48 · Atur visibilitas metadata catatan.
+- [x] Titik pemeriksaan T48–T50 · Uji tampilan utama, fallback Bases, dan keutuhan YAML. QA tema kedua, panel samping, dan mobile dicatat sebagai lanjutan.
+
+## 9 · API metadata dan konsumen opsional
+
+- [x] T51 · K + F · API metadata baca-saja v1, notifikasi penyimpanan terverifikasi, dan uji kontrak.
+- [x] T52 · K · T51 · Validasi API dengan satu konsumen opsional dan uji fallback. [Bukti integrasi](../docs/qa.md#api-metadata-alur-objek-editor-dan-presentasi).
+
+## 10 · Tampilan properti di Bases bawaan (usulan)
+
+Lihat [handover dan kriteria penerimaan](handoff-T53.md). Kelayakan setiap view ditentukan lewat T53.
+
+- [ ] T53 · Periksa SDK dan identifikasi sel native pada Table, Cards, serta List dengan fixture sintetis.
+- [ ] T54 · Pakai ulang aturan tampilan kamus melalui adapter per view.
+- [ ] T55 · Tampilkan warna, ikon, dan badge di Table.
+- [ ] T56 · Perluas ke Cards dan List sesuai hasil T53.
+- [ ] T57 · Terapkan presentasi progres dan tanggal.
+- [ ] T58 · Tambahkan tooltip dan pilihan penerapan per view.
+- [ ] T59 · Verifikasi interaksi native, performa, cleanup, dan keutuhan data.

@@ -12,6 +12,7 @@ export interface StoreIo<T> {
   /** Atomically create a backup or fail if the name already exists. */
   createBackup(snapshot: Snapshot<T>): Promise<void>;
   isNewInstallation(): Promise<boolean>;
+  onVerifiedWrite?(): void;
 }
 
 type StoreFailure = "reload" | "conflict" | "invalid" | "backup" | "write";
@@ -68,6 +69,7 @@ export class Store<T> {
       }
       this.assertEpoch(epoch);
       this.ready = true;
+      if (current === null) this.notifyWrite();
       return snapshot;
     });
   }
@@ -89,8 +91,17 @@ export class Store<T> {
       this.assertEpoch(epoch);
       const verified = await this.writeVerified(next, current);
       this.assertEpoch(epoch);
+      this.notifyWrite();
       return verified;
     });
+  }
+
+  private notifyWrite(): void {
+    try {
+      this.io.onVerifiedWrite?.();
+    } catch {
+      // A verified write remains successful if an observer fails.
+    }
   }
 
   private enqueue<R>(operation: () => Promise<R>): Promise<R> {

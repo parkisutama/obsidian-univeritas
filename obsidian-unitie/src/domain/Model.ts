@@ -1,6 +1,14 @@
 export type StorageType = "text" | "list" | "tags" | "number" | "date" | "datetime" | "checkbox";
 export type PropertyEditor = StorageType | "select" | "multi-select" | "relation" | "progress";
 export type PropertyValue = string | number | boolean | readonly string[];
+export type PropertyDateFormat = "native" | "short" | "medium" | "long" | "iso";
+export type PropertyVisibility = "always" | "hide-empty" | "hidden";
+
+/** Read-only display preferences; values remain in native frontmatter form. */
+export interface PropertyPresentation {
+  readonly dateFormat?: PropertyDateFormat;
+  readonly visibility?: PropertyVisibility;
+}
 
 export interface ValueOption {
   readonly id: string;
@@ -23,6 +31,7 @@ export interface PropertyDefinition {
   readonly storage: StorageType;
   readonly editor: PropertyEditor;
   readonly options: readonly ValueOption[];
+  readonly presentation?: PropertyPresentation;
 }
 
 export interface PropertyUsage {
@@ -42,10 +51,27 @@ export interface ObjectDefinition {
   readonly properties: readonly PropertyUsage[];
   /** Vault path of a Templater template file. Vault-specific, so never part of a package. */
   readonly templaterFile?: string;
+  /** Vault-relative default for new notes of this object. */
+  readonly outputFolder?: string;
 }
 
 export function withoutTemplaterFile({ templaterFile: _, ...object }: ObjectDefinition): ObjectDefinition {
   return object;
+}
+
+export function withoutLocalObjectSettings({ templaterFile: _, outputFolder: __, ...object }: ObjectDefinition): ObjectDefinition {
+  return object;
+}
+
+export interface ObjectTriggerOptions {
+  readonly enabled: boolean;
+  readonly symbol: string;
+}
+
+export const DEFAULT_OBJECT_TRIGGER: ObjectTriggerOptions = Object.freeze({ enabled: false, symbol: "@" });
+
+export function validObjectTriggerSymbol(value: unknown): value is string {
+  return typeof value === "string" && /^[@#!%&;:~^]$/.test(value);
 }
 
 export interface NoteTemplate {
@@ -60,6 +86,7 @@ export interface Dictionary {
   readonly base: readonly PropertyUsage[];
   readonly objects: readonly ObjectDefinition[];
   readonly templates: readonly NoteTemplate[];
+  readonly objectTrigger?: ObjectTriggerOptions;
 }
 
 export function emptyDictionary(): Dictionary {
@@ -90,10 +117,14 @@ function usage(value: unknown): boolean {
 
 const storageTypes: readonly string[] = ["text", "list", "tags", "number", "date", "datetime", "checkbox"];
 const editors = [...storageTypes, "select", "multi-select", "relation", "progress"];
+const dateFormats: readonly string[] = ["native", "short", "medium", "long", "iso"];
+const visibilities: readonly string[] = ["always", "hide-empty", "hidden"];
 
 export function parseDictionary(value: unknown): Dictionary {
   if (!record(value)) throw new Error("Invalid Unitie dictionary.");
-  const { properties, base, objects, templates } = value;
+  const { properties, base, objects, templates, objectTrigger } = value;
+  if (objectTrigger !== undefined && (!record(objectTrigger) || typeof objectTrigger.enabled !== "boolean"
+    || !validObjectTriggerSymbol(objectTrigger.symbol))) throw new Error("Invalid Unitie object trigger.");
   if (![properties, base, objects, templates].every(Array.isArray)) {
     throw new Error("Unitie dictionary collections are missing.");
   }
@@ -111,6 +142,13 @@ export function parseDictionary(value: unknown): Dictionary {
       || typeof property.editor !== "string" || !editors.includes(property.editor)
       || !optionalText(property, ["description", "guidance", "icon"])
       || !Array.isArray(property.options)) throw new Error("Invalid Unitie property.");
+    if (property.presentation !== undefined && (!record(property.presentation)
+      || (property.presentation.dateFormat !== undefined
+        && (typeof property.presentation.dateFormat !== "string" || !dateFormats.includes(property.presentation.dateFormat)))
+      || (property.presentation.visibility !== undefined
+        && (typeof property.presentation.visibility !== "string" || !visibilities.includes(property.presentation.visibility))))) {
+      throw new Error("Invalid Unitie property presentation.");
+    }
     const key = property.key.normalize("NFC").toLowerCase();
     if (keys.has(key)) throw new Error("Duplicate Unitie property key.");
     keys.add(key);
@@ -126,7 +164,7 @@ export function parseDictionary(value: unknown): Dictionary {
   }
 
   for (const object of objects as unknown[]) {
-    if (!entity(object) || !text(object.name) || !optionalText(object, ["description", "guidance", "templaterFile"])
+    if (!entity(object) || !text(object.name) || !optionalText(object, ["description", "guidance", "templaterFile", "outputFolder"])
       || !record(object.marker) || !text(object.marker.key) || !text(object.marker.value)
       || !Array.isArray(object.properties) || !object.properties.every(usage)) {
       throw new Error("Invalid Unitie object.");

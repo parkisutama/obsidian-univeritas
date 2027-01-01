@@ -1,9 +1,11 @@
+import { TFolder } from "obsidian";
 import { withoutTemplaterFile, type Dictionary, type ObjectDefinition, type PropertyDefinition, type PropertyUsage }
   from "../domain/Model";
 import { removeObject } from "../domain/Delete";
 import { effectiveSchema } from "../domain/Schema";
 import { confirmDelete } from "./Confirm";
-import { renderDraft } from "./Draft";
+import { keepForm, renderDraft } from "./Draft";
+import { suggestFolders } from "./FolderSuggest";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
 import { renderPropertiesFirst } from "./PropertiesFirst";
@@ -250,7 +252,8 @@ export function renderObjectPage(
       // The form's copy of the properties may be older than a reorder made while it was open.
       await save((dictionary) => ({ ...dictionary, objects: dictionary.objects.map((entry) =>
         entry.id === updated.id ? { ...updated, properties: entry.properties,
-          ...(entry.templaterFile ? { templaterFile: entry.templaterFile } : {}) } : entry) }));
+          ...(entry.templaterFile ? { templaterFile: entry.templaterFile } : {}),
+          ...(entry.outputFolder ? { outputFolder: entry.outputFolder } : {}) } : entry) }));
       editHolder.empty();
       renderSummary().focus();
     }, () => {
@@ -261,6 +264,41 @@ export function renderObjectPage(
   }
   const edit = renderSummary();
   if (context.memory().forms?.["edit-object"]) openEdit(edit);
+
+  const folderForm = container.createEl("form");
+  const outputFolder = folderForm.createEl("label", { text: "Default folder for new notes" })
+    .createEl("input", { attr: { type: "text", placeholder: "Obsidian default" } });
+  outputFolder.value = find()?.outputFolder ?? "";
+  const folderStatus = folderForm.createDiv({ attr: { role: "status" } });
+  const saveFolder = folderForm.createEl("button", { text: "Save default folder", attr: { type: "submit" } });
+  const folderDraft = keepForm(context.memory(), "object-folder", { outputFolder }, folderForm);
+  suggestFolders(context.app, outputFolder, context.signal);
+  folderForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (saveFolder.disabled) return;
+    const submitted = folderDraft.read();
+    const folder = outputFolder.value.trim();
+    if (folder && !(context.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
+      folderStatus.setText("Choose an existing vault folder.");
+      return;
+    }
+    saveFolder.disabled = true;
+    try {
+      await save((dictionary) => ({
+        ...dictionary,
+        objects: dictionary.objects.map(({ outputFolder: previous, ...entry }) => {
+          const path = entry.id === id ? folder : previous;
+          return path ? { ...entry, outputFolder: path } : entry;
+        }),
+      }));
+      folderDraft.saved(submitted);
+      folderStatus.setText("Saved.");
+    } catch (error) {
+      folderStatus.setText(message(error));
+    } finally {
+      saveFolder.disabled = false;
+    }
+  });
 
   container.createEl("h2", { text: "Template" });
   renderTemplaterFile(container, context.app, find()!.templaterFile, async (templaterFile) => {

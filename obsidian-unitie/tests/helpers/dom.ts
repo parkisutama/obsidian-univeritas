@@ -47,6 +47,7 @@ export class ElementStub {
   empty(): void { this.children = []; }
   setText(text: string): void { this.children = []; this.text = text; }
   addClass(name: string): void { this.classes.push(name); }
+  removeClass(name: string): void { this.classes = this.classes.filter((entry) => entry !== name); }
   addEventListener(type: string, listener: (event: unknown) => unknown): void {
     (this.listeners[type] ??= []).push(listener);
   }

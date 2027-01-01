@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Store, type Snapshot, type StoreIo } from "../src/platform/Store";
 
 function parseCount(raw: unknown): number {
@@ -13,6 +13,7 @@ class MemoryIo implements StoreIo<number> {
   backups = new Map<string, unknown>();
   saveOverride?: (snapshot: Snapshot<number>) => Promise<void>;
   afterBackup?: () => void;
+  onVerifiedWrite?: () => void;
 
   async load(): Promise<unknown> {
     return structuredClone(this.disk);
@@ -57,6 +58,21 @@ describe("Store", () => {
     expect(await reopened.load(7)).toEqual(next);
     expect(await reopened.commit(next, 1)).toEqual(next);
     expect(io.saves).toBe(2);
+  });
+
+  it("notifies only when a written snapshot has been verified", async () => {
+    const { io, store } = setup();
+    const seen = vi.fn(() => io.disk);
+    io.onVerifiedWrite = seen;
+    const initial = await store.load(0);
+    expect(seen.mock.results.map(({ value }) => value)).toEqual([initial]);
+    await store.commit(initial, 0);
+    io.saveOverride = async () => { throw new Error("Write failed"); };
+    await expect(store.commit(initial, 1)).rejects.toMatchObject({ code: "write" });
+    expect(seen).toHaveBeenCalledOnce();
+    io.saveOverride = undefined;
+    const saved = await store.commit(initial, 1);
+    expect(seen.mock.results.map(({ value }) => value)).toEqual([initial, saved]);
   });
 
   it("queues commits and rejects a stale editor base", async () => {

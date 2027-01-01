@@ -1,4 +1,4 @@
-import type { ObjectDefinition } from "../domain/Model";
+import { DEFAULT_OBJECT_TRIGGER, validObjectTriggerSymbol, type ObjectDefinition } from "../domain/Model";
 import { effectiveSchema } from "../domain/Schema";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
@@ -42,5 +42,34 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
   const newObject = context.action("New object", () => {
     holder.hidden = false;
     name.focus();
+  });
+
+  const trigger = dictionary.objectTrigger ?? DEFAULT_OBJECT_TRIGGER;
+  const form = container.createEl("form");
+  const enabled = form.createEl("label", { text: "Enable object triggers in the editor" })
+    .createEl("input", { attr: { type: "checkbox" } });
+  enabled.checked = trigger.enabled;
+  const symbol = form.createEl("label", { text: "Trigger symbol" })
+    .createEl("input", { attr: { type: "text", maxlength: "1" } });
+  symbol.value = trigger.symbol;
+  const save = form.createEl("button", { text: "Save object trigger", attr: { type: "submit" } });
+  const status = form.createDiv({ attr: { role: "status" } });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const value = symbol.value.trim();
+    if (!validObjectTriggerSymbol(value)) {
+      status.setText("Choose one trigger symbol: @ # ! % & ; : ~ ^");
+      return;
+    }
+    save.disabled = true;
+    try {
+      await context.save({ ...context.snapshot().payload, objectTrigger: { enabled: enabled.checked, symbol: value } });
+      status.setText("Saved.");
+    } catch (error) {
+      status.setText(error instanceof Error ? error.message : String(error));
+    } finally {
+      save.disabled = false;
+    }
   });
 }

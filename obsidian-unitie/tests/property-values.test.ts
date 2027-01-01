@@ -346,4 +346,49 @@ describe("picking a value", () => {
     picker().onChooseItem(picker().getItems()[1]);
     expect(frontmatter.Status).toBe("Done");
   });
+
+  it("reveals hidden properties on command and restores visibility classes on cleanup", async () => {
+    const { app, containerEl } = fixture({ Status: "Planned" });
+    const { row } = textRow(containerEl, "status", "Planned");
+    const configured: Dictionary = { ...dictionary, properties: dictionary.properties.map((property) =>
+      property.key === "Status" ? { ...property, presentation: { visibility: "hidden" as const } } : property) };
+    const decorator = await start(app, async () => configured);
+    expect(row.classes).toContain("unitie-property-hidden");
+
+    decorator.toggleHiddenProperties();
+    expect(row.classes).not.toContain("unitie-property-hidden");
+    decorator.toggleHiddenProperties();
+    expect(row.classes).toContain("unitie-property-hidden");
+
+    decorator.destroy();
+    expect(row.classes).not.toContain("unitie-property-hidden");
+  });
+
+  it("decorates numeric and date properties without adding controls to native editors", async () => {
+    const { app, containerEl } = fixture();
+    const progressRow = containerEl.createDiv({ cls: "metadata-property", attr: { "data-property-key": "progress" } });
+    const progressValue = progressRow.createDiv({ cls: "metadata-property-value" });
+    const number = progressValue.createEl("input", { attr: { type: "number" }, value: "50" });
+    const dateRow = containerEl.createDiv({ cls: "metadata-property", attr: { "data-property-key": "due" } });
+    const dateValue = dateRow.createDiv({ cls: "metadata-property-value" });
+    const dateInput = dateValue.createEl("input", { attr: { type: "date" }, value: "2025-01-01" });
+    const configured: Dictionary = { ...dictionary, properties: [...dictionary.properties,
+      { id: "progress", key: "progress", label: "Progress", storage: "number", editor: "progress", options: [] },
+      { id: "due", key: "due", label: "Due", storage: "date", editor: "date", options: [],
+        presentation: { dateFormat: "iso" } },
+    ] };
+    const decorator = await start(app, async () => configured);
+
+    expect(progressRow.all().some((element) => element.tag === "progress")).toBe(true);
+    expect(dateRow.textContent).toContain("2025-01-01");
+    expect(progressValue.children).toEqual([number]);
+    expect(dateValue.children).toEqual([dateInput]);
+    number.value = "100";
+    progressRow.fire("input");
+    vi.runAllTimers();
+    expect(progressRow.all().find((element) => element.tag === "progress")?.attrs.value).toBe("100");
+    decorator.destroy();
+    expect(progressRow.all().some((element) => element.tag === "progress")).toBe(false);
+    expect(dateRow.textContent).toBe("");
+  });
 });

@@ -1,4 +1,4 @@
-import { ItemView, type App, type WorkspaceLeaf } from "obsidian";
+import { PluginSettingTab, type Plugin } from "obsidian";
 import { emptyDictionary, type Dictionary } from "../domain/Model";
 import type { Snapshot, Store } from "../platform/Store";
 import { routeKey, sectionOf, type PageContext, type PageMemory, type Route } from "./routes";
@@ -15,9 +15,7 @@ import { renderCreateDialog } from "./CreateDialog";
 import { renderGenerator } from "./Generate";
 import { renderExchange } from "./Exchange";
 
-export const WORKSPACE_TYPE = "unitie-workspace";
-
-export class UnitieWorkspace extends ItemView {
+export class UnitieSettings extends PluginSettingTab {
   private route: Route = { page: "overview" };
   private renderVersion = 0;
   private pageController?: AbortController;
@@ -32,45 +30,44 @@ export class UnitieWorkspace extends ItemView {
       : { page: "property", id: propertyId });
   }
 
-  constructor(leaf: WorkspaceLeaf, private readonly getStore: () => Store<Dictionary>, private readonly host: App, private readonly directory?: string,
-    /** Shared by the plugin's views, so drafts survive closing the tab. */
-    private readonly memories = new Map<string, PageMemory>()) {
-    super(leaf);
+  constructor(private readonly plugin: Plugin, private readonly getStore: () => Store<Dictionary>,
+    private readonly closeSettings: () => void = () => {}) {
+    super(plugin.app, plugin);
   }
 
-  getViewType(): string {
-    return WORKSPACE_TYPE;
+  private readonly memories = new Map<string, PageMemory>();
+
+  private get scrollEl(): HTMLElement {
+    return this.containerEl.closest<HTMLElement>(".vertical-tab-content") ?? this.containerEl;
   }
 
-  getDisplayText(): string {
-    return "Unitie";
+  display(): void {
+    this.hide();
+    this.containerEl.addClass("unitie-view");
+    this.shell = renderShell(this.containerEl, (route, viaCrumb) => void this.show(route, viaCrumb));
+    void this.show(this.route, true);
   }
 
-  async onOpen(): Promise<void> {
-    this.contentEl.empty();
-    this.contentEl.addClass("unitie-view");
-    this.shell = renderShell(this.contentEl, (route, viaCrumb) => void this.show(route, viaCrumb));
-    await this.show({ page: "overview" });
-  }
-
-  async onClose(): Promise<void> {
+  hide(): void {
     this.renderVersion++;
     this.pageController?.abort();
+    this.pageController = undefined;
+    if (this.rendered) this.rendered.scroll = this.scrollEl.scrollTop;
     this.rendered = undefined;
     this.shell = undefined;
-    this.contentEl.empty();
+    this.containerEl.empty();
   }
 
   /** Scroll is restored by a breadcrumb, or when a page renders itself again (the same route object). */
   private async show(route: Route, restoreScroll = route === this.route): Promise<void> {
+    this.route = route;
     const shell = this.shell;
     if (!shell) return;
-    this.route = route;
     const version = ++this.renderVersion;
     this.pageController?.abort();
     const controller = new AbortController();
     this.pageController = controller;
-    if (this.rendered) this.rendered.scroll = this.contentEl.scrollTop;
+    if (this.rendered) this.rendered.scroll = this.scrollEl.scrollTop;
     this.rendered = undefined;
     shell.clear();
     try {
@@ -79,9 +76,10 @@ export class UnitieWorkspace extends ItemView {
       if (version !== this.renderVersion) return;
       shell.show(route, snapshot.payload);
       // A fresh element per page: a late save from the previous page renders into a detached one.
-      this.renderPage(shell.body.createDiv(), this.createContext(store, snapshot, version, controller.signal), store.commit.bind(store), controller.signal);
+      const context = this.createContext(store, snapshot, version, controller.signal);
+      this.renderPage(shell.body.createDiv(), context, store.commit.bind(store), controller.signal);
       this.rendered = this.memoryOf(route);
-      this.contentEl.scrollTop = restoreScroll ? this.rendered.scroll ?? 0 : 0;
+      this.scrollEl.scrollTop = restoreScroll ? this.rendered.scroll ?? 0 : 0;
     } catch (error) {
       if (version !== this.renderVersion) return;
       // The detail may well exist, so name the section instead. sectionOf never returns a detail page.
@@ -111,7 +109,8 @@ export class UnitieWorkspace extends ItemView {
       if (current()) this.shell?.retitle(this.route, snapshot.payload);
     };
     return {
-      app: this.host,
+      app: this.app,
+      closeSettings: () => { if (current()) this.closeSettings(); },
       signal,
       snapshot: () => snapshot,
       save: (candidate) => save(snapshot, candidate),
@@ -130,6 +129,7 @@ export class UnitieWorkspace extends ItemView {
         void this.show(route);
       },
       memory: () => memory,
+      secondaryAction: (text, run) => current() ? this.shell?.secondaryAction(text, run) : undefined,
       action: (text, run) => {
         return current() ? this.shell?.action(text, run) : undefined;
       },
@@ -150,9 +150,9 @@ export class UnitieWorkspace extends ItemView {
       case "objects": renderObjectsPage(page, context); break;
       case "object":
       case "standard": renderObjectPage(page, context, route); break;
-      case "quality": renderAuditPage(page, this.host, snapshot, commit, signal, context.action); break;
-      case "create": renderCreateDialog(page, this.host, snapshot.payload, context); break;
-      case "docs": renderGenerator(page, this.host, this.directory, snapshot.payload, context); break;
+      case "quality": renderAuditPage(page, this.app, snapshot, commit, signal, context.action, context.closeSettings); break;
+      case "create": renderCreateDialog(page, this.app, snapshot.payload, context); break;
+      case "docs": renderGenerator(page, this.app, this.plugin.manifest.dir, snapshot.payload, context); break;
       case "packages": renderExchange(page, snapshot, commit); break;
       case "property": renderPropertyPage(page, context, route); break;
       case "value": renderValuePage(page, context, route); break;

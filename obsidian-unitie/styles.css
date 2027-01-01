@@ -7,67 +7,56 @@
   padding: 0.15em 0.45em;
 }
 
-/* The view is the size container: the shell answers to the pane's width, not the window's. */
 .unitie-view {
   container-type: inline-size;
+  overflow-wrap: anywhere;
 }
 
-.unitie-view .unitie-shell {
+.unitie-view .unitie-tabs {
   display: flex;
-  align-items: flex-start;
-  gap: var(--size-4-4);
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+  padding-bottom: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+  border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.unitie-view .unitie-sidebar {
-  display: flex;
-  flex: 0 0 11rem;
-  flex-direction: column;
-  gap: var(--size-2-1);
-  position: sticky;
-  top: 0;
-}
-
-.unitie-view button.unitie-nav-item {
-  justify-content: flex-start;
-  gap: var(--size-4-2);
-  background: none;
+.unitie-view button.unitie-tab {
+  height: auto;
+  min-height: var(--input-height);
+  padding: var(--size-4-1) var(--size-4-2);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
   box-shadow: none;
   color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
 }
 
-.unitie-view button.unitie-nav-item:hover {
+.unitie-view button.unitie-tab:not([aria-selected="true"]):hover {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
-.unitie-view button.unitie-nav-item[aria-current="page"] {
-  background: var(--background-modifier-active-hover);
-  color: var(--text-accent);
+.unitie-view button.unitie-tab[aria-selected="true"] {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
 }
 
-.unitie-view button.unitie-nav-item:focus-visible,
-.unitie-view button.unitie-crumb:focus-visible,
-.unitie-view button.unitie-link:focus-visible {
-  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
-}
-
-.unitie-view .unitie-nav-icon {
-  display: flex;
-}
-
-.unitie-view .unitie-section-select {
-  display: none;
-  width: 100%;
-}
-
-.unitie-view .unitie-main {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.unitie-view :is(button.unitie-tab, [role="tabpanel"]):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
 }
 
 .unitie-view .unitie-header {
-  margin-bottom: var(--size-4-4);
+  margin-bottom: var(--size-4-3);
+}
+
+.unitie-view button.unitie-crumb:focus-visible,
+.unitie-view button.unitie-link:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 2px;
 }
 
 .unitie-view .unitie-crumbs {
@@ -112,23 +101,40 @@
 .unitie-view .unitie-title-row h1 {
   min-width: 0;
   margin: 0;
+  font-size: var(--font-ui-large);
+  line-height: var(--line-height-tight);
+}
+
+.unitie-view .unitie-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.unitie-view .unitie-actions > :empty {
+  display: none;
+}
+
+.unitie-view button:is(.mod-cta, .mod-warning) {
+  box-shadow: none;
+}
+
+.unitie-view .unitie-actions button.mod-warning {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-error);
+}
+
+.unitie-view .unitie-actions button.mod-warning:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+.unitie-view button:is(.mod-cta, .mod-warning):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
 }
 
 @container (max-width: 600px) {
-  .unitie-view .unitie-shell {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--size-4-3);
-  }
-
-  .unitie-view .unitie-sidebar {
-    display: none;
-  }
-
-  .unitie-view .unitie-section-select {
-    display: block;
-  }
-
   /* Clipped, not removed, so the crumb keeps its accessible name. */
   .unitie-view .unitie-crumb-middle .unitie-crumb-label {
     position: absolute;
@@ -288,6 +294,8 @@
 }
 
 .unitie-view ul.unitie-rows {
+  display: grid;
+  gap: var(--size-4-1);
   max-width: 40rem;
   margin: 0;
   padding: 0;
@@ -296,7 +304,12 @@
 
 .unitie-view .unitie-rows li {
   margin: 0;
-  border-bottom: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.unitie-view .unitie-rows li:hover {
+  background-color: var(--background-modifier-hover);
 }
 
 .unitie-view .unitie-row {
@@ -306,6 +319,7 @@
   width: 100%;
   height: auto;
   padding: var(--size-4-2);
+  border-radius: inherit;
   background: none;
   box-shadow: none;
   text-align: left;
@@ -313,7 +327,8 @@
 }
 
 .unitie-view button.unitie-row:hover {
-  background: var(--background-modifier-hover);
+  background: transparent;
+  box-shadow: none;
 }
 
 .unitie-view button.unitie-row:focus-visible {
@@ -396,6 +411,10 @@
   gap: var(--size-4-2);
 }
 
+.unitie-view :is(.unitie-values, .unitie-properties) li > :last-child:not(.unitie-row) {
+  margin-inline-end: var(--size-4-2);
+}
+
 .unitie-view :is(.unitie-values, .unitie-properties) button.unitie-row {
   flex: 1 1 12rem;
   width: auto;
@@ -426,6 +445,16 @@
   align-items: flex-start;
   gap: var(--size-4-2);
   max-width: 40rem;
+}
+
+.unitie-view .unitie-property-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  margin-bottom: var(--size-4-3);
+}
+
+.unitie-view .unitie-property-fields > label:has(textarea) {
+  grid-column: 1 / -1;
 }
 
 .unitie-view details > summary {
@@ -594,4 +623,23 @@ button.unitie-value-button:focus-visible {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
   }
+}
+
+/* Companion presentation stays outside Obsidian's native value/editor node. */
+.metadata-property .unitie-property-presentation {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.metadata-property .unitie-property-presentation progress {
+  width: min(9rem, 35vw);
+  height: 0.65rem;
+  accent-color: var(--interactive-accent);
+  vertical-align: middle;
+}
+
+.metadata-property.unitie-property-hidden,
+.metadata-property.unitie-property-empty-hidden {
+  display: none !important;
 }

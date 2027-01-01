@@ -111,7 +111,7 @@ describe("property page against the vault", () => {
     expect(page.rows("Summary")).toEqual(["Smallest · 4", "Largest · 9", "Distinct values · 2", "Notes with a value · 2"]);
     expect(page.text()).toContain("Notes with an empty value: 1");
     expect(page.unlisted()).toEqual([]);
-    expect(page.text()).not.toContain("editor under Settings to add these");
+    expect(page.text()).not.toContain("editor in the fields above to add these");
   });
 
   const valuesSection = (page: ReturnType<typeof render>) => {
@@ -144,7 +144,7 @@ describe("property page against the vault", () => {
     await page.scanned();
     expect(page.unlisted()).toEqual(["doing · 1", "planned · 1"]);
     expect(page.has("Add as option")).toBe(false);
-    expect(page.text()).toContain("choose the select or multi-select editor under Settings");
+    expect(page.text()).toContain("choose the select or multi-select editor in the fields above");
   });
 
   it("does not delete a property that notes or schemas use, and says where", async () => {

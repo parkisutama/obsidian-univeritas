@@ -26,6 +26,7 @@ export interface PageMemory {
 
 export interface PageContext {
   readonly app: App;
+  closeSettings?(): void;
   snapshot(): Snapshot<Dictionary>;
   /** Commits the candidate; snapshot() returns the result afterwards. */
   save(candidate: Dictionary): Promise<void>;
@@ -42,6 +43,7 @@ export interface PageContext {
   /** Kept per route, so returning to a page can restore it. */
   memory(): PageMemory;
   /** The single primary button in the page header. Returns it, unless the page has been left. */
+  secondaryAction?(text: string, run: () => unknown): HTMLButtonElement | undefined;
   action(text: string, run: () => unknown): HTMLElement | undefined;
 }
 

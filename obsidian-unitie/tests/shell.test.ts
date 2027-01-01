@@ -16,36 +16,50 @@ function setup() {
   const root = new ElementStub();
   const go = vi.fn();
   const shell = renderShell(root as unknown as HTMLElement, go);
-  const sidebar = root.all().find((element) => element.tag === "nav")!;
   const heading = () => root.all().find((element) => element.tag === "h1")!;
-  const current = () => sidebar.children.filter((button) => button.attrs["aria-current"] === "page")
-    .map((button) => button.texts().join(""));
-  return { root, go, shell, sidebar, heading, current };
+  const tabs = root.all().filter((element) => element.attrs.role === "tab");
+  return { root, go, shell, heading, tabs };
 }
 
 const sections = ["Overview", "Properties", "Note standard", "Objects", "Create note", "Data quality",
   "Packages", "Documentation"];
 
-describe("workspace shell", () => {
-  it("offers the same sections as sidebar buttons and as a dropdown", () => {
-    const { root, go, sidebar } = setup();
-    expect(sidebar.children.map((button) => [button.tag, button.texts().join("")]))
-      .toEqual(sections.map((label) => ["button", label]));
-    const select = root.all().find((element) => element.tag === "select")!;
-    expect(select.children.map((option) => option.text)).toEqual(sections);
-    sidebar.button("Packages").fire("click");
-    expect(go).toHaveBeenLastCalledWith({ page: "packages" });
-    select.value = "quality";
-    select.fire("change");
+describe("settings shell", () => {
+  it("offers every Unitie section as a top tab", () => {
+    const { go, tabs } = setup();
+    expect(tabs.map((tab) => tab.text)).toEqual(sections);
+    tabs[5].fire("click");
     expect(go).toHaveBeenLastCalledWith({ page: "quality" });
   });
 
-  it("marks only the current section and shows one heading", () => {
-    const { shell, heading, current } = setup();
+  it("marks only the current section and labels the panel with its tab", () => {
+    const { root, shell, heading, tabs } = setup();
     shell.show({ page: "properties" }, d);
     shell.show({ page: "objects" }, d);
-    expect(current()).toEqual(["Objects"]);
+    expect(tabs.filter((tab) => tab.attrs["aria-selected"] === "true").map((tab) => tab.text)).toEqual(["Objects"]);
+    const panel = root.all().find((element) => element.attrs.role === "tabpanel")!;
+    expect(panel.attrs["aria-labelledby"]).toBe(tabs[3].attrs.id);
+    expect(tabs[3].attrs.tabindex).toBe("0");
     expect(heading().text).toBe("Objects");
+  });
+
+  it("moves tab focus with arrows, Home and End without opening another section", () => {
+    const { shell, tabs, go, root } = setup();
+    shell.show({ page: "overview" }, d);
+    const last = tabs.at(-1)!;
+    tabs[0].fire("keydown", { key: "ArrowLeft" });
+    expect(last.focused).toBe(true);
+    expect(last.attrs.tabindex).toBe("0");
+    expect(tabs[0].attrs["aria-selected"]).toBe("true");
+    last.fire("keydown", { key: "Home" });
+    tabs[0].fire("keydown", { key: "End" });
+    expect(last.attrs.tabindex).toBe("0");
+    expect(go).not.toHaveBeenCalled();
+    const tabList = root.all().find((element) => element.attrs.role === "tablist")!;
+    tabList.fire("focusout");
+    expect(tabs[0].attrs.tabindex).toBe("0");
+    expect(last.attrs.tabindex).toBe("-1");
+    ElementStub.document.activeElement = undefined;
   });
 
   it("goes to a crumb's route and moves focus to the new heading", () => {
@@ -75,10 +89,10 @@ describe("workspace shell", () => {
     expect(body.children).toEqual([]);
   });
 
-  it("never labels a non-interactive container", () => {
+  it("labels the tab list", () => {
     const { root, shell } = setup();
     shell.show({ page: "value", propertyId: "s", optionId: "h" }, d);
-    expect(root.all().filter((element) => element.attrs["aria-label"]).map((element) => element.tag)).toEqual(["select"]);
+    expect(root.all().find((element) => element.attrs.role === "tablist")?.attrs["aria-label"]).toBe("Unitie sections");
   });
 });
 

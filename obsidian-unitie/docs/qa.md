@@ -106,3 +106,20 @@ Obsidian 1.16.2, Univault. Typecheck, build dan 399 tes lulus. Uji utama pada bu
 | `awal` (tanggal), `urutan` (angka), `status` (teks) | Lulus: ringkasan atau tabel sesuai tipe (build `ad67aee`) |
 
 Belum diuji langsung: bagian **Values** yang disembunyikan untuk angka, tanggal dan kotak centang (hanya tes otomatis), jendela popout dan ponsel.
+
+## API metadata, alur objek editor, dan presentasi
+
+Obsidian 1.16.2 Desktop di Univault, build lokal Unitie dan Unimian. Pengujian menggunakan folder sintetis sementara dan kamus in-memory. Uji memulihkan sumber kamus asli serta menghapus fixture yang dibuat.
+
+| Skenario | Hasil |
+| --- | --- |
+| API v1 mengembalikan opsi tak dapat diubah dan mencocokkan kunci/nilai | Lulus |
+| Swimlane membaca urutan, label, warna, deskripsi, dan menampilkan opsi aktif yang kosong | Lulus |
+| Swimlane tetap menampilkan nilai asing, tidak membuat kolom kosong untuk opsi arsip, dan kembali ke grup asli ketika API disimulasikan hilang | Lulus |
+| Pemilih editor menautkan catatan lama, membuat catatan baru pada folder bawaan objek, dan menyisipkan tautan | Lulus |
+| Pemicu mengganti token yang tertangkap dengan tautan ke catatan pilihan | Lulus |
+| Templater memindahkan file, Unitie menambahkan penanda objek, dan tautan memakai lokasi akhir | Lulus |
+| Progress 50, format tanggal, sembunyikan, dan tampilkan kembali properti | Lulus |
+| YAML identik sebelum dan sesudah perubahan presentasi | Lulus |
+
+Unitie lulus typecheck, build, dan 428 tes. Unimian lulus typecheck, Biome pada file yang diubah, build, dan 1.205 tes. Uji langsung di atas menggunakan tema aktif dan tampilan utama catatan. Matriks kedua tema, jendela popout, panel samping untuk fitur presentasi baru, dan perangkat seluler belum diverifikasi langsung.

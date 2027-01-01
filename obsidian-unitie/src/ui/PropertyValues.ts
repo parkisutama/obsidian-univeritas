@@ -3,6 +3,7 @@ import type { Dictionary, PropertyDefinition, ValueOption } from "../domain/Mode
 import { chooseValue, holdsMany, optionFor, pickable, propertyForKey, selectedValues } from "../domain/Values";
 import { cssColor, renderColorDot } from "./ColorPicker";
 import { renderIcon } from "./IconPicker";
+import { clearPresentation, readNativeValue, renderPropertyPresentation } from "./PropertyPresentation";
 
 const COLOR = "--unitie-value-color";
 const SIGNATURE = "data-unitie-value";
@@ -170,6 +171,8 @@ function markPill(pill: HTMLElement, option: ValueOption | undefined): void {
 function clear(root: HTMLElement): void {
   root.querySelectorAll<HTMLElement>(`[${SIGNATURE}]`).forEach(unmark);
   root.querySelectorAll(".unitie-value-button, .unitie-value-mark").forEach((element) => element.remove());
+  clearPresentation(root);
+  root.querySelectorAll<HTMLElement>(".metadata-property").forEach(clearPresentation);
 }
 
 interface Watched {
@@ -183,10 +186,12 @@ interface Watched {
  */
 export function createValueDecorator(app: App, load: () => Promise<Dictionary | undefined>) {
   const watched = new Map<HTMLElement, Watched>();
+  const presentationRows = new WeakSet<HTMLElement>();
   let dictionary: Dictionary | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let loads = 0;
   let destroyed = false;
+  let revealHidden = false;
 
   const fileOf = (view: object): TFile | null => "file" in view && view.file instanceof TFile ? view.file : null;
 
@@ -219,19 +224,26 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
   }
 
   function decorateRow(row: HTMLElement, view: object): void {
+    if (!presentationRows.has(row)) {
+      row.addEventListener("input", schedule);
+      row.addEventListener("change", schedule);
+      presentationRows.add(row);
+    }
     // An embedded note's properties belong to another file.
     const property = !fileOf(view) || row.closest(".markdown-embed, .internal-embed, .canvas-node") ? undefined
-      : propertyForKey(dictionary!.properties, row.getAttribute("data-property-key") ?? "");
+      : dictionary!.properties.find((candidate) => candidate.key.normalize("NFC").toLowerCase()
+        === (row.getAttribute("data-property-key") ?? "").normalize("NFC").toLowerCase());
     if (!property) {
       clear(row);
       return;
     }
+    renderPropertyPresentation(row, property, readNativeValue(row), revealHidden);
     const text = row.querySelector<HTMLElement>(".metadata-input-longtext");
     const option = text ? optionFor(property, text.textContent ?? "") : undefined;
     if (text) mark(text, option);
     row.querySelectorAll<HTMLElement>(".multi-select-pill").forEach((pill) =>
       markPill(pill, optionFor(property, pill.querySelector(".multi-select-pill-content")?.textContent ?? "")));
-    if (property.options.some((candidate) => !candidate.archived)) addButton(row, view, property, option);
+    if (pickable(property) && property.options.some((candidate) => !candidate.archived)) addButton(row, view, property, option);
     else row.querySelector(".unitie-value-button")?.remove();
   }
 
@@ -282,6 +294,11 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 
   return {
     attach,
+    /** Reveal or hide properties configured as hidden in all currently open note views. */
+    toggleHiddenProperties(): void {
+      revealHidden = !revealHidden;
+      decorate();
+    },
     /** Read the dictionary again; one that cannot be read leaves the notes undecorated. */
     async reload(): Promise<void> {
       const version = ++loads;

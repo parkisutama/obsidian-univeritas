@@ -1,4 +1,4 @@
-import { parseDictionary, withoutTemplaterFile, type Dictionary, type ObjectDefinition, type PropertyUsage }
+import { parseDictionary, withoutLocalObjectSettings, type Dictionary, type ObjectDefinition, type PropertyUsage }
   from "./Model";
 import { effectiveSchema, validateDefault } from "./Schema";
 
@@ -20,7 +20,8 @@ export function parsePackage(text: string): Dictionary {
 
 /** A file path from another vault means nothing here. */
 function received(dictionary: Dictionary): Dictionary {
-  return validate({ ...dictionary, objects: dictionary.objects.map(withoutTemplaterFile) });
+  const { objectTrigger: _, ...shared } = dictionary;
+  return validate({ ...shared, objects: shared.objects.map(withoutLocalObjectSettings) });
 }
 
 function validate(dictionary: Dictionary): Dictionary {
@@ -100,17 +101,19 @@ export function mergePackage(
     }
     return [...map.values()];
   }
-  const localFiles = new Map(local.objects.map((object) => [object.id, object.templaterFile]));
+  const localObjects = new Map(local.objects.map((object) => [object.id, object]));
   function incomingObject(object: ObjectDefinition): ObjectDefinition {
-    const templaterFile = localFiles.get(object.id);
-    return { ...withoutTemplaterFile(object), properties: object.properties.map(mapUsage),
-      ...(templaterFile ? { templaterFile } : {}) };
+    const existing = localObjects.get(object.id);
+    return { ...withoutLocalObjectSettings(object), properties: object.properties.map(mapUsage),
+      ...(existing?.templaterFile ? { templaterFile: existing.templaterFile } : {}),
+      ...(existing?.outputFolder ? { outputFolder: existing.outputFolder } : {}) };
   }
   const candidate = {
+    ...local,
     properties,
     base: combine(local.base, incoming.base.map(mapUsage), (entry) => entry.ref, "Note standard usage"),
     objects: combine(local.objects, incoming.objects.map(incomingObject), (entry) => entry.id, "Object",
-      withoutTemplaterFile),
+      withoutLocalObjectSettings),
     templates: combine(local.templates, incoming.templates, (entry) => entry.id, "Template"),
   };
   if (preview) return { candidate, conflicts };

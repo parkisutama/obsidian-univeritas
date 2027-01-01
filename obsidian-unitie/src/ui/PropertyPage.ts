@@ -19,6 +19,8 @@ import { renderUsedBy } from "./UsedBy";
 const STORAGE_TYPES = ["text", "list", "tags", "number", "date", "datetime", "checkbox"];
 const EDITORS = [...STORAGE_TYPES, "select", "multi-select", "relation", "progress"];
 const TEXT_FIELDS = ["description", "guidance", "icon"] as const;
+const DATE_FORMATS = ["native", "short", "medium", "long", "iso"] as const;
+const VISIBILITIES = ["always", "hide-empty", "hidden"] as const;
 
 const notesCount = (count: number): string => `${count} ${count === 1 ? "note" : "notes"}`;
 
@@ -45,8 +47,33 @@ export function renderPropertyPage(
     return;
   }
 
-  const status = container.createDiv({ attr: { role: "status" } });
   const draftHolder = container.createDiv();
+  const status = container.createDiv({ attr: { role: "status" } });
+  const removeStatus = container.createDiv({ attr: { role: "status" } });
+  const fields = container.createDiv({ cls: "unitie-fields unitie-property-fields" });
+  const label = fields.createEl("label", { text: "Display label" }).createEl("input", { attr: { type: "text" } });
+  label.value = property.label;
+  const storage = fields.createEl("label", { text: "Storage type" }).createEl("select", { cls: "dropdown" });
+  for (const type of STORAGE_TYPES) storage.createEl("option", { value: type, text: type });
+  storage.value = property.storage;
+  const editor = fields.createEl("label", { text: "Editor" }).createEl("select", { cls: "dropdown" });
+  for (const type of EDITORS) editor.createEl("option", { value: type, text: type });
+  editor.value = property.editor;
+  const description = fields.createEl("label", { text: "Description" }).createEl("textarea", { attr: { rows: "2" } });
+  description.value = property.description ?? "";
+  const guidance = fields.createEl("label", { text: "Guidance" }).createEl("textarea", { attr: { rows: "2" } });
+  guidance.value = property.guidance ?? "";
+  const dateFormatField = fields.createEl("label", { text: "Date display" });
+  const dateFormat = dateFormatField.createEl("select", { cls: "dropdown" });
+  for (const format of DATE_FORMATS) dateFormat.createEl("option", { value: format, text: format });
+  dateFormat.value = property.presentation?.dateFormat ?? "native";
+  const visibility = fields.createEl("label", { text: "Visibility" }).createEl("select", { cls: "dropdown" });
+  for (const option of VISIBILITIES) visibility.createEl("option", { value: option,
+    text: option === "always" ? "Always show" : option === "hide-empty" ? "Hide when empty" : "Hidden until revealed" });
+  visibility.value = property.presentation?.visibility ?? "always";
+  dateFormatField.hidden = !["date", "datetime"].includes(property.storage);
+  const draft = context.memory().draft;
+  const icon = renderIconPicker(fields, context.app, draft?.icon ?? property.icon ?? "", () => changes.update());
   const summary = container.createDiv();
   const scanStatus = container.createDiv({ cls: "unitie-hint", attr: { role: "status" } });
   const vaultFacts = container.createDiv();
@@ -55,35 +82,18 @@ export function renderPropertyPage(
   const hint = container.createEl("p", { cls: "unitie-hint unitie-values-hint" });
   const list = container.createEl("ul", { cls: "unitie-rows unitie-values" });
   const addForm = container.createEl("form");
-  const value = addForm.createEl("label", { text: "New value" }).createEl("input", { attr: { autocomplete: "off" } });
+  const value = addForm.createEl("label", { text: "New value" }).createEl("input", { attr: { type: "text", autocomplete: "off" } });
   addForm.createEl("button", { text: "Add option", attr: { type: "submit" } });
   const addStatus = addForm.createDiv({ attr: { role: "status" } });
   const newValue = keepForm(context.memory(), "new-value", { value }, addForm);
   const unlistedStatus = container.createDiv({ attr: { role: "status" } });
   const unlisted = container.createDiv();
 
-  const settings = container.createEl("details");
-  settings.createEl("summary", { text: "Settings" });
-  const fields = settings.createDiv({ cls: "unitie-fields" });
-  const label = fields.createEl("label", { text: "Display label" }).createEl("input");
-  label.value = property.label;
-  const description = fields.createEl("label", { text: "Description" }).createEl("textarea");
-  description.value = property.description ?? "";
-  const guidance = fields.createEl("label", { text: "Guidance" }).createEl("textarea");
-  guidance.value = property.guidance ?? "";
-  const draft = context.memory().draft;
-  const icon = renderIconPicker(fields, context.app, draft?.icon ?? property.icon ?? "", () => changes.update());
-  const storage = fields.createEl("label", { text: "Storage type" }).createEl("select");
-  for (const type of STORAGE_TYPES) storage.createEl("option", { value: type, text: type });
-  storage.value = property.storage;
-  const editor = fields.createEl("label", { text: "Editor" }).createEl("select");
-  for (const type of EDITORS) editor.createEl("option", { value: type, text: type });
-  editor.value = property.editor;
-
-  const inputs = { label, description, guidance, storage, editor };
+  const inputs = { label, description, guidance, storage, editor, dateFormat, visibility };
   const read = (): DraftValues => ({
     label: label.value, description: description.value, guidance: guidance.value,
     icon: icon.value, storage: storage.value, editor: editor.value,
+    dateFormat: dateFormat.value, visibility: visibility.value,
   });
   // Read back from the fields, which may normalize what was stored (line breaks).
   let savedSettings: DraftValues = { ...read(), icon: property.icon ?? "" };
@@ -94,10 +104,8 @@ export function renderPropertyPage(
     if (draft?.[name] !== undefined) input.value = draft[name];
     for (const type of ["input", "change"]) input.addEventListener(type, () => changes.update());
   }
-  if (draft) {
-    settings.open = true;
-    changes.update();
-  }
+  storage.addEventListener("change", () => { dateFormatField.hidden = !["date", "datetime"].includes(storage.value); });
+  if (draft) changes.update();
 
   let busy = false;
   /** One write at a time, always on top of the stored definition, never the unsaved settings. */
@@ -126,7 +134,6 @@ export function renderPropertyPage(
   function renderSummary(): void {
     summary.empty();
     const current = find()!;
-    summary.createEl("p", { text: current.description || current.guidance || "No description yet." });
     summary.createEl("p", { text: `Key: ${current.key}`, cls: "unitie-hint" });
     renderUsedBy(summary, context, route, current.id);
   }
@@ -194,7 +201,7 @@ export function renderPropertyPage(
       const choices = current.editor === "select" || current.editor === "multi-select";
       if (!choices && found.kind === "values" && found.values.length) {
         unlisted.createEl("p", { cls: "unitie-hint",
-          text: "To add these as options, choose the select or multi-select editor under Settings." });
+          text: "To add these as options, choose the select or multi-select editor in the fields above." });
       }
       renderNoteValues(unlisted, found, choices ? (cell, held) => {
         const add = cell.createEl("button", {
@@ -224,7 +231,7 @@ export function renderPropertyPage(
     heading.hidden = list.hidden = without;
     addForm.hidden = !choices || without;
     hint.hidden = without || current.options.length > 0;
-    hint.setText(choices ? "No values yet." : "Choose the select or multi-select editor under Settings to add values.");
+    hint.setText(choices ? "No values yet." : "Choose the select or multi-select editor in the fields above to add values.");
     for (const [index, option] of current.options.entries()) {
       const name = option.label || option.value || "New value";
       const row = renderRow(list, {
@@ -278,6 +285,12 @@ export function renderPropertyPage(
         ...stored, label: label.value.trim(),
         storage: storage.value as PropertyDefinition["storage"], editor: editor.value as PropertyDefinition["editor"],
       };
+      const presentation = {
+        ...(dateFormat.value === "native" ? {} : { dateFormat: dateFormat.value as NonNullable<PropertyDefinition["presentation"]>["dateFormat"] }),
+        ...(visibility.value === "always" ? {} : { visibility: visibility.value as NonNullable<PropertyDefinition["presentation"]>["visibility"] }),
+      };
+      if (Object.keys(presentation).length) updated.presentation = presentation;
+      else delete updated.presentation;
       const typed = { description: description.value.trim(), guidance: guidance.value, icon: icon.value };
       // An empty field is left out rather than stored as "".
       for (const key of TEXT_FIELDS) {
@@ -292,13 +305,8 @@ export function renderPropertyPage(
     renderSummary();
     renderValues();
     status.setText(!addForm.hidden && value.value.trim()
-      ? "Settings saved. The new value was not added: press Add option." : "Saved.");
+      ? "Saved. The new value was not added: press Add option." : "Saved.");
   });
-
-  const remove = container.createEl("button", {
-    text: "Delete property", cls: "mod-warning", attr: { type: "button" },
-  });
-  const removeStatus = container.createDiv({ attr: { role: "status" } });
 
   /** Reports a use and answers true. */
   function blocked(dictionary: Dictionary, notes: readonly MetadataEntry[]): boolean {
@@ -308,8 +316,8 @@ export function renderPropertyPage(
     return used;
   }
 
-  remove.addEventListener("click", async () => {
-    if (remove.disabled) return;
+  const deleteProperty = async (): Promise<void> => {
+    if (!remove || remove.disabled) return;
     if (busy) {
       removeStatus.setText("A change is already being saved.");
       return;
@@ -336,7 +344,15 @@ export function renderPropertyPage(
       remove.disabled = false;
       if (!context.signal.aborted) remove.focus();
     }
-  });
+  };
+
+  let remove = context.secondaryAction?.("Delete property", deleteProperty);
+  if (!remove) {
+    remove = container.createEl("button", {
+      text: "Delete property", cls: "mod-warning", attr: { type: "button" },
+    });
+    remove.addEventListener("click", () => { void deleteProperty(); });
+  }
 
   saveOnEnter(label, saveButton);
   renderSummary();

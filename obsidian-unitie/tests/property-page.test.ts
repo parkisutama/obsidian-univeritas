@@ -55,12 +55,10 @@ describe("property page", () => {
     expect(moves("Move up")[1].focused).toBe(true);
   });
 
-  it("keeps the settings under a disclosure and saves them from the header", async () => {
+  it("shows fields directly and saves them from the header", async () => {
     const { root, run, payload, go } = render();
-    const details = root.all().find((element) => element.tag === "details")!;
-    expect(details.children[0].tag).toBe("summary");
-    expect(details.children[0].text).toBe("Settings");
-    expect(details.field("Description").value).toBe("Old.");
+    expect(root.all().some((element) => element.tag === "details")).toBe(false);
+    expect(root.field("Description").value).toBe("Old.");
     const typed = { "Display label": " Stage ", Description: "Stage of the work.", Guidance: "Keep current.",
       "Storage type": "list", Editor: "multi-select" };
     for (const [label, value] of Object.entries(typed)) root.field(label).value = value;
@@ -72,6 +70,16 @@ describe("property page", () => {
       storage: "list", editor: "multi-select", options: status.options,
     });
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it("saves presentation settings as optional property data", async () => {
+    const { root, run, payload } = render({ ...dictionary, properties: [{ ...status, storage: "date", editor: "date", options: [] }] });
+    expect(root.field("Date display").hidden).toBe(false);
+    root.field("Date display").value = "long";
+    root.field("Visibility").value = "hide-empty";
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
+    expect(payload().properties[0].presentation).toEqual({ dateFormat: "long", visibility: "hide-empty" });
   });
 
   it("shows a rejected save and keeps what was typed", async () => {
@@ -245,7 +253,7 @@ describe("property page", () => {
     addForm().fire("submit");
     await vi.waitFor(() => expect(addForm().texts()).toContain("This value already exists."));
     expect(addForm().all().some((element) => element.attrs.role === "status")).toBe(true);
-    expect(root.children[0].texts()).toEqual([]);
+    expect(root.children.filter((element) => element.attrs.role === "status").flatMap((element) => element.texts())).toEqual([]);
   });
 
   it("does not claim a plain save while a new value is still typed", async () => {
@@ -253,7 +261,7 @@ describe("property page", () => {
     root.field("Display label").value = "Stage";
     root.field("New value").value = "blocked";
     run("Save");
-    await vi.waitFor(() => expect(root.texts()).toContain("Settings saved. The new value was not added: press Add option."));
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved. The new value was not added: press Add option."));
     expect(root.texts()).not.toContain("Saved.");
     expect(save).toHaveBeenCalledOnce();
     expect(payload().properties[0].label).toBe("Stage");

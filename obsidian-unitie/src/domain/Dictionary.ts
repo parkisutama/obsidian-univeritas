@@ -56,7 +56,7 @@ export function usedBy(dictionary: Dictionary, propertyId: string): readonly str
 }
 
 /** Look up a property by its NFC-normalized, case-insensitive key. */
-export function findProperty(dictionary: Dictionary, key: string): PropertyDefinition | undefined {
+export function findProperty(dictionary: Pick<Dictionary, "properties">, key: string): PropertyDefinition | undefined {
   const wanted = normalized(key.trim());
   return dictionary.properties.find((property) => normalized(property.key) === wanted);
 }

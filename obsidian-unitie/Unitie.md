@@ -19,9 +19,8 @@ Nama **Unitie** mengambil dua makna *tie*. **Mengikat** berarti menyatukan prope
 | Unitie | Kamus data, skema objek, templat, pilihan nilai, tampilan, dan dokumentasi |
 | Obsidian | Catatan Markdown, properti native, dan tautan antarcatatan |
 | Obsidian Bases | Pemilihan, penyaringan, dan pengelompokan catatan |
-| Unimian | Visualisasi hasil Bases dengan metadata tambahan dari Unitie bila tersedia |
 
-Unitie dikembangkan di proyek tersendiri. Pengguna dapat memakai kamus tanpa mengaktifkan pembuatan catatan atau pewarnaan. Unitie dan Unimian masing-masing harus berfungsi saat plugin lainnya dinonaktifkan.
+Unitie dikembangkan di proyek tersendiri. Pengguna dapat memakai kamus tanpa mengaktifkan pembuatan catatan atau pewarnaan. Kamus dan skema Unitie dapat digunakan langsung di Obsidian. Plugin lain dapat membaca definisi melalui API opsional.
 
 ## 2. Pengalaman utama
 
@@ -214,15 +213,15 @@ Paket JSON pada bagian ini hanya berlaku untuk format asli Unitie. Pengguna dapa
 | Pilihan dan tampilan | Editor, saran, ikon, dan warna berbasis tema |
 | Indeks pemakaian | Penghitungan, pencarian, dan audit baca-saja |
 | Pertukaran | Paket, konflik, dan dokumentasi |
-| Integrasi | API metadata baca-saja untuk konsumen opsional seperti Unimian |
+| Integrasi | API metadata baca-saja untuk plugin dan skrip |
 
 Kamus menjadi sumber definisi. Frontmatter menjadi sumber nilai aktual. Indeks dapat dibangun ulang. Saat indeks belum selesai, UI menunjukkan progres dan tidak menyatakan bahwa suatu properti tidak dipakai.
 
-### Kontrak dengan Unimian
+### API metadata publik
 
-API opsional berversi menyediakan pencarian definisi berdasarkan kunci, pilihan berurutan, tampilan berdasarkan pasangan kunci dan nilai, serta pemberitahuan perubahan dengan fungsi pelepasan langganan. Konsumen menerima data baca-saja. API tidak memberi kewenangan untuk menulis catatan.
+[API metadata baca-saja v1](docs/metadata-api.md) menyediakan pencarian definisi berdasarkan kunci, pilihan berurutan, tampilan berdasarkan pasangan kunci dan nilai, serta pemberitahuan perubahan dengan fungsi pelepasan langganan. Konsumen menerima data baca-saja. API tidak memberi kewenangan untuk menulis catatan.
 
-Contoh penerapan pertama adalah Swimlane. Bases menentukan kartu yang ada. Unitie menyediakan urutan, warna, dan deskripsi kolom. Pengguna dapat menampilkan kolom kosong. Nilai aktual di luar kamus tetap memiliki kolom. Jika Unitie tidak tersedia, Unimian kembali ke sumber warna dan pengelompokan yang tersedia.
+Konsumen dapat memakai definisi dan pilihan kamus untuk memberi label pada tampilan, menyusun filter, atau menambahkan konteks pada laporan. Konsumen tetap dapat membaca nilai aktual dari frontmatter dan menentukan perilaku ketika definisi tidak tersedia.
 
 ### Dukungan plugin lain
 
@@ -244,7 +243,7 @@ MVP tidak membaca konfigurasi ketiga plugin tersebut dan tidak bergantung pada A
 | MVP 6 · Impor dan ekspor | Pertukarkan paket asli Unitie antar-vault |
 | MVP 7 · Dokumentasi Markdown | Hasilkan indeks dan halaman panduan yang saling terhubung. Lindungi suntingan manual saat regenerasi |
 | Penggunaan sehari-hari | Editor properti, saran YAML, relasi, beberapa templat, pemicu pembuatan, audit lanjutan |
-| Integrasi | Rancang kontrak metadata saat menyusun kamus. Uji API baca-saja dengan Swimlane dan pastikan Unimian tetap mandiri |
+| Integrasi | Sediakan API metadata baca-saja dan berversi. Uji lookup, langganan perubahan, serta perilaku konsumen ketika metadata tidak tersedia. |
 | Fitur lanjutan | Lengkapi pemicu, format visual, progres, sampul, banner, dan ikon catatan |
 | Migrasi data vault | Peninjauan konflik, perubahan massal dengan pemulihan, dan laporan referensi yang belum dapat diperiksa |
 | Terakhir · opsional | Evaluasi impor konfigurasi Objects, Pretty Properties, dan Property Presets bila dibutuhkan |
