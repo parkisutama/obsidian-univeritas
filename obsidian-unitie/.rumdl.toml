@@ -1,0 +1,14 @@
+[global]
+
+# MD013: prose uses semantic line breaks, not a column limit.
+disable = ["MD013"]
+
+# CHANGELOG.md is written by the release tooling in its own format.
+# The folders under skills/ are third-party snapshots; only the project guide is ours.
+exclude = [".git", ".github", "node_modules", "dist", "coverage", ".claude", "CHANGELOG.md", "skills/agent-skills", "skills/caveman", "skills/json-canvas", "skills/markdown-writing-portability", "skills/obsidian-bases", "skills/obsidian-cli", "skills/obsidian-markdown", "skills/ponytail", "skills/superpowers"]
+
+respect-gitignore = true
+
+# Documents carry `title` in frontmatter and repeat it as the single H1.
+[MD025]
+front-matter-title = ""

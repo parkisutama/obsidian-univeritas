@@ -15,7 +15,7 @@ related:
 # Plugin Development Workflow
 
 How a change travels from a branch to a published release in `obsidian-unimian`, `obsidian-unisastra`, and `obsidian-unistoria`.
-The steps are the same in the three repositories.
+The same local gates apply in [Unitie](../obsidian-unitie/CONTRIBUTING.md). Until [extraction](unitie-extraction.md), use the shared repository for review and run the plugin checks manually. Its nested hooks and workflows are inactive.
 This page is the walkthrough; the rules behind it are in the [engineering standard](obsidian-plugin-engineering-standard.md), and each plugin's `CONTRIBUTING.md` holds its command table.
 
 ```mermaid

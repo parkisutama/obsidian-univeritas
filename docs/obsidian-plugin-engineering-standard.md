@@ -18,11 +18,13 @@ related:
 # Obsidian Plugin Engineering Standard
 
 This is the single engineering standard for every Obsidian plugin in this workspace:
-`obsidian-unimian`, `obsidian-unisastra`, `obsidian-unistoria`, and any new plugin.
+`obsidian-unimian`, `obsidian-unisastra`, `obsidian-unistoria`, `obsidian-unitie`, and any new plugin.
 It binds the universal rules of the Development Playbook (`D:\repos\development-playbook`) to the Obsidian plugin stack.
 In Playbook terms it is a combined application profile (Obsidian community plugin) and toolchain profile (TypeScript, pnpm, esbuild).
 
-Status is `active`: the three plugins conform, and `pnpm run conformance` checks the rules that can be checked by a machine in each of them.
+Status is `active`. The three standalone plugins completed the original migration.
+Unitie is adopting the same checks in a [tracked subdirectory](../obsidian-unitie/README.md). Its [extraction](unitie-extraction.md) and release remain pending.
+Run `pnpm run conformance` inside a plugin to check the machine-verifiable rules.
 The [implementation plan](implementation-plan.md) records how they were brought here, the [open items register](open-items.md) lists what is deferred or unverified, and [Open decisions](#open-decisions) lists what still needs a decision.
 The [development workflow](plugin-development-workflow.md) walks through the same rules from a contributor's side.
 
@@ -168,7 +170,7 @@ Rules:
 
 ## Continuous integration
 
-`ci.yml` runs on every branch push and on pull requests to `main`.
+`ci.yml` runs on pull requests and on pushes to `main`.
 
 | Job | Runner | Steps |
 | --- | --- | --- |

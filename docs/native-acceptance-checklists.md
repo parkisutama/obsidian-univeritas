@@ -16,7 +16,7 @@ related:
 # Native Acceptance Checklists
 
 What to check inside Obsidian before releasing 0.0.1 of each plugin.
-The automated gates passed for everything changed during the standardization; none of it has been run in Obsidian.
+The original three plugins passed the migration gates. Unitie has separate [QA history](../obsidian-unitie/docs/qa.md) and its adoption checks are pending.
 Each checklist starts with the items that cover those changes, because they carry the risk, and ends with a short regression pass.
 
 Record the result in the Release PR description, or in the release record for a minor or major release.
@@ -119,6 +119,19 @@ Run one against the test vault to confirm the runner still accepts them:
 ```bash
 pnpm run native -- <vault name> scripts/native/h1-rename-matrix.js
 ```
+
+## Unitie
+
+Until extraction, work in `obsidian-unitie/` and install with `pnpm install --ignore-scripts --frozen-lockfile`.
+Run the checks on Obsidian 1.14.4 desktop in the main window and a popout, then on mobile.
+Use synthetic notes. Record gaps in the Release PR.
+
+| Check | Expected result |
+| --- | --- |
+| Deploy the three files, enable twice and open Unitie settings. | One command set, no console errors, styled controls in both themes. |
+| Define an option, create an object, preview a conflict and save a note. | Saved Markdown preserves unrelated properties and is readable with Unitie disabled. An existing path is refused. |
+| Set a value with the command, inspect it in Bases and reload. | Correct note and value, styled badges, no duplicate handlers or lost dictionary entries. |
+| Import a package twice, edit a generated page and regenerate. | Stable identities and no silent overwrite. A malformed package leaves the dictionary intact. |
 
 ## After the checks
 
