@@ -1,4 +1,4 @@
-import { inferStorage, matchesType } from "./Audit";
+import { matchesType } from "./Audit";
 import type { StorageType } from "./Model";
 
 export interface ValueCount {
@@ -30,12 +30,20 @@ function blank(value: unknown): boolean {
     || (Array.isArray(value) && value.every(blank));
 }
 
+/** Date.parse alone turns 30 February into March, so the day must survive the round trip. */
+function isDate(text: string, time: boolean): boolean {
+  const parts = (time ? /^(\d{4})-(\d\d)-(\d\d)[T ]\d\d:\d\d/ : /^(\d{4})-(\d\d)-(\d\d)$/).exec(text);
+  if (!parts || Number.isNaN(Date.parse(text))) return false;
+  const day = `${parts[1]}-${parts[2]}-${parts[3]}`;
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day);
+}
+
 function matches(storage: StorageType, value: unknown): boolean {
   if (storage === "list" || storage === "tags") return matchesType({ storage }, [value]);
   if (!matchesType({ storage }, value)) return false;
   // Any string passes as a date in the audit, but a range needs a real one.
-  return (storage !== "date" && storage !== "datetime")
-    || (inferStorage("", [value]) === storage && !Number.isNaN(Date.parse(value as string)));
+  return (storage !== "date" && storage !== "datetime") || isDate(value as string, storage === "datetime");
 }
 
 function display(value: unknown): string {

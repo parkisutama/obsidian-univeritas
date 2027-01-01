@@ -196,6 +196,7 @@ The vault is the source of properties; the Unitie dictionary is a layer on top. 
 - A note is written only after a pick, through `processFrontMatter` on the view's file (markdown views and the file properties view). No file, no button. Embedded notes are skipped.
 - Nothing is inserted into a contenteditable value: it gets an attribute and a CSS variable; the icon and colour dot sit in the button or in the pill outside its content.
 - Command **Set property value** (property, then value) covers source mode and mobile.
+- Only text, list and tags storage get the picker. Before writing, focus leaves the edited value (Obsidian would otherwise write the old text back on blur). A note with two spellings of the key is refused. The property page hides its Values section for number, date, datetime and checkbox storage unless options are stored.
 - `src/domain/Values.ts` holds the value rules; `src/ui/PropertyValues.ts` watches the views (debounced, idempotent), reloads after a dictionary save and removes everything on unload. Its styles are scoped by `unitie-value-` classes, since notes are outside `.unitie-view`.
 
 ### Task 13: Note values shown by type (T42)

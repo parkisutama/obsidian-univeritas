@@ -25,7 +25,20 @@ export class FuzzySuggestModal {
   placeholder = "";
   constructor(readonly app: unknown) {}
   setPlaceholder(text: string): void { this.placeholder = text; }
-  open(): void { FuzzySuggestModal.last = this; }
+  /** As in Obsidian: the modal restores focus on close, before the item is chosen. */
+  shouldRestoreSelection = true;
+  isOpen = false;
+  onClose(): void {}
+  open(): void { FuzzySuggestModal.last = this; this.isOpen = true; }
+  close(): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.onClose();
+  }
+  selectSuggestion(this: any, match: { item: unknown }): void {
+    this.close();
+    this.onChooseItem(match.item);
+  }
   renderSuggestion(this: any, match: { item: string }, element: ElementStub): void {
     element.setText(this.getItemText(match.item));
   }

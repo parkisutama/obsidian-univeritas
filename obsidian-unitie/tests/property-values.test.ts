@@ -3,7 +3,7 @@ vi.mock("obsidian", () => import("./helpers/obsidian"));
 import type { Dictionary } from "../src/domain/Model";
 import { createValueDecorator, setPropertyValue } from "../src/ui/PropertyValues";
 import { ElementStub } from "./helpers/dom";
-import { FuzzySuggestModal, TFile } from "./helpers/obsidian";
+import { FuzzySuggestModal, Notice, TFile } from "./helpers/obsidian";
 
 const dictionary: Dictionary = {
   base: [], objects: [], templates: [],
@@ -216,6 +216,92 @@ describe("value decoration", () => {
     vi.runAllTimers();
     expect(buttons(containerEl)).toHaveLength(0);
     expect(input.style["--unitie-value-color"]).toBeUndefined();
+  });
+});
+
+/** Choose as the user does: Obsidian closes the modal before it reports the item. */
+const choose = (modal: any, index: number) => modal.selectSuggestion({ item: modal.getItems()[index] }, {});
+
+describe("focus around a pick", () => {
+  function focused(container: ElementStub) {
+    const { row, input } = textRow(container, "status", "Planned");
+    const document: { activeElement: unknown } = { activeElement: input };
+    const blur = vi.fn(() => { document.activeElement = null; });
+    Object.assign(input, { blur });
+    vi.stubGlobal("activeDocument", document);
+    return { row, input, blur };
+  }
+
+  it("leaves an edited value before writing, then focuses the row button", async () => {
+    const { app, containerEl, processFrontMatter } = fixture();
+    const { row, blur } = focused(containerEl);
+    await start(app);
+    const [button] = buttons(row);
+    button.fire("click");
+    const modal = picker();
+    choose(modal, 1);
+
+    expect(modal.shouldRestoreSelection).toBe(false);
+    expect(blur.mock.invocationCallOrder[0]).toBeLessThan(processFrontMatter.mock.invocationCallOrder[0]);
+    expect(button.focused).toBe(true);
+  });
+
+  it("does the same from the command, for both pickers", async () => {
+    const { app, containerEl, note, processFrontMatter } = fixture();
+    const { row, blur } = focused(containerEl);
+    await start(app);
+    setPropertyValue(app, dictionary, note as never);
+    const properties = picker();
+    choose(properties, 0);
+    const values = picker();
+    choose(values, 1);
+
+    expect([properties.shouldRestoreSelection, values.shouldRestoreSelection]).toEqual([false, false]);
+    expect(blur.mock.invocationCallOrder[0]).toBeLessThan(processFrontMatter.mock.invocationCallOrder[0]);
+    expect(buttons(row)[0].focused).toBe(true);
+  });
+
+  it("restores focus as usual when the picker is dismissed", async () => {
+    const { app, containerEl } = fixture();
+    const { row } = textRow(containerEl, "status", "Planned");
+    await start(app);
+    buttons(row)[0].fire("click");
+    picker().close();
+    expect(picker().shouldRestoreSelection).toBe(true);
+  });
+});
+
+describe("picker limits", () => {
+  it.each(["number", "date", "datetime", "checkbox"] as const)("offers nothing for %s storage", async (storage) => {
+    const { app, containerEl, note } = fixture();
+    const other = { ...dictionary, properties: [{ ...dictionary.properties[0], storage }] };
+    const { row } = textRow(containerEl, "status", "Planned");
+    await start(app, async () => other);
+    expect(buttons(row)).toHaveLength(0);
+    Notice.messages = [];
+    setPropertyValue(app, other, note as never);
+    expect(FuzzySuggestModal.last).toBeUndefined();
+    expect(Notice.messages).toHaveLength(1);
+  });
+
+  it("closes an open picker on destroy", async () => {
+    const { app, containerEl } = fixture();
+    const { row } = textRow(containerEl, "status", "Planned");
+    const decorator = await start(app);
+    buttons(row)[0].fire("click");
+    decorator.destroy();
+    expect(picker().isOpen).toBe(false);
+  });
+
+  it("refuses a note with two spellings of the key", async () => {
+    const { app, containerEl, processFrontMatter } = fixture({ status: "Planned", Status: "Done" });
+    const { row } = textRow(containerEl, "status", "Planned");
+    await start(app);
+    Notice.messages = [];
+    buttons(row)[0].fire("click");
+    expect(FuzzySuggestModal.last).toBeUndefined();
+    expect(Notice.messages[0]).toContain("status, Status");
+    expect(processFrontMatter).not.toHaveBeenCalled();
   });
 });
 

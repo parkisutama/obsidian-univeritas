@@ -1,17 +1,40 @@
 import { FuzzySuggestModal, Notice, setIcon, TFile, type App, type FuzzyMatch } from "obsidian";
 import type { Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
-import { chooseValue, holdsMany, optionFor, propertyForKey, selectedValues } from "../domain/Values";
+import { chooseValue, holdsMany, optionFor, pickable, propertyForKey, selectedValues } from "../domain/Values";
 import { cssColor, renderColorDot } from "./ColorPicker";
 import { renderIcon } from "./IconPicker";
 
 const COLOR = "--unitie-value-color";
 const SIGNATURE = "data-unitie-value";
 
+/** The one picker that may be open, so unloading can close it. */
+let openPicker: { close(): void } | undefined;
+
+const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
+
+function focusedElement(): HTMLElement | null {
+  return (typeof activeDocument === "undefined" ? null : activeDocument.activeElement) as HTMLElement | null;
+}
+
 class Picker<T> extends FuzzySuggestModal<T> {
   constructor(app: App, placeholder: string, private readonly items: T[], private readonly text: (item: T) => string,
     private readonly render: (item: T, element: HTMLElement) => void, private readonly choose: (item: T) => void) {
     super(app);
     this.setPlaceholder(placeholder);
+  }
+
+  open(): void {
+    openPicker = this;
+    super.open();
+  }
+
+  /**
+   * Obsidian gives focus back before it reports the item. A focused property is not re-rendered, and
+   * its blur would then write the old value over the pick. Dismissing still restores focus.
+   */
+  selectSuggestion(match: FuzzyMatch<T>, event: MouseEvent | KeyboardEvent): void {
+    (this as unknown as { shouldRestoreSelection: boolean }).shouldRestoreSelection = false;
+    super.selectSuggestion(match, event);
   }
 
   getItems(): T[] {
@@ -40,12 +63,37 @@ function optionText(option: ValueOption): string {
     .filter(Boolean).join(" ");
 }
 
-function pickValue(app: App, property: PropertyDefinition, file: TFile): void {
+function refuse(file: TFile, error: unknown): void {
+  new Notice(`Unitie could not update ${file.path}: ${message(error)}`);
+}
+
+async function write(app: App, property: PropertyDefinition, file: TFile, value: string | null,
+  button?: HTMLElement | null): Promise<void> {
+  // A value still being edited commits on blur, which has to happen before the write.
+  const focused = focusedElement();
+  if (focused?.closest(".metadata-property-value")) focused.blur();
+  button?.focus();
+  try {
+    await app.fileManager.processFrontMatter(file, (data) => chooseValue(data, property, value));
+  } catch (error) {
+    refuse(file, error);
+  }
+}
+
+function pickValue(app: App, property: PropertyDefinition, file: TFile, button?: HTMLElement | null): void {
   const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
-  const many = holdsMany(property, frontmatter);
-  const selected = new Set(selectedValues(frontmatter, property).map((value) => optionFor(property, value)?.id));
+  let many: boolean;
+  let held: string[];
+  try {
+    many = holdsMany(property, frontmatter);
+    held = selectedValues(frontmatter, property);
+  } catch (error) {
+    refuse(file, error);
+    return;
+  }
+  const selected = new Set(held.map((value) => optionFor(property, value)?.id));
   const choices: Choice[] = property.options.filter((option) => !option.archived);
-  if (!many && selectedValues(frontmatter, property).length) choices.push("clear");
+  if (!many && held.length) choices.push("clear");
 
   new Picker<Choice>(app, `Choose ${property.label}`, choices,
     (choice) => choice === "clear" ? "Clear value" : optionText(choice),
@@ -61,16 +109,15 @@ function pickValue(app: App, property: PropertyDefinition, file: TFile): void {
       if (choice.description) element.createSpan({ cls: "unitie-value-detail", text: choice.description });
       if (many && selected.has(choice.id)) element.createSpan({ cls: "unitie-value-selected", text: "Selected" });
     },
-    (choice) => {
-      app.fileManager
-        .processFrontMatter(file, (data) => chooseValue(data, property, choice === "clear" ? null : choice.value))
-        ?.catch((error: unknown) => new Notice(`Unitie could not update ${file.path}: ${error instanceof Error ? error.message : String(error)}`));
-    }).open();
+    (choice) => void write(app, property, file, choice === "clear" ? null : choice.value, button)).open();
 }
 
 /** The command's path to a value, for source mode and mobile. */
 export function setPropertyValue(app: App, dictionary: Dictionary, file: TFile): void {
-  const properties = dictionary.properties.filter((property) => property.options.some((option) => !option.archived));
+  const properties = dictionary.properties
+    .filter((property) => pickable(property) && property.options.some((option) => !option.archived));
+  // Read now: the pickers take focus away.
+  const row = focusedElement()?.closest(".metadata-property");
   if (!properties.length) {
     new Notice("Unitie: no property has values to choose.");
     return;
@@ -82,7 +129,9 @@ export function setPropertyValue(app: App, dictionary: Dictionary, file: TFile):
       element.createSpan({ text: property.label });
       element.createSpan({ cls: "unitie-value-detail", text: property.key });
     },
-    (property) => pickValue(app, property, file)).open();
+    (property) => pickValue(app, property, file,
+      row?.getAttribute("data-property-key")?.toLowerCase() === property.key.toLowerCase()
+        ? row.querySelector<HTMLElement>(".unitie-value-button") : undefined)).open();
 }
 
 function unmark(element: HTMLElement): void {
@@ -164,7 +213,7 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
       // Looked up now: the view may show another file, and the dictionary may have changed.
       const file = fileOf(view);
       const latest = propertyForKey(dictionary?.properties ?? [], row.getAttribute("data-property-key") ?? "");
-      if (file && latest) pickValue(app, latest, file);
+      if (file && latest) pickValue(app, latest, file, button);
     });
     return button;
   }
@@ -243,6 +292,7 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
     },
     destroy(): void {
       destroyed = true;
+      openPicker?.close();
       clearTimeout(timer);
       for (const [container, { observer }] of watched) {
         observer.disconnect();

@@ -2,18 +2,28 @@ import type { PropertyDefinition, ValueOption } from "./Model";
 
 const fold = (key: string): string => key.normalize("NFC").toLowerCase();
 
+/** Only these hold options as Obsidian edits them. */
+export function pickable(property: PropertyDefinition): boolean {
+  return property.storage === "text" || property.storage === "list" || property.storage === "tags";
+}
+
 export function propertyForKey(properties: readonly PropertyDefinition[], key: string): PropertyDefinition | undefined {
-  return properties.find((property) => property.options.length > 0 && fold(property.key) === fold(key));
+  return properties.find((property) => pickable(property) && property.options.length > 0 && fold(property.key) === fold(key));
 }
 
 /** The note's own spelling of the key, if it already has the property. */
 function ownKey(frontmatter: Record<string, unknown>, property: PropertyDefinition): string | undefined {
-  return Object.keys(frontmatter).find((key) => fold(key) === fold(property.key));
+  const spellings = Object.keys(frontmatter).filter((key) => fold(key) === fold(property.key));
+  if (spellings.length > 1) {
+    throw new Error(`This note spells the property more than once (${spellings.join(", ")}). Keep one first.`);
+  }
+  return spellings[0];
 }
 
-/** Obsidian writes tags with or without #. */
+/** Obsidian writes tags with or without #, and ignores their case. */
 function comparable(property: PropertyDefinition, value: unknown): string {
-  return property.storage === "tags" ? String(value).replace(/^#/, "") : String(value);
+  const text = String(value).normalize("NFC");
+  return property.storage === "tags" ? text.replace(/^#/, "").toLocaleLowerCase() : text;
 }
 
 export function optionFor(property: PropertyDefinition, value: string): ValueOption | undefined {

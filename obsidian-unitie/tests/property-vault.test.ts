@@ -114,6 +114,25 @@ describe("property page against the vault", () => {
     expect(page.text()).not.toContain("editor under Settings to add these");
   });
 
+  const valuesSection = (page: ReturnType<typeof render>) => {
+    const all = page.root.all();
+    const index = all.findIndex((element) => element.tag === "h2" && element.text === "Values");
+    const parts = [all[index], all.find((element) => element.classes.includes("unitie-values"))!,
+      all.find((element) => element.tag === "form")!];
+    return parts.map((element) => element.hidden);
+  };
+
+  it.each(["number", "date", "datetime", "checkbox"] as const)("hides the Values section for %s", async (storage) => {
+    const page = render({ payload: { ...emptyDictionary(), properties: [{ ...status, storage, editor: storage, options: [] }] } });
+    expect(valuesSection(page)).toEqual([true, true, true]);
+    expect(page.root.all().find((element) => element.classes.includes("unitie-values-hint"))!.hidden).toBe(true);
+  });
+
+  it("keeps stored values visible so they can be removed", async () => {
+    const page = render({ payload: { ...emptyDictionary(), properties: [{ ...status, storage: "number" }] } });
+    expect(valuesSection(page).slice(0, 2)).toEqual([false, false]);
+  });
+
   it("shows nothing about values when every one has an option", async () => {
     const page = render({ app: fakeVault({ "a.md": { status: "planned" } }) });
     await page.scanned();

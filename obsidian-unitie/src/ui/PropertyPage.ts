@@ -51,8 +51,8 @@ export function renderPropertyPage(
   const scanStatus = container.createDiv({ cls: "unitie-hint", attr: { role: "status" } });
   const vaultFacts = container.createDiv();
   const applyStatus = container.createDiv({ attr: { role: "status", tabindex: "-1" } });
-  container.createEl("h2", { text: "Values" });
-  const hint = container.createEl("p", { cls: "unitie-hint" });
+  const heading = container.createEl("h2", { text: "Values" });
+  const hint = container.createEl("p", { cls: "unitie-hint unitie-values-hint" });
   const list = container.createEl("ul", { cls: "unitie-rows unitie-values" });
   const addForm = container.createEl("form");
   const value = addForm.createEl("label", { text: "New value" }).createEl("input", { attr: { autocomplete: "off" } });
@@ -219,8 +219,11 @@ export function renderPropertyPage(
     list.empty();
     const current = find()!;
     const choices = current.editor === "select" || current.editor === "multi-select";
-    addForm.hidden = !choices;
-    hint.hidden = current.options.length > 0;
+    // A range or a checkbox has no values to choose from; stored ones stay so they can be removed.
+    const without = !current.options.length && !["text", "list", "tags"].includes(current.storage);
+    heading.hidden = list.hidden = without;
+    addForm.hidden = !choices || without;
+    hint.hidden = without || current.options.length > 0;
     hint.setText(choices ? "No values yet." : "Choose the select or multi-select editor under Settings to add values.");
     for (const [index, option] of current.options.entries()) {
       const name = option.label || option.value || "New value";

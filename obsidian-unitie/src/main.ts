@@ -1,4 +1,4 @@
-import { Plugin } from "obsidian";
+import { Notice, Plugin } from "obsidian";
 import { createValueDecorator, setPropertyValue } from "./ui/PropertyValues";
 import { UnitieWorkspace, WORKSPACE_TYPE } from "./ui/Workspace";
 import type { PageMemory } from "./ui/routes";
@@ -50,9 +50,10 @@ export default class UnitiePlugin extends Plugin {
         const file = workspace.getActiveFile();
         if (file?.extension !== "md") return false;
         if (!checking) {
-          void this.readDictionary().then((dictionary) => {
+          void this.readDictionary().catch(() => undefined).then((dictionary) => {
             if (dictionary) setPropertyValue(this.app, dictionary, file);
-          }, () => undefined);
+            else new Notice("Unitie: the dictionary could not be loaded.");
+          });
         }
         return true;
       },

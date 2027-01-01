@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const obsidian = vi.hoisted(() => ({
   normalizePath: (path: string) => path,
-  Notice: class {},
+  Notice: class {
+    static messages: string[] = [];
+    constructor(message: string) { (obsidian.Notice as unknown as { messages: string[] }).messages.push(message); }
+  },
   FuzzySuggestModal: class {},
   Modal: class {},
   AbstractInputSuggest: class {},
@@ -86,6 +89,19 @@ describe("Unitie workspace command", () => {
     expect(value.checkCallback(true)).toBe(false);
     (plugin.app.workspace.getActiveFile as ReturnType<typeof vi.fn>).mockReturnValue({ extension: "md" });
     expect(value.checkCallback(true)).toBe(true);
+  });
+
+  it.each([
+    ["rejects", async () => { throw new Error("broken"); }],
+    ["is invalid", async () => ({ payload: 1 })],
+    ["is missing", async () => null],
+  ])("says so when the command's dictionary %s", async (_, loadData) => {
+    const messages = (obsidian.Notice as unknown as { messages: string[] }).messages;
+    messages.length = 0;
+    (plugin.app.workspace.getActiveFile as ReturnType<typeof vi.fn>).mockReturnValue({ extension: "md" });
+    (plugin as unknown as { loadData: unknown }).loadData = loadData;
+    (plugin.addCommand as unknown as ReturnType<typeof vi.fn>).mock.calls[1][0].checkCallback(false);
+    await vi.waitFor(() => expect(messages).toEqual(["Unitie: the dictionary could not be loaded."]));
   });
 
   it("opens a new tab when there is no Unitie leaf", async () => {

@@ -36,6 +36,21 @@ describe("chooseValue", () => {
     expect(chosen({ status: ["mine"] }, single, "Done")).toEqual({ status: ["mine", "Done"] });
   });
 
+  it("matches values whatever their Unicode form, and tags whatever their case", () => {
+    const accented = { ...many, options: [{ id: "c", value: "caf\u00e9" }] };
+    expect(optionFor(accented, "cafe\u0301")?.id).toBe("c");
+    expect(chosen({ status: ["cafe\u0301"] }, accented, "caf\u00e9")).toEqual({ status: [] });
+    expect(optionFor(tags, "#DONE")?.id).toBe("b");
+    expect(optionFor(many, "DONE")).toBeUndefined();
+    expect(chosen({ status: ["done"] }, tags, "Done")).toEqual({ status: [] });
+  });
+
+  it("refuses a note with two spellings of the key", () => {
+    const frontmatter = { status: "a", Status: "b" };
+    expect(() => chooseValue(frontmatter, single, "Done")).toThrow("status, Status");
+    expect(frontmatter).toEqual({ status: "a", Status: "b" });
+  });
+
   it("matches tags with or without # and splits a tag string", () => {
     expect(chosen({ status: "#Done, mine" }, tags, "Done")).toEqual({ status: ["mine"] });
     expect(selectedValues({ status: "#Done mine" }, tags)).toEqual(["#Done", "mine"]);

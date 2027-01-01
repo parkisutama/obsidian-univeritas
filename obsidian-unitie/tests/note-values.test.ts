@@ -46,6 +46,18 @@ describe("summarizeNoteValues", () => {
       });
   });
 
+  it("rejects dates that do not exist", () => {
+    const result = summarize("date", "2027-02-30", "2027-02-29", "2028-02-29", "2027-04-31");
+    expect(result).toMatchObject({ earliest: "2028-02-29", latest: "2028-02-29" });
+    expect(result.mismatched).toHaveLength(3);
+    expect(summarize("datetime", "2027-02-30T10:00").mismatched).toHaveLength(1);
+  });
+
+  it("accepts a space between the date and the time", () => {
+    expect(summarize("datetime", "2027-01-02 09:00", "2027-01-01 23:59:30"))
+      .toMatchObject({ earliest: "2027-01-01 23:59:30", latest: "2027-01-02 09:00", mismatched: [] });
+  });
+
   it("counts checked and unchecked notes", () => {
     expect(summarize("checkbox", true, false, true, "yes", null))
       .toMatchObject({ kind: "checkbox", checked: 2, unchecked: 1, empty: 1, mismatched: [{ value: "yes", notes: 1 }] });
