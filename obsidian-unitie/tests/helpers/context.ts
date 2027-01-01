@@ -1,0 +1,25 @@
+import { vi } from "vitest";
+import { parseDictionary, type Dictionary } from "../../src/domain/Model";
+import type { PageContext, PageMemory } from "../../src/ui/routes";
+import { ElementStub } from "./dom";
+
+/** A PageContext over an in-memory dictionary, recording what the page did. */
+export function fakeContext(initial: Dictionary, memory: PageMemory = {}) {
+  let payload = initial;
+  const actions = new Map<string, () => void>();
+  const save = vi.fn(async (candidate: Dictionary) => { payload = parseDictionary(candidate); });
+  const go = vi.fn();
+  const context: PageContext = {
+    snapshot: () => ({ formatVersion: 1, revisionId: "1", parentRevisionId: null, payload }),
+    save, go,
+    memory: () => memory,
+    action: (text, run) => { actions.set(text, run); },
+  };
+  const root = new ElementStub();
+  return {
+    context, save, go, memory, actions, root,
+    element: root as unknown as HTMLElement,
+    payload: () => payload,
+    run: (text: string) => actions.get(text)!(),
+  };
+}

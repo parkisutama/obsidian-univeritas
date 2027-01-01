@@ -16,6 +16,7 @@ const snapshot = { revision: 0, payload: emptyDictionary() };
 
 describe("workspace view", () => {
   const load = vi.fn();
+  const commit = vi.fn();
   let view: UnitieWorkspace;
   let root: ElementStub;
   const actions = () => root.all().filter((element) => element.classes.includes("mod-cta"));
@@ -23,7 +24,8 @@ describe("workspace view", () => {
 
   beforeEach(() => {
     load.mockReset().mockResolvedValue(snapshot);
-    const store = { load, commit: vi.fn() } as unknown as Store<Dictionary>;
+    commit.mockReset().mockImplementation(async (_base, payload) => ({ revision: 1, payload }));
+    const store = { load, commit } as unknown as Store<Dictionary>;
     view = new UnitieWorkspace({} as never, () => store, {} as never);
     root = new ElementStub();
     (view as unknown as { contentEl: unknown }).contentEl = root;
@@ -56,5 +58,51 @@ describe("workspace view", () => {
     expect(heading().text).toBe("Properties");
     expect(root.texts()).toContain("Cannot read.");
     expect(root.texts()).not.toContain("Not found");
+  });
+
+  const withValue = {
+    revision: 0,
+    payload: { ...emptyDictionary(), properties: [{ id: "s", key: "status", label: "Status", storage: "text", editor: "select",
+      options: [{ id: "a", value: "planned", label: "Planned" }] }] },
+  };
+
+  it("opens a linked property or value with the heading focused", async () => {
+    load.mockResolvedValue(withValue);
+    await view.onOpen();
+    await view.showProperty("s", "a");
+    expect(heading().text).toBe("Planned");
+    expect(heading().focused).toBe(true);
+    expect(root.field("Stored value").value).toBe("planned");
+    await view.showProperty("s");
+    expect(heading().text).toBe("Status");
+  });
+
+  it("renames the heading and crumbs after a save", async () => {
+    load.mockResolvedValue(withValue);
+    await view.onOpen();
+    await view.showProperty("s", "a");
+    root.field("Label").value = "Queued";
+    actions()[0].fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Queued"));
+    expect(root.texts()).toContain("Saved.");
+  });
+
+  it("restores a list's filter, scroll and focused row", async () => {
+    load.mockResolvedValue(withValue);
+    await view.onOpen();
+    root.button("Properties").fire("click");
+    const search = () => root.all().find((element) => element.attrs.type === "search")!;
+    await vi.waitFor(() => expect(search()).toBeDefined());
+    search().value = "stat";
+    search().fire("input");
+    root.scrollTop = 120;
+    root.button("Status (status)").fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Status"));
+    expect(root.scrollTop).toBe(0);
+    root.button("Properties").fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Properties"));
+    expect(search().value).toBe("stat");
+    expect(root.scrollTop).toBe(120);
+    expect(root.button("Status (status)").focused).toBe(true);
   });
 });

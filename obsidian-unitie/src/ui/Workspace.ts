@@ -6,6 +6,8 @@ import { renderShell } from "./Shell";
 import { renderOverviewPage } from "./OverviewPage";
 import { renderObjectPage } from "./ObjectPage";
 import { renderDictionary } from "./Dictionary";
+import { renderPropertyPage } from "./PropertyPage";
+import { renderValuePage } from "./ValuePage";
 import { renderAuditPage } from "./AuditPage";
 import { renderCreateDialog } from "./CreateDialog";
 import { renderGenerator } from "./Generate";
@@ -18,9 +20,12 @@ export class UnitieWorkspace extends ItemView {
   private readonly memories = new Map<string, PageMemory>();
   private renderVersion = 0;
   private pageController?: AbortController;
+  /** Memory of the page on screen, so its scroll position is kept when it is left. */
+  private rendered?: PageMemory;
   private shell?: ReturnType<typeof renderShell>;
 
   async showProperty(propertyId: string, optionId?: string): Promise<void> {
+    this.shell?.focusTitle();
     await this.show(optionId
       ? { page: "value", propertyId, optionId }
       : { page: "property", id: propertyId });
@@ -48,6 +53,7 @@ export class UnitieWorkspace extends ItemView {
   async onClose(): Promise<void> {
     this.renderVersion++;
     this.pageController?.abort();
+    this.rendered = undefined;
     this.shell = undefined;
     this.contentEl.empty();
   }
@@ -60,6 +66,8 @@ export class UnitieWorkspace extends ItemView {
     this.pageController?.abort();
     const controller = new AbortController();
     this.pageController = controller;
+    if (this.rendered) this.rendered.scroll = this.contentEl.scrollTop;
+    this.rendered = undefined;
     shell.clear();
     try {
       const store = this.getStore();
@@ -68,6 +76,8 @@ export class UnitieWorkspace extends ItemView {
       shell.show(route, snapshot.payload);
       // A fresh element per page: a late save from the previous page renders into a detached one.
       this.renderPage(shell.body.createDiv(), this.createContext(store, snapshot, version), store.commit.bind(store), controller.signal);
+      this.rendered = this.memoryOf(route);
+      this.contentEl.scrollTop = this.rendered.scroll ?? 0;
     } catch (error) {
       if (version !== this.renderVersion) return;
       // The detail may well exist, so name the section instead. sectionOf never returns a detail page.
@@ -77,17 +87,24 @@ export class UnitieWorkspace extends ItemView {
     }
   }
 
+  private memoryOf(route: Route): PageMemory {
+    const key = routeKey(route);
+    const memory = this.memories.get(key) ?? {};
+    this.memories.set(key, memory);
+    return memory;
+  }
+
   /** What one rendered page may do; navigation and the header ignore a page that has been left. */
   private createContext(store: Store<Dictionary>, initial: Snapshot<Dictionary>, version: number): PageContext {
     let snapshot = initial;
-    const key = routeKey(this.route);
-    const memory = this.memories.get(key) ?? {};
-    this.memories.set(key, memory);
+    const memory = this.memoryOf(this.route);
     const current = (): boolean => version === this.renderVersion;
     return {
       snapshot: () => snapshot,
       save: async (candidate) => {
         snapshot = await store.commit(snapshot, candidate);
+        // A label or name in the header may have changed.
+        if (current()) this.shell?.retitle(this.route, snapshot.payload);
       },
       go: (route) => {
         if (!current()) return;
@@ -114,14 +131,17 @@ export class UnitieWorkspace extends ItemView {
     switch (route.page) {
       case "overview": renderOverviewPage(page, context); break;
       case "objects":
-      case "object": renderObjectPage(page, snapshot, commit); break;
+      case "object": renderObjectPage(page, context, {
+        id: route.page === "object" ? route.id : undefined,
+        memory: (id) => this.memoryOf({ page: "object", id }),
+      }); break;
       case "quality": renderAuditPage(page, this.host, snapshot, commit, signal); break;
       case "create": renderCreateDialog(page, this.host, snapshot.payload); break;
       case "docs": renderGenerator(page, this.host, this.directory, snapshot.payload); break;
       case "packages": renderExchange(page, snapshot, commit); break;
-      case "property": renderDictionary(page, snapshot, commit, { propertyId: route.id }); break;
-      case "value": renderDictionary(page, snapshot, commit, { propertyId: route.propertyId, optionId: route.optionId }); break;
-      default: renderDictionary(page, snapshot, commit);
+      case "property": renderPropertyPage(page, context, route); break;
+      case "value": renderValuePage(page, context, route); break;
+      default: renderDictionary(page, context);
     }
   }
 }

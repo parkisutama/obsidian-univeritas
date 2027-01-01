@@ -1,58 +1,45 @@
-import { describe, expect, it, vi } from "vitest";
-
-const page = vi.hoisted(() => ({ renderPropertyPage: vi.fn() }));
-vi.mock("../src/ui/PropertyPage", () => page);
-
+import { describe, expect, it } from "vitest";
 import { emptyDictionary } from "../src/domain/Model";
+import type { PageMemory } from "../src/ui/routes";
 import { renderObjectPage } from "../src/ui/ObjectPage";
+import { fakeContext } from "./helpers/context";
 
-class ElementStub {
-  children: ElementStub[] = [];
-  listeners = new Map<string, (event: unknown) => void>();
-  value = "";
-  disabled = false;
-  hidden = false;
-  focused = false;
-  dataset: Record<string, string> = {};
-  constructor(readonly tag = "div", public text = "") {}
-  createEl(tag: string, options?: { text?: string }): ElementStub {
-    const element = new ElementStub(tag, options?.text ?? "");
-    this.children.push(element);
-    return element;
-  }
-  createDiv(): ElementStub { return this.createEl("div"); }
-  empty(): void { this.children = []; }
-  addEventListener(type: string, listener: (event: unknown) => void): void { this.listeners.set(type, listener); }
-  setText(text: string): void { this.text = text; }
-  focus(): void { this.focused = true; }
-  all(): ElementStub[] { return [this, ...this.children.flatMap((child) => child.all())]; }
-  button(text: string): ElementStub { return this.all().find((item) => item.tag === "button" && item.text === text)!; }
+const dictionary = {
+  ...emptyDictionary(),
+  properties: [{ id: "s", key: "status", label: "Status", storage: "text" as const, editor: "text" as const, options: [] }],
+  objects: [{ id: "p", name: "Project", marker: { key: "type", value: "project" }, properties: [{ ref: "s" }] }],
+};
+
+function render(memories: Record<string, PageMemory>, id?: string) {
+  const page = fakeContext(dictionary);
+  renderObjectPage(page.element, page.context, { id, memory: (key) => memories[key] ??= {} });
+  const scope = () => page.root.all().find((item) => item.tag === "select")!;
+  return { ...page, scope };
 }
 
 describe("object page", () => {
-  it("opens a property definition from a schema row and returns to the same schema", () => {
-    const dictionary = {
-      ...emptyDictionary(),
-      properties: [{ id: "s", key: "status", label: "Status", storage: "text" as const, editor: "text" as const, options: [] }],
-      objects: [{ id: "p", name: "Project", marker: { key: "type", value: "project" }, properties: [{ ref: "s" }] }],
-    };
-    const root = new ElementStub();
-    renderObjectPage(root as unknown as HTMLElement, { revision: "1", payload: dictionary } as never, vi.fn());
-    const scope = root.all().find((item) => item.tag === "select")!;
-    scope.value = "p";
-    scope.listeners.get("change")!({});
-    expect(root.all().find((item) => item.tag === "select")!.focused).toBe(true);
+  it("opens the route of the chosen schema and keeps the schema picker focused", () => {
+    const memories = {};
+    const first = render(memories);
+    first.scope().value = "p";
+    first.scope().fire("change");
+    expect(first.go).toHaveBeenCalledWith({ page: "object", id: "p" });
+    expect(render(memories, "p").scope().focused).toBe(true);
+  });
 
-    root.button("Open definition").listeners.get("click")!({});
+  it("opens a property from a schema row and focuses that row on return", () => {
+    const memories = {};
+    const first = render(memories, "p");
+    first.root.button("Open definition").fire("click");
+    expect(first.go).toHaveBeenCalledWith({ page: "property", id: "s", from: { page: "object", id: "p" } });
 
-    expect(page.renderPropertyPage).toHaveBeenCalledOnce();
-    const [, , property, , back, , backLabel] = page.renderPropertyPage.mock.calls[0];
-    expect(property.id).toBe("s");
-    expect(backLabel).toBe("Back to Project");
+    const again = render(memories, "p");
+    expect(again.scope().value).toBe("p");
+    expect(again.root.button("Open definition").focused).toBe(true);
+    expect(render(memories, "p").root.button("Open definition").focused).toBe(false);
+  });
 
-    back();
-
-    expect(root.all().find((item) => item.tag === "h2")!.text).toBe("Project");
-    expect(root.button("Open definition").focused).toBe(true);
+  it("says when the object is gone", () => {
+    expect(render({}, "gone").root.texts()).toEqual(["This object was not found."]);
   });
 });

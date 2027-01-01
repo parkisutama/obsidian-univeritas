@@ -15,6 +15,11 @@ export class ElementStub {
   disabled = false;
   hidden = false;
   focused = false;
+  checked = false;
+  readOnly = false;
+  scrollTop = 0;
+  style: Record<string, string> = {};
+  parentElement?: ElementStub;
   private listeners: Record<string, ((event: unknown) => unknown)[]> = {};
 
   constructor(readonly tag = "div", public text = "") {}
@@ -24,6 +29,7 @@ export class ElementStub {
     element.attrs = { ...options.attr };
     element.value = options.value ?? "";
     if (options.cls) element.classes = options.cls.split(" ");
+    element.parentElement = this;
     this.children.push(element);
     return element;
   }
@@ -46,6 +52,12 @@ export class ElementStub {
     const found = this.all().find((element) => element.tag === "button" && element.texts().includes(text));
     if (!found) throw new Error(`No button "${text}".`);
     return found;
+  }
+  /** The control inside the label with this text. */
+  field(label: string): ElementStub {
+    const found = this.all().find((element) => element.tag === "label" && element.text === label);
+    if (!found) throw new Error(`No field "${label}".`);
+    return found.children[0];
   }
   fire(type: string): void {
     for (const listener of this.listeners[type] ?? []) listener({ preventDefault() {}, currentTarget: this });

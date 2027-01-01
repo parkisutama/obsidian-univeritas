@@ -1,27 +1,26 @@
 import type { Dictionary, ObjectDefinition, PropertyUsage } from "../domain/Model";
 import { effectiveSchema } from "../domain/Schema";
-import type { Snapshot } from "../platform/Store";
+import type { PageContext, PageMemory } from "./routes";
 import { renderUsageForm } from "./UsageForm";
 import { renderObjectForm } from "./ObjectForm";
-import { renderPropertyPage } from "./PropertyPage";
 
 export function renderObjectPage(
   container: HTMLElement,
-  initial: Snapshot<Dictionary>,
-  commit: (base: Snapshot<Dictionary>, candidate: Dictionary) => Promise<Snapshot<Dictionary>>,
+  context: PageContext,
+  /** id: the schema named by the route; memory: what each schema's page remembers. */
+  page: { id?: string; memory: (id: string) => PageMemory },
 ): void {
-  let snapshot = initial;
-  let selected = "";
+  let snapshot = context.snapshot();
+  let selected = page.id ?? "";
   let editing = false;
   let busy = false;
-  let returnTo = "";
-  let focusScope: (() => void) | undefined;
 
   async function save(candidate: Dictionary): Promise<void> {
     if (busy) throw new Error("A change is already being saved.");
     busy = true;
     try {
-      snapshot = await commit(snapshot, candidate);
+      await context.save(candidate);
+      snapshot = context.snapshot();
     } finally {
       busy = false;
     }
@@ -35,13 +34,14 @@ export function renderObjectPage(
     scope.createEl("option", { text: "Base schema", value: "" });
     for (const entry of dictionary.objects) scope.createEl("option", { text: entry.name, value: entry.id });
     scope.value = selected;
+    if (page.memory(selected).focus === "scope") {
+      page.memory(selected).focus = undefined;
+      scope.focus();
+    }
     scope.addEventListener("change", () => {
-      selected = scope.value;
-      editing = false;
-      render();
-      focusScope?.();
+      page.memory(scope.value).focus = "scope";
+      context.go({ page: "object", id: scope.value });
     });
-    focusScope = () => scope.focus();
 
     container.createEl("button", { text: "New object" }).addEventListener("click", () => {
       selected = "";
@@ -124,17 +124,11 @@ export function renderObjectPage(
       }
       const open = row.createEl("button", { text: "Open definition" });
       open.addEventListener("click", () => {
-        const scroller = container.closest?.<HTMLElement>(".view-content");
-        const scrollTop = scroller?.scrollTop ?? 0;
-        container.empty();
-        renderPropertyPage(container, snapshot.payload, definition, save, () => {
-          returnTo = definition.id;
-          render();
-          if (scroller) scroller.scrollTop = scrollTop;
-        }, undefined, `Back to ${object?.name ?? "base schema"}`);
+        page.memory(selected).focus = definition.id;
+        context.go({ page: "property", id: definition.id, from: { page: "object", id: selected } });
       });
-      if (returnTo === definition.id) {
-        returnTo = "";
+      if (page.memory(selected).focus === definition.id) {
+        page.memory(selected).focus = undefined;
         open.focus({ preventScroll: true });
       }
       row.createEl("button", { text: "Edit usage" }).addEventListener("click", (event) => {
@@ -190,5 +184,9 @@ export function renderObjectPage(
     });
   }
 
+  if (selected && !snapshot.payload.objects.some((entry) => entry.id === selected)) {
+    container.createEl("p", { text: "This object was not found." });
+    return;
+  }
   render();
 }

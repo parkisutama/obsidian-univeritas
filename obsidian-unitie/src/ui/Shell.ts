@@ -15,6 +15,8 @@ const SECTIONS = [
 export function renderShell(container: HTMLElement, go: (route: Route) => void): {
   body: HTMLElement;
   show(route: Route, dictionary: Dictionary): void;
+  /** Refreshes the sidebar, title and breadcrumbs, keeping the page's body and action. */
+  retitle(route: Route, dictionary: Dictionary): void;
   action(text: string, run: () => void): void;
   /** Removes the page's body and header action; the title stays until the next show(). */
   clear(): void;
@@ -54,34 +56,39 @@ export function renderShell(container: HTMLElement, go: (route: Route) => void):
     body.empty();
   };
 
+  function retitle(route: Route, dictionary: Dictionary): void {
+    for (const { page, button } of items) {
+      if (page === sectionOf(route)) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+    select.value = sectionOf(route);
+    title.setText(titleOf(route, dictionary));
+    crumbs.empty();
+    const ancestors = crumbsOf(route, dictionary);
+    ancestors.forEach((crumb, index) => {
+      const middle = index > 0 && index < ancestors.length - 1;
+      const button = crumbs.createEl("button", {
+        cls: middle ? "unitie-crumb unitie-crumb-middle" : "unitie-crumb", attr: { type: "button" },
+      });
+      button.createSpan({ text: crumb.label, cls: "unitie-crumb-label" });
+      if (middle) button.createSpan({ text: "…", cls: "unitie-crumb-more", attr: { "aria-hidden": "true" } });
+      button.addEventListener("click", () => {
+        focusTitle = true;
+        go(crumb.route);
+      });
+      crumbs.createSpan({ text: "›", cls: "unitie-crumb-separator", attr: { "aria-hidden": "true" } });
+    });
+  }
+
   return {
     body,
     clear,
     focusTitle() {
       focusTitle = true;
     },
+    retitle,
     show(route, dictionary) {
-      for (const { page, button } of items) {
-        if (page === sectionOf(route)) button.setAttribute("aria-current", "page");
-        else button.removeAttribute("aria-current");
-      }
-      select.value = sectionOf(route);
-      title.setText(titleOf(route, dictionary));
-      crumbs.empty();
-      const ancestors = crumbsOf(route, dictionary);
-      ancestors.forEach((crumb, index) => {
-        const middle = index > 0 && index < ancestors.length - 1;
-        const button = crumbs.createEl("button", {
-          cls: middle ? "unitie-crumb unitie-crumb-middle" : "unitie-crumb", attr: { type: "button" },
-        });
-        button.createSpan({ text: crumb.label, cls: "unitie-crumb-label" });
-        if (middle) button.createSpan({ text: "…", cls: "unitie-crumb-more", attr: { "aria-hidden": "true" } });
-        button.addEventListener("click", () => {
-          focusTitle = true;
-          go(crumb.route);
-        });
-        crumbs.createSpan({ text: "›", cls: "unitie-crumb-separator", attr: { "aria-hidden": "true" } });
-      });
+      retitle(route, dictionary);
       clear();
       if (focusTitle) title.focus();
       focusTitle = false;

@@ -1,52 +1,109 @@
 import { describe, expect, it, vi } from "vitest";
-import { emptyDictionary } from "../src/domain/Model";
+import { emptyDictionary, type Dictionary, type PropertyDefinition } from "../src/domain/Model";
+import type { PageMemory, Route } from "../src/ui/routes";
 import { renderPropertyPage } from "../src/ui/PropertyPage";
+import { fakeContext } from "./helpers/context";
 
-class ElementStub {
-  children: ElementStub[] = [];
-  value = "";
-  focused = false;
-  listeners = new Map<string, (event: unknown) => unknown>();
-  constructor(readonly tag = "div", public text = "") {}
-  createEl(tag: string, options?: { text?: string }): ElementStub {
-    const element = new ElementStub(tag, options?.text ?? "");
-    this.children.push(element);
-    return element;
-  }
-  createDiv(): ElementStub { return this.createEl("div"); }
-  empty(): void { this.children = []; }
-  addEventListener(type: string, listener: (event: unknown) => unknown): void { this.listeners.set(type, listener); }
-  setText(text: string): void { this.text = text; }
-  all(): ElementStub[] { return [this, ...this.children.flatMap((child) => child.all())]; }
-  focus(): void { this.focused = true; }
+const status: PropertyDefinition = {
+  id: "s", key: "status", label: "Status", description: "Old.", storage: "text", editor: "select",
+  options: [{ id: "a", value: "planned", label: "Planned" }, { id: "b", value: "done", label: "Done" }],
+};
+const dictionary: Dictionary = { ...emptyDictionary(), properties: [status] };
+const from: Route = { page: "object", id: "p" };
+
+function render(payload = dictionary, memory: PageMemory = {}, id = "s") {
+  const page = fakeContext(payload, memory);
+  renderPropertyPage(page.element, page.context, { page: "property", id, from });
+  const rows = () => page.root.all().filter((element) => element.classes.includes("unitie-row"));
+  const addForm = () => page.root.all().find((element) => element.tag === "form")!;
+  const moves = (text: string) => page.root.all().filter((element) => element.tag === "button" && element.text === text);
+  return { ...page, rows, addForm, moves };
 }
 
 describe("property page", () => {
-  it("moves keyboard focus to the back button when it opens", () => {
-    const property = { id: "s", key: "status", label: "Status", storage: "text" as const, editor: "text" as const, options: [] };
-    const root = new ElementStub();
-
-    renderPropertyPage(root as unknown as HTMLElement, emptyDictionary(), property, vi.fn(), vi.fn());
-
-    expect(root.children[0].text).toBe("Back to properties");
-    expect(root.children[0].focused).toBe(true);
+  it("lists values as rows that open the value page", () => {
+    const { rows, root, go, memory } = render();
+    expect(root.all().some((element) => element.tag === "fieldset")).toBe(false);
+    rows()[1].fire("click");
+    expect(go).toHaveBeenCalledWith({ page: "value", propertyId: "s", optionId: "b", from });
+    expect(memory.focus).toBe("b");
   });
 
-  it("edits and saves the property description", async () => {
-    const property = { id: "s", key: "status", label: "Status", description: "Old.", storage: "text" as const, editor: "text" as const, options: [] };
-    const dictionary = { ...emptyDictionary(), properties: [property] };
-    const root = new ElementStub();
-    const commit = vi.fn(async () => {});
-    renderPropertyPage(root as unknown as HTMLElement, dictionary, property, commit, vi.fn());
-    const field = root.all().find((item) => item.tag === "label" && item.text === "Description")!.children[0];
-    expect(field.value).toBe("Old.");
-    field.value = "Stage of the work.";
+  it("focuses the remembered value", () => {
+    expect(render(dictionary, { focus: "b" }).rows().map((row) => row.focused)).toEqual([false, true]);
+  });
 
-    const form = root.all().find((item) => item.tag === "form")!;
-    await form.listeners.get("submit")!({ preventDefault() {} });
+  it("saves a move immediately without writing unsaved settings", async () => {
+    const { moves, save, payload, root, rows } = render();
+    root.field("Display label").value = "Typed only";
+    moves("Move down")[0].fire("click");
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(payload().properties[0].options.map((option) => option.id)).toEqual(["b", "a"]);
+    expect(payload().properties[0].label).toBe("Status");
+    await vi.waitFor(() => expect(rows().map((row) => row.dataset.rowId)).toEqual(["b", "a"]));
+    expect(root.field("Display label").value).toBe("Typed only");
+    // The pressed direction is now disabled, so focus stays on the moved row's other button.
+    expect(moves("Move up")[1].focused).toBe(true);
+  });
 
-    expect(commit).toHaveBeenCalledWith(expect.objectContaining({
-      properties: [expect.objectContaining({ description: "Stage of the work." })],
-    }));
+  it("keeps the settings under a disclosure and saves them from the header", async () => {
+    const { root, run, payload, go } = render();
+    const details = root.all().find((element) => element.tag === "details")!;
+    expect(details.children[0].tag).toBe("summary");
+    expect(details.children[0].text).toBe("Settings");
+    expect(details.field("Description").value).toBe("Old.");
+    const typed = { "Display label": " Stage ", Description: "Stage of the work.", Guidance: "Keep current.",
+      Icon: "flag", "Storage type": "list", Editor: "multi-select" };
+    for (const [label, value] of Object.entries(typed)) root.field(label).value = value;
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
+    expect(payload().properties[0]).toMatchObject({
+      label: "Stage", description: "Stage of the work.", guidance: "Keep current.", icon: "flag",
+      storage: "list", editor: "multi-select", options: status.options,
+    });
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("shows a rejected save and keeps what was typed", async () => {
+    const { root, run, save } = render();
+    save.mockRejectedValueOnce(new Error("Storage changed."));
+    root.field("Display label").value = "Stage";
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("Storage changed."));
+    expect(root.field("Display label").value).toBe("Stage");
+  });
+
+  it("adds an option and opens its value page", async () => {
+    const { root, addForm, payload, go } = render();
+    root.field("New value").value = " blocked ";
+    addForm().fire("submit");
+    await vi.waitFor(() => expect(go).toHaveBeenCalled());
+    const added = payload().properties[0].options[2];
+    expect(added.value).toBe("blocked");
+    expect(go).toHaveBeenCalledWith({ page: "value", propertyId: "s", optionId: added.id, from });
+  });
+
+  it.each([["  ", "Enter a value."], ["done", "This value already exists."]])("refuses the value %j", async (value, message) => {
+    const { root, addForm, save, go } = render();
+    root.field("New value").value = value;
+    addForm().fire("submit");
+    await vi.waitFor(() => expect(root.texts()).toContain(message));
+    expect(save).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("offers values once the editor is saved as a choice", async () => {
+    const { root, run, addForm } = render({ ...dictionary,
+      properties: [{ ...status, editor: "text", options: [] }] });
+    expect(addForm().hidden).toBe(true);
+    root.field("Editor").value = "select";
+    run("Save");
+    await vi.waitFor(() => expect(addForm().hidden).toBe(false));
+  });
+
+  it("says when the property is gone and offers no action", () => {
+    const { root, actions } = render(dictionary, {}, "gone");
+    expect(root.texts()).toEqual(["This property was not found."]);
+    expect(actions.size).toBe(0);
   });
 });
