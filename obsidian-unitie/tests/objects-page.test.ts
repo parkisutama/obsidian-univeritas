@@ -77,4 +77,10 @@ describe("objects page", () => {
     expect(header.button("New object").focused).toBe(true);
     expect(save).not.toHaveBeenCalled();
   });
+
+  it("uses the remembered row focus once", () => {
+    const memory: PageMemory = { focus: "p" };
+    render(memory);
+    expect(render(memory).rows().map((row) => row.focused)).toEqual([false, false]);
+  });
 });

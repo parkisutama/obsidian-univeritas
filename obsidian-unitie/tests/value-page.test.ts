@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { emptyDictionary, type Dictionary } from "../src/domain/Model";
+import type { PageMemory } from "../src/ui/routes";
 import { renderValuePage } from "../src/ui/ValuePage";
 import { fakeContext } from "./helpers/context";
 import { FuzzySuggestModal } from "./helpers/obsidian";
@@ -13,8 +14,8 @@ const dictionary: Dictionary = {
   objects: [{ id: "p", name: "Project", marker: { key: "type", value: "p" }, properties: [{ ref: "s" }] }],
 };
 
-function render(optionId = "a", payload = dictionary) {
-  const page = fakeContext(payload);
+function render(optionId = "a", payload = dictionary, memory: PageMemory = {}) {
+  const page = fakeContext(payload, memory);
   renderValuePage(page.element, page.context, { page: "value", propertyId: "s", optionId });
   const preview = () => page.root.all().find((element) => element.classes.includes("unitie-option-preview"))!;
   return { ...page, preview };
@@ -127,5 +128,44 @@ describe("value page", () => {
     const { root, actions } = render("gone");
     expect(root.texts()).toEqual(["This value was not found."]);
     expect(actions.size).toBe(0);
+  });
+
+  it("keeps every unsaved field when the page is left, writing nothing", () => {
+    const memory: PageMemory = {};
+    const first = render("a", dictionary, memory);
+    type(first);
+    first.root.field("Archived").fire("change");
+    const back = render("a", dictionary, memory);
+    expect(back.root.field("When to use this value").value).toBe("Before work starts.");
+    expect(back.root.field("Label").value).toBe("Queued");
+    expect(back.root.field("Description").value).toBe("Not begun.");
+    expect(swatch(back, "blue").attrs["aria-pressed"]).toBe("true");
+    expect(back.root.button("clock")).toBeDefined();
+    expect(back.root.field("Archived").checked).toBe(true);
+    expect(back.preview().texts()).toContain("Queued");
+    expect(back.root.texts()).toContain("Unsaved changes");
+    expect(first.save).not.toHaveBeenCalled();
+    expect(back.save).not.toHaveBeenCalled();
+  });
+
+  it("restores only the changed fields, then clears the draft on save or discard", async () => {
+    const memory: PageMemory = {};
+    const first = render("a", dictionary, memory);
+    first.root.field("Description").value = "Typed";
+    first.root.field("Description").fire("input");
+    const synced = { ...dictionary, properties: [{ ...dictionary.properties[0],
+      options: [{ id: "a", value: "planned", label: "Synced", color: "green" }] }] };
+    const back = render("a", synced, memory);
+    expect(back.root.field("Label").value).toBe("Synced");
+    expect(swatch(back, "green").attrs["aria-pressed"]).toBe("true");
+    back.root.button("Discard changes").fire("click");
+    expect(memory.draft).toBeUndefined();
+    expect(back.go).toHaveBeenCalledWith({ page: "value", propertyId: "s", optionId: "a" });
+    const again = render("a", dictionary, memory);
+    again.root.field("Label").value = "Queued";
+    again.root.field("Label").fire("input");
+    again.run("Save");
+    await vi.waitFor(() => expect(again.root.texts()).toContain("Saved."));
+    expect(memory.draft).toBeUndefined();
   });
 });

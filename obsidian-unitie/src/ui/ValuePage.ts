@@ -2,6 +2,7 @@ import { usedBy } from "../domain/Dictionary";
 import type { ValueOption } from "../domain/Model";
 import { updateProperty } from "../domain/Options";
 import { colorBorder, renderColorDot, renderColorPicker } from "./ColorPicker";
+import { renderDraft, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import type { PageContext, Route } from "./routes";
 
@@ -25,6 +26,7 @@ export function renderValuePage(
   const { property, option } = found;
 
   const status = container.createDiv({ attr: { role: "status" } });
+  const draftHolder = container.createDiv();
   const fields = container.createDiv({ cls: "unitie-fields" });
   function field(title: string, tag: "input" | "textarea", value: string | undefined) {
     const element = fields.createEl("label", { text: title }).createEl(tag);
@@ -36,8 +38,9 @@ export function renderValuePage(
   stored.readOnly = true;
   const label = field("Label", "input", option.label);
   const description = field("Description", "textarea", option.description);
-  const color = renderColorPicker(fields, option.color ?? "", () => renderPreview());
-  const icon = renderIconPicker(fields, context.app, option.icon ?? "", () => renderPreview());
+  const draft = context.memory().draft;
+  const color = renderColorPicker(fields, draft?.color ?? option.color ?? "", () => picked());
+  const icon = renderIconPicker(fields, context.app, draft?.icon ?? option.icon ?? "", () => picked());
   const archived = fields.createEl("label", { text: "Archived" }).createEl("input", { attr: { type: "checkbox" } });
   archived.checked = option.archived ?? false;
 
@@ -49,6 +52,25 @@ export function renderValuePage(
     preview.createSpan({ text: label.value || option.value || "Preview" });
     colorBorder(preview, color.value);
   }
+  const inputs = { guidance, label, description };
+  const read = (): DraftValues => ({
+    guidance: guidance.value, label: label.value, description: description.value,
+    color: color.value, icon: icon.value, archived: String(archived.checked),
+  });
+  const changes = renderDraft(draftHolder, context.memory(),
+    { ...read(), color: option.color ?? "", icon: option.icon ?? "" }, read, () => context.go(route));
+  for (const [name, input] of Object.entries(inputs)) {
+    if (draft?.[name] !== undefined) input.value = draft[name];
+    input.addEventListener("input", () => changes.update());
+  }
+  if (draft?.archived !== undefined) archived.checked = draft.archived === "true";
+  archived.addEventListener("change", () => changes.update());
+  function picked(): void {
+    renderPreview();
+    changes.update();
+  }
+  if (draft) changes.update();
+
   label.addEventListener("input", renderPreview);
   renderPreview();
 
@@ -64,6 +86,7 @@ export function renderValuePage(
     busy = true;
     status.setText("");
     try {
+      const submitted = read();
       const current = find()!;
       const updated: { -readonly [K in keyof ValueOption]: ValueOption[K] } = { ...current.option };
       const typed: Record<(typeof TEXT_FIELDS)[number], string> = {
@@ -82,6 +105,7 @@ export function renderValuePage(
         ...current.property,
         options: current.property.options.map((entry) => entry.id === updated.id ? updated : entry),
       }));
+      changes.saved(submitted);
       status.setText("Saved.");
     } catch (error) {
       status.setText(error instanceof Error ? error.message : String(error));

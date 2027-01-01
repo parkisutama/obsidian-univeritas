@@ -1,5 +1,6 @@
 import type { Dictionary, ObjectDefinition, PropertyDefinition, PropertyUsage } from "../domain/Model";
 import { effectiveSchema } from "../domain/Schema";
+import { renderDraft } from "./Draft";
 import { renderRow } from "./List";
 import { renderObjectForm } from "./ObjectForm";
 import type { PageContext, Route } from "./routes";
@@ -102,7 +103,8 @@ export function renderObjectPage(
         },
       });
       const item = row.parentElement!;
-      const control = (text: string): HTMLButtonElement => item.createEl("button", {
+      const actions = item.createDiv({ cls: "unitie-row-actions" });
+      const control = (text: string): HTMLButtonElement => actions.createEl("button", {
         text, attr: { type: "button", "aria-label": `${text}: ${definition.label}` },
       });
       const moves = ([-1, 1] as const).map((step) => {
@@ -212,8 +214,21 @@ export function renderObjectPage(
   container.createEl("h2", { text: "Template" });
   const currentTemplate = () => context.snapshot().payload.templates.find((entry) => entry.objectId === route.id);
   const templateForm = container.createEl("form");
+  const draftHolder = templateForm.createDiv();
   const body = templateForm.createEl("label", { text: "Markdown template" }).createEl("textarea");
   body.value = currentTemplate()?.markdown ?? "";
+  const storedTemplate = body.value;
+  const draft = context.memory().draft?.template;
+  const read = () => ({ template: body.value });
+  const changes = renderDraft(draftHolder, context.memory(), { template: storedTemplate }, read, () => {
+    body.value = currentTemplate()?.markdown ?? "";
+    body.focus();
+  });
+  body.addEventListener("input", () => changes.update());
+  if (draft !== undefined) {
+    body.value = draft;
+    changes.update();
+  }
   const saveTemplate = templateForm.createEl("button", { text: "Save template", attr: { type: "submit" } });
   const templateStatus = templateForm.createDiv({ attr: { role: "status" } });
   templateForm.addEventListener("submit", async (event) => {
@@ -228,6 +243,7 @@ export function renderObjectPage(
       await save((dictionary) => ({ ...dictionary, templates: template
         ? dictionary.templates.map((entry) => entry.id === template.id ? updated : entry)
         : [...dictionary.templates, updated] }));
+      changes.saved({ template: updated.markdown });
       templateStatus.setText("Saved.");
     } catch (error) {
       templateStatus.setText(message(error));

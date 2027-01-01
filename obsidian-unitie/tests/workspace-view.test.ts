@@ -106,4 +106,17 @@ describe("workspace view", () => {
     expect(root.scrollTop).toBe(120);
     expect(root.button("Status (status)").focused).toBe(true);
   });
+
+  it("keeps unsaved text across sidebar navigation without writing it", async () => {
+    load.mockResolvedValue(withValue);
+    await view.onOpen();
+    await view.showProperty("s", "a");
+    root.field("Label").value = "Half typed";
+    root.field("Label").fire("input");
+    root.button("Overview").fire("click");
+    await vi.waitFor(() => expect(heading().text).toBe("Overview"));
+    await view.showProperty("s", "a");
+    expect(root.field("Label").value).toBe("Half typed");
+    expect(commit).not.toHaveBeenCalled();
+  });
 });

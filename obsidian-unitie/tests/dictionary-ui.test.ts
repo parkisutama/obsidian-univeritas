@@ -103,4 +103,21 @@ describe("properties page", () => {
   it("focuses the remembered row", () => {
     expect(render(dictionary, { focus: "d" }).rows().map((row) => row.focused)).toEqual([false, true]);
   });
+
+  it("uses the remembered row focus once", () => {
+    const memory: PageMemory = { focus: "d" };
+    render(dictionary, memory);
+    expect(render(dictionary, memory).rows().map((row) => row.focused)).toEqual([false, false]);
+  });
+
+  it("clears the filter after adding a property so it is not hidden", async () => {
+    const memory: PageMemory = { query: "stat" };
+    const { root, form, run, go } = render(dictionary, memory);
+    run("New property");
+    root.field("Property key").value = "owner";
+    root.field("Display label").value = "Owner";
+    form().fire("submit");
+    await vi.waitFor(() => expect(go).toHaveBeenCalled());
+    expect(memory.query).toBeUndefined();
+  });
 });

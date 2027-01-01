@@ -6,7 +6,9 @@ import type { PageContext } from "./routes";
 
 export function renderObjectsPage(container: HTMLElement, context: PageContext): void {
   const dictionary = context.snapshot().payload;
-  const memory = context.memory();
+  // The remembered row takes focus once.
+  const remembered = context.memory().focus;
+  context.memory().focus = undefined;
   const holder = container.createDiv();
   holder.hidden = true;
   const list = container.createEl("ul", { cls: "unitie-rows" });
@@ -19,7 +21,7 @@ export function renderObjectsPage(container: HTMLElement, context: PageContext):
         context.go({ page: "object", id });
       },
     });
-    if (memory.focus === id) button.focus({ preventScroll: true });
+    if (remembered === id) button.focus({ preventScroll: true });
   }
   row("", "Base schema", "Properties every object inherits.", dictionary.base.length);
   for (const object of dictionary.objects) {

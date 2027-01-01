@@ -2,6 +2,7 @@ import { usedBy } from "../domain/Dictionary";
 import type { PropertyDefinition, ValueOption } from "../domain/Model";
 import { moveOption, updateProperty } from "../domain/Options";
 import { renderColorDot } from "./ColorPicker";
+import { renderDraft, type DraftValues } from "./Draft";
 import { renderIcon, renderIconPicker } from "./IconPicker";
 import { renderRow } from "./List";
 import type { PageContext, Route } from "./routes";
@@ -24,6 +25,7 @@ export function renderPropertyPage(
   }
 
   const status = container.createDiv({ attr: { role: "status" } });
+  const draftHolder = container.createDiv();
   const summary = container.createDiv();
   container.createEl("h2", { text: "Values" });
   const hint = container.createEl("p", { cls: "unitie-hint" });
@@ -31,6 +33,7 @@ export function renderPropertyPage(
   const addForm = container.createEl("form");
   const value = addForm.createEl("label", { text: "New value" }).createEl("input", { attr: { autocomplete: "off" } });
   addForm.createEl("button", { text: "Add option", attr: { type: "submit" } });
+  const addStatus = addForm.createDiv({ attr: { role: "status" } });
 
   const settings = container.createEl("details");
   settings.createEl("summary", { text: "Settings" });
@@ -41,7 +44,8 @@ export function renderPropertyPage(
   description.value = property.description ?? "";
   const guidance = fields.createEl("label", { text: "Guidance" }).createEl("textarea");
   guidance.value = property.guidance ?? "";
-  const icon = renderIconPicker(fields, context.app, property.icon ?? "", () => {});
+  const draft = context.memory().draft;
+  const icon = renderIconPicker(fields, context.app, draft?.icon ?? property.icon ?? "", () => changes.update());
   const storage = fields.createEl("label", { text: "Storage type" }).createEl("select");
   for (const type of STORAGE_TYPES) storage.createEl("option", { value: type, text: type });
   storage.value = property.storage;
@@ -49,26 +53,43 @@ export function renderPropertyPage(
   for (const type of EDITORS) editor.createEl("option", { value: type, text: type });
   editor.value = property.editor;
 
-  const settingsValues = (): string =>
-    JSON.stringify([label, description, guidance, icon, storage, editor].map((field) => field.value));
+  const inputs = { label, description, guidance, storage, editor };
+  const read = (): DraftValues => ({
+    label: label.value, description: description.value, guidance: guidance.value,
+    icon: icon.value, storage: storage.value, editor: editor.value,
+  });
   // Read back from the fields, which may normalize what was stored (line breaks).
-  let savedSettings = settingsValues();
+  let savedSettings: DraftValues = { ...read(), icon: property.icon ?? "" };
+  const settingsChanged = (): boolean => JSON.stringify(read()) !== JSON.stringify(savedSettings);
+  const changes = renderDraft(draftHolder, context.memory(), savedSettings, read,
+    () => context.go(route));
+  for (const [name, input] of Object.entries(inputs)) {
+    if (draft?.[name] !== undefined) input.value = draft[name];
+    for (const type of ["input", "change"]) input.addEventListener(type, () => changes.update());
+  }
+  if (draft) {
+    settings.open = true;
+    changes.update();
+  }
 
   let busy = false;
   /** One write at a time, always on top of the stored definition, never the unsaved settings. */
-  async function save(change: (stored: PropertyDefinition) => PropertyDefinition): Promise<boolean> {
+  async function save(
+    change: (stored: PropertyDefinition) => PropertyDefinition,
+    report: HTMLElement = status,
+  ): Promise<boolean> {
     if (busy) {
-      status.setText("A change is already being saved.");
+      report.setText("A change is already being saved.");
       return false;
     }
     busy = true;
-    status.setText("");
+    report.setText("");
     try {
       await context.save(updateProperty(context.snapshot().payload, change(find()!)));
-      status.setText("");
+      report.setText("");
       return true;
     } catch (error) {
-      status.setText(error instanceof Error ? error.message : String(error));
+      report.setText(error instanceof Error ? error.message : String(error));
       return false;
     } finally {
       busy = false;
@@ -130,16 +151,16 @@ export function renderPropertyPage(
     const option: ValueOption = { id: crypto.randomUUID(), value: entered };
     const saved = await save((stored) => {
       // Adding leaves the page, which would drop them.
-      if (settingsValues() !== savedSettings) throw new Error("Save or discard your settings changes before adding a value.");
+      if (settingsChanged()) throw new Error("Save or discard your settings changes before adding a value.");
       if (!entered) throw new Error("Enter a value.");
       if (stored.options.some((entry) => entry.value === entered)) throw new Error("This value already exists.");
       return { ...stored, options: [...stored.options, option] };
-    });
+    }, addStatus);
     if (saved) open(option.id);
   });
 
   context.action("Save", async () => {
-    const submitted = settingsValues();
+    const submitted = read();
     const saved = await save((stored) => {
       if (!label.value.trim()) throw new Error("Display label is required.");
       const updated = {
@@ -156,12 +177,15 @@ export function renderPropertyPage(
     });
     if (!saved) return;
     savedSettings = submitted;
-    status.setText("Saved.");
+    changes.saved(submitted);
     renderSummary();
     renderValues();
+    status.setText(!addForm.hidden && value.value.trim()
+      ? "Settings saved. The new value was not added: press Add option." : "Saved.");
   });
 
   renderSummary();
   const remembered = context.memory().focus;
+  context.memory().focus = undefined;
   renderValues(remembered ? { id: remembered } : undefined);
 }

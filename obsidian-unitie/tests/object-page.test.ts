@@ -1,3 +1,5 @@
+// @ts-expect-error The project has no Node types.
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { emptyDictionary, type Dictionary } from "../src/domain/Model";
 import type { PageMemory } from "../src/ui/routes";
@@ -195,5 +197,50 @@ describe("object page", () => {
     expect(save).not.toHaveBeenCalled();
     edit.fire("click");
     expect(root.field("Object name").value).toBe("Project");
+  });
+
+  const draftLine = (root: ReturnType<typeof render>["root"]) =>
+    root.all().find((element) => element.classes.includes("unitie-draft"))!;
+
+  it("keeps unsaved template text when a property row is opened, writing nothing", () => {
+    const memory: PageMemory = {};
+    const first = render("p", memory);
+    first.template().value = "# Draft";
+    first.template().fire("input");
+    first.rows()[1].fire("click");
+    const back = render("p", memory);
+    expect(back.template().value).toBe("# Draft");
+    expect(draftLine(back.root).hidden).toBe(false);
+    expect(back.save).not.toHaveBeenCalled();
+    back.root.button("Discard changes").fire("click");
+    expect(back.template().value).toBe("");
+    expect(draftLine(back.root).hidden).toBe(true);
+    expect(render("p", memory).template().value).toBe("");
+  });
+
+  it("clears the template draft once it is saved", async () => {
+    const memory: PageMemory = {};
+    const first = render("p", memory);
+    first.save.mockRejectedValueOnce(new Error("Load the store before editing."));
+    first.template().value = "# Draft";
+    first.template().fire("input");
+    first.formWith("Save template").fire("submit");
+    await vi.waitFor(() => expect(first.root.texts()).toContain("Load the store before editing."));
+    const { root, formWith, template } = render("p", memory);
+    expect(template().value).toBe("# Draft");
+    formWith("Save template").fire("submit");
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
+    expect(memory.draft).toBeUndefined();
+    expect(draftLine(root).hidden).toBe(true);
+  });
+
+  it("groups each row's actions so a narrow pane can put them on their own line", () => {
+    const { root } = render();
+    const groups = root.all().filter((element) => element.classes.includes("unitie-row-actions"));
+    expect(groups.map((group) => group.children.map((button) => button.text)))
+      .toEqual([["Move up", "Move down", "Edit usage"], ["Move up", "Move down", "Edit usage"]]);
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    const narrow = css.slice(css.indexOf("@container (max-width: 600px)"), css.indexOf(".unitie-view li {"));
+    expect(narrow).toMatch(/\.unitie-row-actions \{\s*flex-basis: 100%;/);
   });
 });

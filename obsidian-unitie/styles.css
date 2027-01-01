@@ -141,6 +141,10 @@
   .unitie-view .unitie-crumb-more {
     display: inline;
   }
+
+  .unitie-view .unitie-row-actions {
+    flex-basis: 100%;
+  }
 }
 
 .unitie-view li {
@@ -335,6 +339,20 @@
   flex: 1 1 12rem;
   width: auto;
   min-width: 0;
+}
+
+.unitie-view .unitie-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.unitie-view .unitie-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
 }
 
 .unitie-view .unitie-usage-draft {

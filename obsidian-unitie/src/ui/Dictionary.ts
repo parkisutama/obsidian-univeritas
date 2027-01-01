@@ -27,6 +27,7 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
 
   // Only the first render restores focus; typing in the filter must keep it.
   let restore = memory.focus;
+  memory.focus = undefined;
 
   function open(id: string): void {
     context.memory().focus = id;
@@ -68,6 +69,8 @@ export function renderDictionary(container: HTMLElement, context: PageContext): 
     try {
       const candidate = addProperty(context.snapshot().payload, key.value, label.value);
       await context.save(candidate);
+      // The filter could hide the new property.
+      memory.query = undefined;
       open(candidate.properties[candidate.properties.length - 1].id);
     } catch (error) {
       status.setText(error instanceof Error ? error.message : String(error));

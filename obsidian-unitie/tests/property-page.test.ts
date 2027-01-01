@@ -180,4 +180,90 @@ describe("property page", () => {
     expect(root.texts()).toEqual(["This property was not found."]);
     expect(actions.size).toBe(0);
   });
+
+  const line = (root: ReturnType<typeof render>["root"]) =>
+    root.all().find((element) => element.classes.includes("unitie-draft"))!;
+
+  it("keeps unsaved settings when the page is left, writing nothing", () => {
+    const memory: PageMemory = {};
+    const first = render(dictionary, memory);
+    expect(line(first.root).hidden).toBe(true);
+    first.root.field("Description").value = "Half written";
+    first.root.field("Description").fire("input");
+    chooseIcon(first.root, "flag");
+    expect(line(first.root).hidden).toBe(false);
+    const back = render(dictionary, memory);
+    expect(back.root.field("Description").value).toBe("Half written");
+    expect(back.root.button("flag")).toBeDefined();
+    expect(line(back.root).hidden).toBe(false);
+    expect(line(back.root).texts()).toContain("Unsaved changes");
+    expect(first.save).not.toHaveBeenCalled();
+    expect(back.save).not.toHaveBeenCalled();
+  });
+
+  it("restores only the changed fields over newer stored values", () => {
+    const memory: PageMemory = {};
+    const first = render(dictionary, memory);
+    first.root.field("Guidance").value = "Typed";
+    first.root.field("Guidance").fire("input");
+    const back = render({ ...dictionary, properties: [{ ...status, description: "Synced.", label: "Renamed" }] }, memory);
+    expect(back.root.field("Guidance").value).toBe("Typed");
+    expect(back.root.field("Description").value).toBe("Synced.");
+    expect(back.root.field("Display label").value).toBe("Renamed");
+  });
+
+  it("discards the draft and reloads the page", () => {
+    const memory: PageMemory = {};
+    const first = render(dictionary, memory);
+    first.root.field("Description").value = "Half written";
+    first.root.field("Description").fire("input");
+    first.root.button("Discard changes").fire("click");
+    expect(first.go).toHaveBeenCalledWith({ page: "property", id: "s", from });
+    expect(render(dictionary, memory).root.field("Description").value).toBe("Old.");
+    expect(first.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft after a failed save and clears it after a successful one", async () => {
+    const memory: PageMemory = {};
+    const first = render(dictionary, memory);
+    first.save.mockRejectedValueOnce(new Error("Load the store before editing."));
+    first.root.field("Display label").value = " Stage ";
+    first.root.field("Display label").fire("input");
+    first.run("Save");
+    await vi.waitFor(() => expect(first.root.texts()).toContain("Load the store before editing."));
+    const { root, run } = render(dictionary, memory);
+    expect(root.field("Display label").value).toBe(" Stage ");
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("Saved."));
+    expect(memory.draft).toBeUndefined();
+    expect(line(root).hidden).toBe(true);
+  });
+
+  it("shows add errors beside the Add option button", async () => {
+    const { root, addForm } = render();
+    root.field("New value").value = "done";
+    addForm().fire("submit");
+    await vi.waitFor(() => expect(addForm().texts()).toContain("This value already exists."));
+    expect(addForm().all().some((element) => element.attrs.role === "status")).toBe(true);
+    expect(root.children[0].texts()).toEqual([]);
+  });
+
+  it("does not claim a plain save while a new value is still typed", async () => {
+    const { root, run, save, payload } = render();
+    root.field("Display label").value = "Stage";
+    root.field("New value").value = "blocked";
+    run("Save");
+    await vi.waitFor(() => expect(root.texts()).toContain("Settings saved. The new value was not added: press Add option."));
+    expect(root.texts()).not.toContain("Saved.");
+    expect(save).toHaveBeenCalledOnce();
+    expect(payload().properties[0].label).toBe("Stage");
+    expect(payload().properties[0].options).toHaveLength(2);
+    expect(root.field("New value").value).toBe("blocked");
+  });
+
+  it("uses the remembered value focus once", () => {
+    const memory: PageMemory = { focus: "b" };
+    render(dictionary, memory);
+    expect(render(dictionary, memory).rows().map((row) => row.focused)).toEqual([false, false]);
+  });
 });

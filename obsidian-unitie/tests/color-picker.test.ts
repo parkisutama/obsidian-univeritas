@@ -11,7 +11,7 @@ function render(current = "") {
   const swatch = (name: string) => root.all().find((element) => element.attrs.title === name)!;
   const pressed = () => root.all().filter((element) => element.attrs["aria-pressed"] === "true")
     .map((element) => element.attrs.title ?? element.text);
-  const custom = () => root.field("Custom colour");
+  const custom = () => root.field("Custom color");
   return { root, change, picker, swatch, pressed, custom };
 }
 
@@ -51,16 +51,16 @@ describe("colour picker", () => {
     custom().fire("input");
     expect(picker.value).toBe("#112233");
     expect(pressed()).toEqual([]);
-    expect(root.texts()).toContain("Current colour: #112233");
+    expect(root.texts()).toContain("Current color: #112233");
   });
 
   it.each(["teal", "#336699"])("keeps %s and shows it as text until another is picked", (stored) => {
     const { root, swatch, picker, pressed } = render(stored);
     expect(picker.value).toBe(stored);
     expect(pressed()).toEqual([]);
-    expect(root.texts()).toContain(`Current colour: ${stored}`);
+    expect(root.texts()).toContain(`Current color: ${stored}`);
     swatch("green").fire("click");
-    expect(root.texts()).not.toContain(`Current colour: ${stored}`);
+    expect(root.texts()).not.toContain(`Current color: ${stored}`);
   });
 
   it("shows a stored hex in the native input", () => {
