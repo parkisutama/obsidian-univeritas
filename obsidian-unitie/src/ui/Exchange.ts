@@ -10,17 +10,20 @@ export function renderExchange(
 ): void {
   let snapshot = initial;
   const output = container.createEl("label", { text: "Unitie package JSON" }).createEl("textarea");
+  output.rows = 12;
   const selection = container.createEl("select", { attr: { "aria-label": "Export scope" } });
   selection.createEl("option", { text: "Entire dictionary", value: "" });
   for (const item of snapshot.payload.objects) selection.createEl("option", { text: item.name, value: item.id });
+  const exportButton = container.createEl("button", { text: "Export package" });
+  const reviewButton = container.createEl("button", { text: "Review import" });
   const review = container.createDiv();
   const status = container.createDiv({ attr: { role: "status" } });
   output.addEventListener("input", () => review.empty());
-  container.createEl("button", { text: "Export package" }).addEventListener("click", () => {
+  exportButton.addEventListener("click", () => {
     output.value = exportPackage(snapshot.payload, selection.value ? [selection.value] : undefined);
     review.empty();
   });
-  container.createEl("button", { text: "Review import" }).addEventListener("click", () => {
+  reviewButton.addEventListener("click", () => {
     review.empty();
     try {
       const incoming = parsePackage(output.value);
@@ -41,14 +44,14 @@ export function renderExchange(
         choice.addEventListener("change", selectResolution);
         newKey.addEventListener("input", selectResolution);
       }
+      const apply = review.createEl("button", { text: "Apply package" });
+      review.createEl("button", { text: "Cancel import" }).addEventListener("click", () => review.empty());
       const current = review.createEl("details");
       current.createEl("summary", { text: "Current dictionary" });
       current.createEl("pre", { text: exportPackage(snapshot.payload) });
       const proposed = review.createEl("details", { attr: { open: "" } });
       proposed.createEl("summary", { text: "Incoming dictionary" });
       proposed.createEl("pre", { text: exportPackage(incoming) });
-      const apply = review.createEl("button", { text: "Apply package" });
-      review.createEl("button", { text: "Cancel import" }).addEventListener("click", () => review.empty());
       apply.addEventListener("click", async () => {
         if (apply.disabled) return;
         apply.disabled = true;

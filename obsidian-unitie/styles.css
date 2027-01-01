@@ -67,3 +67,12 @@
   width: 100%;
   box-sizing: border-box;
 }
+
+.unitie-view label,
+.unitie-view textarea {
+  max-width: 40rem;
+}
+
+.unitie-view textarea {
+  width: 100%;
+}
