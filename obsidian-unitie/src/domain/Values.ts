@@ -16,7 +16,9 @@ export function propertyForKey(
 ): PropertyDefinition | undefined {
 	return properties.find(
 		(property) =>
-			pickable(property) && property.options.length > 0 && fold(property.key) === fold(key),
+			pickable(property) &&
+			(property.editor === "icon" || property.options.length > 0) &&
+			fold(property.key) === fold(key),
 	);
 }
 
@@ -84,6 +86,11 @@ export function chooseValue(
 	value: string | null,
 ): void {
 	const key = ownKey(frontmatter, property) ?? property.key;
+	if (property.editor === "icon") {
+		const current = frontmatter[key];
+		if (current !== undefined && current !== null && typeof current !== "string")
+			throw new Error(`The "${key}" property must contain text to choose an icon.`);
+	}
 	if (!holdsMany(property, frontmatter)) {
 		frontmatter[key] = value;
 		return;

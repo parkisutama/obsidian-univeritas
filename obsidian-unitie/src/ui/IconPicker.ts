@@ -1,9 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Parkis Utama
 
-import { type App, type FuzzyMatch, FuzzySuggestModal, getIconIds, setIcon } from "obsidian";
+import {
+	type App,
+	type FuzzyMatch,
+	FuzzySuggestModal,
+	getIcon,
+	getIconIds,
+	setIcon,
+} from "obsidian";
 
 const nameOf = (icon: string): string => icon.replace(/^lucide-/, "");
+
+export function iconValue(id: string): string {
+	const name = nameOf(id);
+	return name !== id && getIcon(name) ? name : id;
+}
 
 export function renderIcon(container: HTMLElement, icon: string): void {
 	setIcon(container.createSpan({ cls: "unitie-icon", attr: { "aria-hidden": "true" } }), icon);
@@ -13,29 +25,48 @@ class IconSuggestModal extends FuzzySuggestModal<string> {
 	constructor(
 		app: App,
 		private readonly choose: (icon: string) => void,
+		private readonly clearable: boolean,
 	) {
 		super(app);
 		this.setPlaceholder("Search icons");
 	}
 
 	getItems(): string[] {
-		return getIconIds();
+		const icons = getIconIds();
+		return this.clearable ? ["", ...icons] : icons;
 	}
 
 	getItemText(icon: string): string {
-		return nameOf(icon);
+		return icon === "" ? "Clear value" : nameOf(icon);
 	}
 
 	override renderSuggestion(match: FuzzyMatch<string>, element: HTMLElement): void {
 		// The modal is outside .unitie-view, so it needs its own class.
 		element.addClass("unitie-icon-suggestion");
-		renderIcon(element, match.item);
+		if (match.item) renderIcon(element, match.item);
 		super.renderSuggestion(match, element.createSpan());
+	}
+
+	override selectSuggestion(match: FuzzyMatch<string>, event: MouseEvent | KeyboardEvent): void {
+		// A note picker must let native edits blur before it writes the selected value.
+		if (this.clearable)
+			(this as unknown as { shouldRestoreSelection: boolean }).shouldRestoreSelection = false;
+		super.selectSuggestion(match, event);
 	}
 
 	onChooseItem(icon: string): void {
 		this.choose(icon);
 	}
+}
+
+export function openIconSearch(
+	app: App,
+	choose: (icon: string) => void,
+	clearable = false,
+): FuzzySuggestModal<string> {
+	const modal = new IconSuggestModal(app, choose, clearable);
+	modal.open();
+	return modal;
 }
 
 /** Values stay icon ids as Obsidian names them; "" is no icon. An unknown id is kept and shown as text. */
@@ -66,7 +97,7 @@ export function renderIconPicker(
 		onChange(icon);
 	}
 
-	choose.addEventListener("click", () => new IconSuggestModal(app, pick).open());
+	choose.addEventListener("click", () => openIconSearch(app, pick));
 	remove.addEventListener("click", () => pick(""));
 	show();
 	return {

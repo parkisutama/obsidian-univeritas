@@ -32,6 +32,9 @@ export const setTooltip = (element: ElementStub, text: string): void => {
 };
 export const getIconIds = (): string[] => ["lucide-flag", "lucide-clock", "custom-mark"];
 
+export const getIcon = (id: string): object | null =>
+	getIconIds().some((icon) => icon === id || icon.replace(/^lucide-/, "") === id) ? {} : null;
+
 export class FuzzySuggestModal {
 	static last?: any;
 	placeholder = "";

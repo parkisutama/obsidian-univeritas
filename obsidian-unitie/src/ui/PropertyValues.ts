@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Parkis Utama
 
-import { type App, type FuzzyMatch, FuzzySuggestModal, Notice, setIcon, TFile } from "obsidian";
+import {
+	type App,
+	type FuzzyMatch,
+	FuzzySuggestModal,
+	getIcon,
+	Notice,
+	setIcon,
+	TFile,
+} from "obsidian";
 import type { Dictionary, PropertyDefinition, ValueOption } from "../domain/Model";
 import {
 	chooseValue,
@@ -12,7 +20,7 @@ import {
 	selectedValues,
 } from "../domain/Values";
 import { cssColor, renderColorDot } from "./ColorPicker";
-import { renderIcon } from "./IconPicker";
+import { iconValue, openIconSearch, renderIcon } from "./IconPicker";
 import {
 	clearPresentation,
 	readNativeValue,
@@ -114,12 +122,26 @@ async function write(
 	}
 }
 
+function canChoose(property: PropertyDefinition): boolean {
+	return property.editor === "icon"
+		? property.storage === "text"
+		: pickable(property) && property.options.some((option) => !option.archived);
+}
+
 function pickValue(
 	app: App,
 	property: PropertyDefinition,
 	file: TFile,
 	button?: HTMLElement | null,
 ): void {
+	if (property.editor === "icon") {
+		openPicker = openIconSearch(
+			app,
+			(icon) => void write(app, property, file, icon ? iconValue(icon) : null, button),
+			true,
+		);
+		return;
+	}
 	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
 	let many: boolean;
 	let held: string[];
@@ -160,9 +182,7 @@ function pickValue(
 
 /** The command's path to a value, for source mode and mobile. */
 export function setPropertyValue(app: App, dictionary: Dictionary, file: TFile): void {
-	const properties = dictionary.properties.filter(
-		(property) => pickable(property) && property.options.some((option) => !option.archived),
-	);
+	const properties = dictionary.properties.filter(canChoose);
 	// Read now: the pickers take focus away.
 	const row = focusedElement()?.closest(".metadata-property");
 	if (!properties.length) {
@@ -259,8 +279,9 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 		view: object,
 		property: PropertyDefinition,
 		option: ValueOption | undefined,
+		icon: string | undefined,
 	): void {
-		const signature = JSON.stringify([property.label, option?.color, option?.icon]);
+		const signature = JSON.stringify([property.label, option?.color, icon]);
 		// Refilled rather than replaced, so keyboard focus stays on it.
 		const button =
 			row.querySelector<HTMLButtonElement>(".unitie-value-button") ?? createButton(row, view);
@@ -269,7 +290,7 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 		button.setAttribute(SIGNATURE, signature);
 		button.setAttribute("aria-label", `Choose value for ${property.label}`);
 		if (option?.color) renderColorDot(button, option.color);
-		if (option?.icon) renderIcon(button, option.icon);
+		if (icon) renderIcon(button, icon);
 		setIcon(
 			button.createSpan({ cls: "unitie-value-chevron", attr: { "aria-hidden": "true" } }),
 			"lucide-chevrons-up-down",
@@ -293,7 +314,7 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 				dictionary?.properties ?? [],
 				row.getAttribute("data-property-key") ?? "",
 			);
-			if (file && latest) pickValue(app, latest, file, button);
+			if (file && latest && canChoose(latest)) pickValue(app, latest, file, button);
 		});
 		return button;
 	}
@@ -317,7 +338,8 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 			clear(row);
 			return;
 		}
-		renderPropertyPresentation(row, property, readNativeValue(row), revealHidden);
+		const value = readNativeValue(row);
+		renderPropertyPresentation(row, property, value, revealHidden);
 		const text = row.querySelector<HTMLElement>(".metadata-input-longtext");
 		const option = text ? optionFor(property, text.textContent ?? "") : undefined;
 		if (text) mark(text, option);
@@ -327,9 +349,14 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 				optionFor(property, pill.querySelector(".multi-select-pill-content")?.textContent ?? ""),
 			);
 		});
-		if (pickable(property) && property.options.some((candidate) => !candidate.archived))
-			addButton(row, view, property, option);
-		else row.querySelector(".unitie-value-button")?.remove();
+		if (canChoose(property)) {
+			let icon = option?.icon;
+			if (property.editor === "icon") {
+				const name = text?.textContent ?? value;
+				icon = typeof name === "string" && name && getIcon(name) ? name : undefined;
+			}
+			addButton(row, view, property, option, icon);
+		} else row.querySelector(".unitie-value-button")?.remove();
 	}
 
 	function decorate(): void {
@@ -402,6 +429,7 @@ export function createValueDecorator(app: App, load: () => Promise<Dictionary | 
 		destroy(): void {
 			destroyed = true;
 			openPicker?.close();
+			openPicker = undefined;
 			window.clearTimeout(timer);
 			for (const [container, { observer }] of watched) {
 				observer.disconnect();

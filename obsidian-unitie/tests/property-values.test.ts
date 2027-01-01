@@ -487,3 +487,106 @@ describe("picking a value", () => {
 		expect(dateRow.textContent).toBe("");
 	});
 });
+
+describe("picking an icon", () => {
+	const configured: Dictionary = {
+		...dictionary,
+		properties: [
+			{ id: "icon", key: "icon", label: "Icon", storage: "text", editor: "icon", options: [] },
+		],
+	};
+
+	async function startIcon(current: unknown, text = "") {
+		const context = fixture({ icon: current, title: "Mine" });
+		const { row, input } = textRow(context.containerEl, "icon", text);
+		const decorator = await start(context.app, async () => configured);
+		const button = at(buttons(row), 0);
+		return { ...context, decorator, input, button };
+	}
+
+	it.each(["", undefined])(
+		"opens the icon search from an icon property with value %s",
+		async (current) => {
+			const { button, frontmatter, processFrontMatter } = await startIcon(current);
+			if (current === undefined) delete frontmatter.icon;
+			button.fire("click");
+			const modal = picker();
+			expect(processFrontMatter).not.toHaveBeenCalled();
+			choose(modal, modal.getItems().indexOf("lucide-clock"));
+
+			expect(frontmatter).toEqual({ icon: "clock", title: "Mine" });
+			expect(modal.shouldRestoreSelection).toBe(false);
+			expect(button.focused).toBe(true);
+		},
+	);
+
+	it("draws the current icon on the button", async () => {
+		const { button, input } = await startIcon("clock", "clock");
+		expect(button.querySelector(".unitie-icon")?.dataset.icon).toBe("clock");
+
+		input.setText("no-such-icon");
+		at(Observer.all, 0).mutate();
+		vi.runAllTimers();
+		expect(button.children).toEqual([button.querySelector(".unitie-value-chevron")]);
+		expect(input.textContent).toBe("no-such-icon");
+	});
+
+	it.each(["clock", "", undefined])("clears an icon from %s", async (current) => {
+		const { button, frontmatter } = await startIcon(current, current);
+		if (current === undefined) delete frontmatter.icon;
+		button.fire("click");
+		const modal = picker();
+		expect(modal.getItemText(at(modal.getItems(), 0))).toBe("Clear value");
+		choose(modal, 0);
+		expect(frontmatter).toEqual({ icon: null, title: "Mine" });
+	});
+
+	it.each([
+		{ value: ["a", "b"], type: "list" },
+		{ value: 123, type: "number" },
+	])("leaves an icon $type alone", async ({ value }) => {
+		const { button, frontmatter } = await startIcon(value);
+		Notice.messages = [];
+		button.fire("click");
+		const modal = picker();
+		choose(modal, modal.getItems().indexOf("lucide-clock"));
+		await Promise.resolve();
+
+		expect(frontmatter).toEqual({ icon: value, title: "Mine" });
+		expect(Notice.messages[0]).toContain('The "icon" property must contain text');
+	});
+
+	it("rechecks the current value when it changes type while the search is open", async () => {
+		const { button, frontmatter } = await startIcon("clock", "clock");
+		Notice.messages = [];
+		button.fire("click");
+		frontmatter.icon = ["new"];
+		choose(picker(), 0);
+		await Promise.resolve();
+
+		expect(frontmatter).toEqual({ icon: ["new"], title: "Mine" });
+		expect(Notice.messages[0]).toContain('The "icon" property must contain text');
+	});
+
+	it("offers icon properties in the command", async () => {
+		const { app, note, frontmatter } = fixture({ Icon: "clock" });
+		setPropertyValue(app, configured, note as never);
+		const properties = picker();
+		expect(properties.getItemText(at(properties.getItems(), 0))).toBe("Icon icon");
+		choose(properties, 0);
+
+		const modal = picker();
+		expect(modal).not.toBe(properties);
+		choose(modal, modal.getItems().indexOf("custom-mark"));
+		expect(frontmatter).toEqual({ Icon: "custom-mark" });
+	});
+
+	it("closes the icon search on unload", async () => {
+		const { button, decorator } = await startIcon("");
+		button.fire("click");
+		const modal = picker();
+		expect(modal.isOpen).toBe(true);
+		decorator.destroy();
+		expect(modal.isOpen).toBe(false);
+	});
+});
