@@ -58,3 +58,16 @@ Diperiksa di Univault pada tema terang: deskripsi properti bisa diisi, catatan b
 ## Adopsi properti dari audit
 
 Diperiksa di Univault (498 catatan): ringkasan, tabel pemakaian, temuan per jenis masalah, tombol **Add to dictionary**, lebar 320 px, dan tema gelap. `awal` ditambahkan sebagai tanggal tanpa temuan tipe keliru. Saringan, tautan catatan, dan pemulihan fokus diuji otomatis.
+
+## Desain ulang ruang kerja
+
+Diperiksa di Univault: semua halaman pada tema terang; Overview, detail objek, dan detail nilai pada lebar 320 px; detail nilai pada tema gelap; pemilih ikon; draf Settings yang bertahan setelah pindah halaman tanpa tersimpan. Suite otomatis: 194 tes.
+
+Belum diuji: pembaca layar, perangkat seluler asli, dan penekanan tombol sungguhan untuk halaman baru.
+
+Keterbatasan yang diketahui:
+- Nilai yang salah ketik hanya bisa diarsipkan, belum bisa dihapus.
+- Enter tidak menyimpan di halaman properti dan nilai.
+- Formulir New property, Add property, dan Edit usage tidak punya tombol Cancel.
+- Draf hilang bila tab Unitie ditutup. Formulir objek, properti baru, dan pemakaian belum menyimpan draf.
+- Export menimpa isi kotak Import.
