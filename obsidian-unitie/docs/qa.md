@@ -71,3 +71,22 @@ Keterbatasan yang diketahui:
 - Formulir New property, Add property, dan Edit usage tidak punya tombol Cancel.
 - Draf hilang bila tab Unitie ditutup. Formulir objek, properti baru, dan pemakaian belum menyimpan draf.
 - Export menimpa isi kotak Import.
+
+## Templater, Note standard dan property manager (2027-01-01)
+
+Obsidian 1.16.2, Templater 2.27.0, Univault, build `dd6d3e1`. Typecheck, build dan 347 tes lulus. Dijalankan lewat DOM dengan `eval`; papan ketik hanya untuk saran folder.
+
+| Skenario | Hasil |
+| --- | --- |
+| Templat mengisi `status: Active` dan `tp.file.title` | Lulus: nilai templat dipertahankan, `type: project` ditambahkan |
+| Folder kosong, templat memakai `tp.file.move()` | Lulus: catatan tetap di folder tujuan templat |
+| Berkas catatan sudah ada | Lulus: ditolak |
+| Berkas templat diganti nama | Lulus: pesan tampil, templat bawaan dipakai |
+| Saran folder: ketik, panah bawah, Enter | Lulus |
+| Urutan menu, Note standard, tautan Used by | Lulus |
+| Daftar 80 properti vault, detail properti yang belum dikelola | Lulus |
+| Apply type (`awal` date ke text lalu kembali) | Lulus, dengan konfirmasi; `types.json` dipulihkan |
+| Delete property pada `status` yang masih dipakai | Lulus: ditolak, catatan dan objek disebut |
+| Create note pada tema gelap dan lebar 320 px | Lulus |
+
+Belum diuji: folder kosong tanpa `tp.file.move()`, templat dengan `tp.system.prompt` atau yang menulis setelah selesai, setelan Templater "Trigger on new file creation", Delete property yang berhasil, Linter mengisi properti kosong, pembaca layar dan perangkat seluler.
