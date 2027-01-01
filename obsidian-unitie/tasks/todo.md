@@ -121,3 +121,8 @@ Lihat [handover dan kriteria penerimaan](handoff-T53.md). [Bukti dan keterbatasa
 - [x] T61 · Rombak UI/UX Settings: kartu Properties ringkas, saringan berjumlah, baris judul lekat, halaman detail bersusun, dan Data quality yang dapat dibuka.
   - 510 tes lulus. Semua halaman dilihat di Obsidian ([rancangan](handoff-T61.md), [QA](../docs/qa.md)).
 - [x] T62 · Adopsi standar rekayasa dan jalur rilis release-please ([serah terima](handoff-T62.md)).
+
+## 11 · Properti ikon
+
+- [x] T63 · Editor ikon dan pemilih nilai pada catatan (`3be791d`, `cdd523a`; merged `a60482d`; 679 tes gabungan lulus). [Serah terima](handoff-T63.md).
+- [x] T64 · Sanitasi SVG dan registrasi ikon dari folder vault (`fc3774f`, `0171214`; merged `da1c6f1`; 679 tes Unitie dan 1227 tes Unimian lulus; QA Obsidian 1.16.2 tercatat, 1.14.4/mobile/popout/pembaca layar belum). [Serah terima](handoff-T64.md).
